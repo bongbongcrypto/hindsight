@@ -1,0 +1,53 @@
+name: commitment-witness
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: commitment-witness
+  cancel-in-progress: false
+
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Self-test (no network)
+        run: |
+          python3 -I witness/witness.py --selftest
+          python3 -I -m unittest discover -s tests
+
+      - name: Read commitments at one finalized block
+        run: python3 -I witness/witness.py --out data/commitments
+
+      - name: Commit the snapshot
+        run: |
+          set -eu
+          git add data/commitments
+          if git diff --cached --quiet; then
+            echo "::error::the read step succeeded but produced no new file"
+            exit 1
+          fi
+          line="$(tail -n 1 data/commitments/index.jsonl)"
+          block="$(printf '%s' "$line" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["block"])')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: commitment snapshot at block ${block}"
+          for attempt in 1 2 3 4; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+            git pull --rebase origin main
+          done
+          echo "::error::could not push the snapshot"
+          exit 1
