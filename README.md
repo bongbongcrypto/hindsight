@@ -10,7 +10,8 @@ the keyless RPC used here serves state for roughly the last 100 blocks only,
 so an older commitment cannot be read back later through it. This repository
 therefore records them as they stand, on a schedule.
 
-**What is recorded.** Every 6 hours a GitHub Actions job
+**What is recorded.** Every 6 hours (03:37, 09:37, 15:37 and 21:37 UTC,
+midway between the times miners usually commit) a GitHub Actions job
 (`.github/workflows/commitment-witness.yml`) runs `witness/witness.py`, which
 reads at one finalized block:
 

@@ -2,7 +2,9 @@ name: commitment-witness
 
 on:
   schedule:
-    - cron: "23 */6 * * *"
+    # Miners commit about 30 to 45 minutes after 00, 06, 12 and 18 UTC.
+    # Sampling mid-cycle keeps a delayed run away from the next overwrite.
+    - cron: "37 3,9,15,21 * * *"
   workflow_dispatch:
 
 permissions: {}

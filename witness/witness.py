@@ -13,6 +13,7 @@ Usage:
 import argparse
 import datetime
 import hashlib
+import http.client
 import json
 import os
 import struct
@@ -306,8 +307,8 @@ class Rpc:
             retry_after = None
             try:
                 status, headers, raw = self.post(self.url, body, timeout)
-            except OSError as exc:
-                last = "network error: %s" % exc
+            except (OSError, http.client.HTTPException) as exc:
+                last = "network error: %r" % exc
             else:
                 if status == 200:
                     return self._result(method, raw)
@@ -816,10 +817,11 @@ def selftest():
 
     # Retry then success: 429 with Retry-After, then a network error.
     chain = _FakeChain(_fake_entries(5))
-    chain.script = [(429, {"retry-after": "7"}, b""), OSError("reset")]
+    chain.script = [(429, {"retry-after": "7"}, b""), OSError("reset"),
+                    http.client.IncompleteRead(b"")]
     rpc, clock = _fake_rpc(chain)
     snap = take_snapshot(rpc)
-    ok("retry then success", snap["entry_count"] == 5 and rpc.requests == 10)
+    ok("retry then success", snap["entry_count"] == 5 and rpc.requests == 11)
     ok("retry-after honoured", clock[0] >= 7 + 4)
 
     # A failed run writes nothing.
