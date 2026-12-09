@@ -1,0 +1,35 @@
+# Secrets
+.env*
+!.env.example
+.alert.env
+wallet.json
+*.key
+*.pem
+id_rsa*
+*.mnemonic
+*-session-cookie*
+# Binaries
+*.exe
+*.bin
+*.dll
+*.so
+# Dependencies
+node_modules/
+venv/
+__pycache__/
+*.pyc
+target/
+# Logs / Cache
+*.log
+logs/
+.cache/
+# IDE
+.vscode/
+.idea/
+*.swp
+# Local-only notes (the repo will go public)
+CLAUDE.md
+PROGRESS.md
+AGENTS.md
+.claude/
+.agents/
