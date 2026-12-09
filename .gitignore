@@ -27,7 +27,7 @@ logs/
 .vscode/
 .idea/
 *.swp
-# Local-only notes (the repo will go public)
+# Local notes
 CLAUDE.md
 PROGRESS.md
 AGENTS.md

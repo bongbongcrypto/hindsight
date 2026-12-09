@@ -2,9 +2,11 @@ name: commitment-witness
 
 on:
   schedule:
-    # Miners commit about 30 to 45 minutes after 00, 06, 12 and 18 UTC.
-    # Sampling mid-cycle keeps a delayed run away from the next overwrite.
-    - cron: "37 3,9,15,21 * * *"
+    # Miners commit about 30 to 45 minutes after 00, 06, 12 and 18 UTC and
+    # each commitment is overwritten by the next one. Two samples per cycle,
+    # about 2 and 4 hours after the commit, so that one dropped or late run
+    # does not lose a cycle.
+    - cron: "37 2,4,8,10,14,16,20,22 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -15,6 +17,8 @@ concurrency:
 
 jobs:
   witness:
+    # The job pushes to main, so it only ever runs from main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -22,6 +26,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
 
       - name: Self-test (no network)
         run: |
@@ -29,7 +35,10 @@ jobs:
           python3 -I -m unittest discover -s tests
 
       - name: Read commitments at one finalized block
-        run: python3 -I witness/witness.py --out data/commitments
+        id: read
+        run: >-
+          python3 -I witness/witness.py --out data/commitments
+          --github-output "$GITHUB_OUTPUT"
 
       - name: Commit the snapshot
         run: |
@@ -53,3 +62,10 @@ jobs:
           done
           echo "::error::could not push the snapshot"
           exit 1
+
+      # Raw values cannot be read again later, so a snapshot with entries
+      # that did not decode is committed first and the run turns red here.
+      - name: Fail if any entry did not decode
+        env:
+          SNAPSHOT: ${{ steps.read.outputs.file }}
+        run: python3 -I witness/witness.py --check-decoded "data/commitments/${SNAPSHOT}"

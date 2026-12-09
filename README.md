@@ -10,8 +10,10 @@ the keyless RPC used here serves state for roughly the last 100 blocks only,
 so an older commitment cannot be read back later through it. This repository
 therefore records them as they stand, on a schedule.
 
-**What is recorded.** Every 6 hours (03:37, 09:37, 15:37 and 21:37 UTC,
-midway between the times miners usually commit) a GitHub Actions job
+**What is recorded.** Miners usually commit shortly after 00, 06, 12 and 18
+UTC, and each commitment is overwritten by the next one. Twice per 6-hour
+cycle (at minute 37 of hours 02, 04, 08, 10, 14, 16, 20 and 22 UTC) a GitHub
+Actions job
 (`.github/workflows/commitment-witness.yml`) runs `witness/witness.py`, which
 reads at one finalized block:
 
@@ -23,24 +25,42 @@ Each run writes `data/commitments/block-<number>.json` with the block number
 and hash, the chain time in UTC, the RPC host, and for each entry the full
 storage key, the account public key (hex and SS58), the raw value, and the
 decoded fields: the block at which the commitment was set and each payload
-field as hex (and as text when printable). The raw value is always kept, and
-an entry is marked decoded only when its bytes are consumed exactly. One line
-per run is appended to `data/commitments/index.jsonl`: block, time, entry
-count, file name and the SHA-256 of the snapshot file. Hex strings in the
-data files carry no `0x` prefix.
+field as hex (and as text when it is printable and holds no `0x`). The raw
+value is always kept, and an entry is marked decoded only when its bytes are
+consumed exactly. The snapshot also carries `values_sha256`, a digest over
+every key and value. One line per run is appended to
+`data/commitments/index.jsonl`: block, time, entry count, file name and the
+SHA-256 of the snapshot file, and from schema 2 on the number of undecoded
+entries and the cross-check status. Hex strings in the data files carry no
+`0x` prefix, and error text from a node is never written to them: a failed
+cross-check is stored as a fixed category such as `rpc_error` or
+`time_limit`.
 
 **From where.** The subnet 19 keyless JSON-RPC endpoint
-`https://rpc.blockmachine.io`. As a cross-check the key set at the same block
-hash is also read from `https://archive.chain.opentensor.ai`; the result is
-stored in the snapshot under `crosscheck`. There is no fallback to another
-host.
+`https://rpc.blockmachine.io`. As a cross-check, the hash of the same block
+number, the key set and every value at the same block hash are also read from
+`https://archive.chain.opentensor.ai` and compared; the result is stored in
+the snapshot under `crosscheck`, with that host's own key and value digests.
+There is no fallback to another host. Snapshots with schema 1 compared the
+key set only.
 
 **When a run fails.** The job exits non-zero and commits nothing if the head
-cannot be read, if any RPC call returns an error, if netuid 18 has zero
+cannot be read, if any call to the primary host returns an error, if the
+block number does not map back to the head hash, if netuid 18 has zero
 entries, if a second read of the keys at the same block differs from the
-first, if a key does not have the expected shape or a value is missing, if
-the cross-check node returns a different key set, or if the overall time
-limit is reached. A missed run leaves a gap; it is never filled in afterwards.
+first, if a key does not have the expected shape, if a value is missing or
+the values come back for another block or with unrequested keys, if the
+cross-check node reports a different block hash, key set or value, or if the
+overall time limit is reached while reading the primary host. A missed run
+leaves a gap; it is never filled in afterwards.
+
+Two cases are different. If the cross-check node is unreachable, slow or
+answers with an error (after one retry), the snapshot is still committed
+with `crosscheck.status` set to `unavailable`; the index line shows it and
+the run prints a warning, so such a snapshot has no second-node
+confirmation. If a value does not decode, the snapshot is also still
+committed, because the raw bytes cannot be read again later, and the run
+then ends red; the index line counts the undecoded entries.
 
 **Storage layout.** `CommitmentOf` is a double map keyed by netuid (u16
 little-endian, Identity hasher) and account id (Twox64Concat), as declared in

@@ -8,6 +8,7 @@ line. Standard library only.
 Usage:
     python3 -I witness/witness.py --selftest
     python3 -I witness/witness.py --out data/commitments
+    python3 -I witness/witness.py --check-decoded data/commitments/<file>
 """
 
 import argparse
@@ -31,11 +32,32 @@ TIME_LIMIT_S = 270
 MIN_INTERVAL_S = 1.2
 MAX_ATTEMPTS = 5
 USER_AGENT = "commitment-witness/1 (python-urllib)"
-SCHEMA = 1
+SCHEMA = 2
+CROSS_ROUNDS = 2
+CROSS_PAUSE_S = 4.0
+
+
+def clean_text(text, limit=400):
+    """Make text safe for a log line or a data file.
+
+    Error text can quote what a node sent. It is reduced to printable ASCII
+    on one line, every hex prefix is rewritten so that no prefixed hash can
+    appear, and the length is capped.
+    """
+    text = "".join(c if 32 <= ord(c) < 127 else "?" for c in str(text))
+    return text.replace("0x", "0_").replace("0X", "0_")[:limit]
 
 
 class WitnessError(Exception):
-    """Any condition that must turn the run red."""
+    """Any condition that must turn the run red.
+
+    kind is a fixed category; it is the only part of an error that is ever
+    written to a data file.
+    """
+
+    def __init__(self, message, kind="check_failed"):
+        super().__init__(clean_text(message))
+        self.kind = kind
 
 
 # ---------------------------------------------------------------- xxHash64
@@ -201,7 +223,8 @@ class _Reader:
 
 def _payload(kind, raw):
     item = {"type": kind, "hex": raw.hex()}
-    if raw and all(32 <= c < 127 for c in raw):
+    if (raw and all(32 <= c < 127 for c in raw)
+            and b"0x" not in raw.lower()):
         item["text"] = raw.decode("ascii")
     return item
 
@@ -283,14 +306,16 @@ class Rpc:
     def _remaining(self):
         left = self.deadline - self.clock()
         if left <= 0:
-            raise WitnessError("overall time limit reached")
+            raise WitnessError("overall time limit reached",
+                               kind="time_limit")
         return left
 
     def _wait(self, seconds):
         if seconds <= 0:
             return
         if seconds >= self._remaining():
-            raise WitnessError("overall time limit reached while waiting")
+            raise WitnessError("overall time limit reached while waiting",
+                               kind="time_limit")
         self.sleep(seconds)
 
     def call(self, method, params):
@@ -298,6 +323,7 @@ class Rpc:
         body = json.dumps({"jsonrpc": "2.0", "id": self._id,
                            "method": method, "params": params}).encode()
         last = "no attempt made"
+        kind = "network"
         for attempt in range(self.max_attempts):
             if self._last is not None:
                 self._wait(self.min_interval - (self.clock() - self._last))
@@ -308,12 +334,15 @@ class Rpc:
             try:
                 status, headers, raw = self.post(self.url, body, timeout)
             except (OSError, http.client.HTTPException) as exc:
-                last = "network error: %r" % exc
+                last = "network error: %s" % type(exc).__name__
+                kind = "network"
             else:
                 if status == 200:
                     return self._result(method, raw)
                 last = "HTTP %d" % status
+                kind = "http_error"
                 if status == 429:
+                    kind = "rate_limited"
                     for name, val in headers.items():
                         if name.lower() == "retry-after":
                             try:
@@ -322,28 +351,33 @@ class Rpc:
                                 pass
                 elif status < 500:
                     raise WitnessError("%s failed: %s: %s" % (
-                        method, last, raw[:200].decode("utf-8", "replace")))
+                        method, last, raw[:120].decode("ascii", "replace")),
+                        kind="http_error")
             if attempt + 1 < self.max_attempts:
                 backoff = min(60.0, 2.0 * 2 ** attempt)
                 if retry_after is not None:
                     backoff = min(90.0, max(backoff, retry_after))
                 self._wait(backoff)
         raise WitnessError("%s failed after %d attempts: %s"
-                           % (method, self.max_attempts, last))
+                           % (method, self.max_attempts, last), kind=kind)
 
     @staticmethod
     def _result(method, raw):
         try:
             doc = json.loads(raw)
         except ValueError:
-            raise WitnessError("%s: response is not JSON" % method)
+            raise WitnessError("%s: response is not JSON" % method,
+                               kind="bad_response")
         if not isinstance(doc, dict):
-            raise WitnessError("%s: unexpected response shape" % method)
+            raise WitnessError("%s: unexpected response shape" % method,
+                               kind="bad_response")
         if doc.get("error") is not None:
             raise WitnessError("%s: RPC error: %s"
-                               % (method, json.dumps(doc["error"])[:300]))
+                               % (method, json.dumps(doc["error"])[:200]),
+                               kind="rpc_error")
         if "result" not in doc:
-            raise WitnessError("%s: response has no result" % method)
+            raise WitnessError("%s: response has no result" % method,
+                               kind="bad_response")
         return doc["result"]
 
 
@@ -351,11 +385,13 @@ class Rpc:
 
 def _unhex(text, what):
     if not isinstance(text, str) or not text.startswith("0x"):
-        raise WitnessError("%s is not a hex string: %r" % (what, text))
+        raise WitnessError("%s is not a hex string (got %s)"
+                           % (what, type(text).__name__),
+                           kind="bad_response")
     try:
         return bytes.fromhex(text[2:])
     except ValueError:
-        raise WitnessError("%s is not valid hex" % what)
+        raise WitnessError("%s is not valid hex" % what, kind="bad_response")
 
 
 def read_keys(rpc, prefix, block_hash, page_size=PAGE_SIZE):
@@ -380,6 +416,7 @@ def read_keys(rpc, prefix, block_hash, page_size=PAGE_SIZE):
 
 
 def read_values(rpc, keys, block_hash):
+    """Read the value of every key at one block; all or nothing."""
     out = {}
     for i in range(0, len(keys), VALUE_BATCH):
         batch = keys[i:i + VALUE_BATCH]
@@ -389,7 +426,11 @@ def read_values(rpc, keys, block_hash):
         if (not isinstance(res, list) or len(res) != 1
                 or not isinstance(res[0], dict)
                 or not isinstance(res[0].get("changes"), list)):
-            raise WitnessError("state_queryStorageAt: unexpected result")
+            raise WitnessError("state_queryStorageAt: unexpected result",
+                               kind="bad_response")
+        if _unhex(res[0].get("block"), "response block") != block_hash:
+            raise WitnessError("state_queryStorageAt: the response is for "
+                               "another block than the one requested")
         for pair in res[0]["changes"]:
             if not isinstance(pair, list) or len(pair) != 2:
                 raise WitnessError("state_queryStorageAt: bad change entry")
@@ -398,38 +439,73 @@ def read_values(rpc, keys, block_hash):
                 raise WitnessError("no value for key " + key.hex())
             out[key] = _unhex(pair[1], "storage value")
     missing = [k for k in keys if k not in out]
-    if missing or len(out) != len(keys):
+    if missing:
         raise WitnessError("values returned for %d of %d keys"
                            % (len(keys) - len(missing), len(keys)))
+    if len(out) != len(keys):
+        raise WitnessError("%d unrequested keys returned with the values"
+                           % (len(out) - len(keys)))
     return out
 
 
-def crosscheck(rpc, url, prefix, block_hash, keys):
-    """Compare the key set with a second node at the same block.
+def crosscheck(rpc, url, prefix, block_hash, number, keys, values):
+    """Compare block hash, key set and values with a second node.
 
-    The second node being unreachable is recorded, not fatal. A different
-    key set is fatal.
+    The second node being unreachable, slow or answering with an error is
+    recorded as "unavailable" with a fixed category, and is not fatal. Any
+    difference in what it does answer is fatal.
     """
     host = url.split("//", 1)[-1].split("/", 1)[0]
     result = {"host": host}
-    try:
-        other = read_keys(rpc, prefix, block_hash)
-    except WitnessError as exc:
+    failure = None
+    for attempt in range(CROSS_ROUNDS):
+        try:
+            if attempt:
+                rpc._wait(CROSS_PAUSE_S)
+            other_head = _unhex(rpc.call("chain_getBlockHash", [number]),
+                                "block hash")
+            other_keys = read_keys(rpc, prefix, block_hash)
+            other_values = None
+            if other_head == block_hash and other_keys == keys:
+                other_values = read_values(rpc, keys, block_hash)
+            failure = None
+            break
+        except WitnessError as exc:
+            failure = exc
+    if failure is not None:
         result["status"] = "unavailable"
-        result["detail"] = str(exc)[:200]
+        result["detail"] = failure.kind
         return result
-    result["entry_count"] = len(other)
-    result["keys_sha256"] = keys_digest(other)
-    if other != keys:
+    result["entry_count"] = len(other_keys)
+    result["keys_sha256"] = keys_digest(other_keys)
+    if other_head != block_hash:
+        raise WitnessError("crosscheck mismatch: %s has another hash for "
+                           "block %d" % (host, number))
+    if other_keys != keys:
         raise WitnessError("crosscheck mismatch: %s has %d keys, primary has "
-                           "%d, or the sets differ" % (host, len(other),
+                           "%d, or the sets differ" % (host, len(other_keys),
                                                         len(keys)))
+    result["values_sha256"] = values_digest(other_values)
+    differing = sum(1 for k in keys if other_values[k] != values[k])
+    if differing:
+        raise WitnessError("crosscheck mismatch: %s has a different value "
+                           "for %d of %d keys" % (host, differing, len(keys)))
     result["status"] = "match"
     return result
 
 
 def keys_digest(keys):
     return hashlib.sha256(b"".join(sorted(keys))).hexdigest()
+
+
+def values_digest(values):
+    """SHA-256 over key, value length (u32 little-endian) and value, by key."""
+    h = hashlib.sha256()
+    for key in sorted(values):
+        h.update(key)
+        h.update(struct.pack("<I", len(values[key])))
+        h.update(values[key])
+    return h.hexdigest()
 
 
 def take_snapshot(rpc, netuid=NETUID, cross_rpc=None, cross_url=None,
@@ -445,6 +521,10 @@ def take_snapshot(rpc, netuid=NETUID, cross_rpc=None, cross_url=None,
         number = int(header["number"], 16)
     except (TypeError, ValueError):
         raise WitnessError("chain_getHeader: bad block number")
+    by_number = _unhex(rpc.call("chain_getBlockHash", [number]), "block hash")
+    if by_number != head:
+        raise WitnessError("block %d is not the finalized head by number"
+                           % number)
 
     now = rpc.call("state_getStorage",
                    ["0x" + timestamp_now_key().hex(), at])
@@ -503,12 +583,13 @@ def take_snapshot(rpc, netuid=NETUID, cross_rpc=None, cross_url=None,
         "entry_count": len(entries),
         "undecoded_count": undecoded,
         "keys_sha256": keys_digest(keys),
+        "values_sha256": values_digest(values),
         "crosscheck": None,
         "entries": entries,
     }
     if cross_rpc is not None:
         snapshot["crosscheck"] = crosscheck(cross_rpc, cross_url, prefix,
-                                            head, keys)
+                                            head, number, keys, values)
     return snapshot
 
 
@@ -530,6 +611,8 @@ def write_snapshot(snapshot, out_dir):
         "entries": snapshot["entry_count"],
         "file": name,
         "sha256": hashlib.sha256(data).hexdigest(),
+        "undecoded": snapshot["undecoded_count"],
+        "crosscheck": (snapshot["crosscheck"] or {}).get("status", "off"),
     }
     index_path = os.path.join(out_dir, "index.jsonl")
     if os.path.exists(index_path):
@@ -545,6 +628,33 @@ def write_snapshot(snapshot, out_dir):
     with open(index_path, "ab") as fh:
         fh.write((json.dumps(line, sort_keys=False) + "\n").encode("ascii"))
     return line
+
+
+def check_decoded(path, log=print):
+    """Return 1 if the snapshot file holds entries that did not decode.
+
+    Run after the snapshot is committed: the raw values cannot be read again
+    later, so they are kept, and the run is turned red afterwards.
+    """
+    try:
+        with open(path, "rb") as fh:
+            snap = json.loads(fh.read())
+        undecoded = sum(1 for e in snap["entries"] if e["decoded"] is None)
+        total = len(snap["entries"])
+        cross = (snap.get("crosscheck") or {}).get("status", "off")
+    except (OSError, ValueError, KeyError, TypeError):
+        log("::error::the snapshot file could not be read back")
+        return 1
+    name = clean_text(os.path.basename(path), 60)
+    if cross != "match":
+        log("::warning::%s: no second-node confirmation (crosscheck %s)"
+            % (name, clean_text(cross, 20)))
+    if undecoded or snap.get("undecoded_count") != undecoded:
+        log("::error::%s: %d of %d entries could not be decoded; the raw "
+            "values are kept in the file" % (name, undecoded, total))
+        return 1
+    log("%s: all %d entries decoded" % (name, total))
+    return 0
 
 
 # --------------------------------------------------------------- selftest
@@ -605,6 +715,9 @@ class _FakeChain:
             return "0x" + self.head.hex()
         if method == "chain_getHeader":
             return {"number": hex(self.number)}
+        if method == "chain_getBlockHash":
+            return ("0x" + self.head.hex() if params[0] == self.number
+                    else None)
         if method == "state_getStorage":
             return "0x" + struct.pack("<Q", self.millis).hex()
         if method == "state_getKeysPaged":
@@ -752,13 +865,82 @@ def selftest():
                       cross_rpc=_fake_rpc(_FakeChain(_fake_entries(22)))[0],
                       cross_url="https://second.invalid"))
     down = _FakeChain({})
-    down.script = [OSError("refused")] * MAX_ATTEMPTS
+    down.script = [OSError("refused")] * (MAX_ATTEMPTS * CROSS_ROUNDS)
     snap = take_snapshot(_fake_rpc(_FakeChain(_fake_entries(23)))[0],
                          cross_rpc=_fake_rpc(down)[0],
                          cross_url="https://second.invalid")
     ok("crosscheck unavailable",
-       snap["crosscheck"]["status"] == "unavailable")
+       snap["crosscheck"]["status"] == "unavailable"
+       and snap["crosscheck"]["detail"] == "network")
     checks.append("crosscheck mismatch fails")
+    ok("crosscheck values digest", snap["values_sha256"]
+       == values_digest(_fake_entries(23)))
+
+    def cross_run(change, primary=None):
+        second = _FakeChain(_fake_entries(23))
+        change(second)
+        return take_snapshot(
+            _fake_rpc(primary or _FakeChain(_fake_entries(23)))[0],
+            cross_rpc=_fake_rpc(second)[0],
+            cross_url="https://second.invalid")
+
+    snap = cross_run(lambda c: None)
+    ok("crosscheck compares values", snap["crosscheck"]["values_sha256"]
+       == snap["values_sha256"] and snap["crosscheck"]["status"] == "match")
+
+    def other_value(chain):
+        first = sorted(chain.entries)[0]
+        chain.entries[first] = chain.entries[first][:-1] + b"\x00"
+    _expect_error("crosscheck value differs", "different value for 1 of 23",
+                  lambda: cross_run(other_value))
+    checks.append("crosscheck value mismatch fails")
+
+    def other_block(chain):
+        chain.hooks["chain_getBlockHash"] = lambda n, p: {
+            "jsonrpc": "2.0", "id": 1, "result": "0x" + "11" * 32}
+    _expect_error("crosscheck block differs", "another hash for block",
+                  lambda: cross_run(other_block))
+    checks.append("crosscheck block hash mismatch fails")
+
+    # Node error text never reaches a data file or a log line. The prefixed
+    # hash is built here so that this source holds none.
+    marker = "0x" + "ab" * 32
+    node_error = {"jsonrpc": "2.0", "id": 1, "error": {
+        "code": 4001, "message": "State already discarded for " + marker}}
+
+    def cross_errors(chain):
+        chain.hooks["state_queryStorageAt"] = lambda n, p: node_error
+    snap = cross_run(cross_errors)
+    ok("crosscheck error is a category",
+       snap["crosscheck"] == {"host": "second.invalid",
+                              "status": "unavailable", "detail": "rpc_error"})
+    ok("no 0x in snapshot on the unavailable path",
+       b"0x" not in snapshot_bytes(snap))
+
+    def cross_error_once(chain):
+        chain.hooks["state_queryStorageAt"] = lambda n, p: (
+            node_error if n == 1 else None)
+    ok("crosscheck retried once",
+       cross_run(cross_error_once)["crosscheck"]["status"] == "match")
+
+    def cross_slow(chain):
+        chain.script = [(429, {"Retry-After": "50"}, b"")] * 3
+    second = _FakeChain(_fake_entries(23))
+    cross_slow(second)
+    snap = take_snapshot(_fake_rpc(_FakeChain(_fake_entries(23)))[0],
+                         cross_rpc=_fake_rpc(second, 30.0)[0],
+                         cross_url="https://second.invalid")
+    ok("crosscheck time limit is recorded, not fatal",
+       snap["crosscheck"]["detail"] == "time_limit")
+    ok("clean_text", clean_text("a" + marker + "\n0X1 00xx") == "a0_"
+       + "ab" * 32 + "?0_1 00_x" and len(clean_text("y" * 999)) == 400)
+    ok("error text is cleaned", "0x" not in str(WitnessError(marker)))
+    text_value = (bytes(8) + struct.pack("<I", 7) + b"\x08"
+                  + bytes([67]) + marker.encode() + b"\x03hi")
+    dec, _ = decode_value(text_value, 7)
+    ok("prefixed text payload kept as hex only",
+       "text" not in dec["fields"][0] and dec["fields"][1]["text"] == "hi"
+       and dec["fields"][0]["hex"] == marker.encode().hex())
 
     # Failure paths.
     def failing(setup, fragment, label, limit=1000.0, entries=23):
@@ -799,6 +981,32 @@ def selftest():
                 [k, None] for k in p[0]]}]}
     failing(null_value, "no value for key", "missing value")
 
+    def other_block_values(chain):
+        chain.hooks["state_queryStorageAt"] = lambda n, p: {
+            "jsonrpc": "2.0", "id": 1,
+            "result": [{"block": "0x" + "11" * 32, "changes": [
+                [k, "0x" + chain.entries[bytes.fromhex(k[2:])].hex()]
+                for k in p[0]]}]}
+    failing(other_block_values, "another block than the one requested",
+            "values for another block")
+
+    def extra_value(chain):
+        spare = sorted(_fake_entries(24).items())
+        spare = [kv for kv in spare if kv[0] not in chain.entries][0]
+        chain.hooks["state_queryStorageAt"] = lambda n, p: {
+            "jsonrpc": "2.0", "id": 1,
+            "result": [{"block": p[1], "changes": [
+                [k, "0x" + chain.entries[bytes.fromhex(k[2:])].hex()]
+                for k in p[0]] + [["0x" + spare[0].hex(),
+                                   "0x" + spare[1].hex()]]}]}
+    failing(extra_value, "1 unrequested keys", "unrequested key returned")
+
+    def wrong_number(chain):
+        chain.hooks["chain_getBlockHash"] = lambda n, p: {
+            "jsonrpc": "2.0", "id": 1, "result": "0x" + "22" * 32}
+    failing(wrong_number, "not the finalized head by number",
+            "block number does not map to the head")
+
     def short_values(chain):
         chain.hooks["state_queryStorageAt"] = lambda n, p: {
             "jsonrpc": "2.0", "id": 1,
@@ -821,7 +1029,7 @@ def selftest():
                     http.client.IncompleteRead(b"")]
     rpc, clock = _fake_rpc(chain)
     snap = take_snapshot(rpc)
-    ok("retry then success", snap["entry_count"] == 5 and rpc.requests == 11)
+    ok("retry then success", snap["entry_count"] == 5 and rpc.requests == 12)
     ok("retry-after honoured", clock[0] >= 7 + 4)
 
     # A failed run writes nothing.
@@ -838,6 +1046,64 @@ def selftest():
         ok("good run exit code", code == 0)
         ok("good run files", sorted(os.listdir(tmp))
            == ["block-0009685000.json", "index.jsonl"])
+        with open(os.path.join(tmp, "index.jsonl"), "rb") as fh:
+            line = json.loads(fh.read())
+        ok("index line carries undecoded and crosscheck",
+           line["undecoded"] == 0 and line["crosscheck"] == "off")
+        ok("decoded snapshot passes the check", check_decoded(
+            os.path.join(tmp, line["file"]), log=lambda *a: None) == 0)
+
+    # A primary-side node error is logged without the prefixed hash.
+    with tempfile.TemporaryDirectory() as tmp:
+        chain = _FakeChain(_fake_entries(4))
+        chain.hooks["chain_getHeader"] = lambda n, p: node_error
+        lines = []
+        code = run(["--out", tmp, "--no-crosscheck"],
+                   make_rpc=lambda url, deadline: _fake_rpc(chain)[0],
+                   log=lines.append)
+        ok("node error fails the run", code == 1 and os.listdir(tmp) == [])
+        ok("no 0x in the failure log", len(lines) == 1
+           and "0x" not in lines[0] and "State already discarded" in lines[0])
+        chain = _FakeChain(_fake_entries(4))
+        chain.script = [(403, {}, ("denied " + marker).encode())]
+        lines = []
+        run(["--out", tmp, "--no-crosscheck"],
+            make_rpc=lambda url, deadline: _fake_rpc(chain)[0],
+            log=lines.append)
+        ok("no 0x in the log for an echoed body", len(lines) == 1
+           and "0x" not in lines[0] and "HTTP 403" in lines[0])
+
+    # Undecodable values: the snapshot is still written (it cannot be read
+    # again later), the index says so, and the later check is red.
+    with tempfile.TemporaryDirectory() as tmp:
+        garbage = {k: b"\xff" * 40 for k in _fake_entries(4)}
+        out_file = os.path.join(tmp, "step-output")
+        lines = []
+        code = run(["--out", tmp, "--no-crosscheck",
+                    "--github-output", out_file],
+                   make_rpc=lambda url, deadline: _fake_rpc(
+                       _FakeChain(garbage))[0],
+                   log=lines.append)
+        ok("undecodable snapshot is still written", code == 0
+           and "block-0009685000.json" in os.listdir(tmp))
+        with open(os.path.join(tmp, "index.jsonl"), "rb") as fh:
+            ok("index line counts undecoded",
+               json.loads(fh.read())["undecoded"] == 4)
+        with open(out_file, "rb") as fh:
+            ok("step output names the file",
+               fh.read() == b"file=block-0009685000.json\n")
+        lines = []
+        ok("undecodable snapshot fails the check", check_decoded(
+            os.path.join(tmp, "block-0009685000.json"),
+            log=lines.append) == 1)
+        ok("check prints an error annotation", any(
+            l.startswith("::error::") and "4 of 4" in l for l in lines)
+           and any(l.startswith("::warning::") for l in lines))
+        ok("check fails on a missing file", check_decoded(
+            os.path.join(tmp, "absent.json"), log=lambda *a: None) == 1)
+        ok("check via the command line", run(
+            ["--check-decoded", os.path.join(tmp, "block-0009685000.json")],
+            log=lambda *a: None) == 1)
 
     print("selftest ok: %d checks" % len(checks))
     return 0
@@ -855,9 +1121,15 @@ def run(argv, make_rpc=None, log=print):
     ap.add_argument("--no-crosscheck", action="store_true")
     ap.add_argument("--page-size", type=int, default=PAGE_SIZE)
     ap.add_argument("--time-limit", type=float, default=TIME_LIMIT_S)
+    ap.add_argument("--github-output", default=None,
+                    help="file to which file=<snapshot name> is appended")
+    ap.add_argument("--check-decoded", metavar="SNAPSHOT", default=None,
+                    help="exit 1 if this snapshot has undecoded entries")
     args = ap.parse_args(argv)
     if args.selftest:
         return selftest()
+    if args.check_decoded:
+        return check_decoded(args.check_decoded, log)
 
     deadline = time.monotonic() + args.time_limit
     if make_rpc is None:
@@ -873,8 +1145,11 @@ def run(argv, make_rpc=None, log=print):
                              args.page_size)
         line = write_snapshot(snap, args.out)
     except WitnessError as exc:
-        log("WITNESS FAILED: %s" % exc)
+        log("WITNESS FAILED: %s" % clean_text(exc))
         return 1
+    if args.github_output:
+        with open(args.github_output, "ab") as fh:
+            fh.write(("file=%s\n" % line["file"]).encode("ascii"))
     log("block %d  time %s  entries %d  undecoded %d  crosscheck %s"
         % (snap["block_number"], snap["chain_time_utc"], snap["entry_count"],
            snap["undecoded_count"],
