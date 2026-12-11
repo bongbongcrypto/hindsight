@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 6,
+   "ifs_mae_c": 1.342,
+   "ifs_mean_c": 21.454,
+   "lead_day": 1,
+   "observed_mean_c": 22.396,
+   "tie_hours": 0,
+   "zeus_closer_hours": 18,
+   "zeus_closer_share": 0.75,
+   "zeus_mae_c": 0.602,
+   "zeus_mean_c": 21.902
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 5,
+   "ifs_mae_c": 0.85,
+   "ifs_mean_c": 24.722,
+   "lead_day": 2,
+   "observed_mean_c": 24.917,
+   "tie_hours": 1,
+   "zeus_closer_hours": 12,
+   "zeus_closer_share": 0.667,
+   "zeus_mae_c": 0.653,
+   "zeus_mean_c": 24.281
+  }
+ ],
+ "country": "Argentina",
+ "grid_latitude": -34.5,
+ "grid_longitude": -58.5,
+ "latitude": -34.6,
+ "longitude": -58.38,
+ "name": "Buenos Aires",
+ "place": "buenos-aires",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 1.342,
+     "ifs_mean_c": 21.454,
+     "lead_day": 1,
+     "observed_mean_c": 22.396,
+     "tie_hours": 0,
+     "zeus_closer_hours": 18,
+     "zeus_closer_share": 0.75,
+     "zeus_mae_c": 0.602,
+     "zeus_mean_c": 21.902
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 0.85,
+     "ifs_mean_c": 24.722,
+     "lead_day": 2,
+     "observed_mean_c": 24.917,
+     "tie_hours": 1,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.653,
+     "zeus_mean_c": 24.281
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

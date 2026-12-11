@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 14,
+   "ifs_mae_c": 1.667,
+   "ifs_mean_c": 19.896,
+   "lead_day": 1,
+   "observed_mean_c": 19.087,
+   "tie_hours": 0,
+   "zeus_closer_hours": 10,
+   "zeus_closer_share": 0.417,
+   "zeus_mae_c": 1.692,
+   "zeus_mean_c": 20.663
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 11,
+   "ifs_mae_c": 0.7,
+   "ifs_mean_c": 21.639,
+   "lead_day": 2,
+   "observed_mean_c": 21.061,
+   "tie_hours": 0,
+   "zeus_closer_hours": 7,
+   "zeus_closer_share": 0.389,
+   "zeus_mae_c": 0.969,
+   "zeus_mean_c": 22.031
+  }
+ ],
+ "country": "South Africa",
+ "grid_latitude": -26.25,
+ "grid_longitude": 28.0,
+ "latitude": -26.2,
+ "longitude": 28.05,
+ "name": "Johannesburg",
+ "place": "johannesburg",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 14,
+     "ifs_mae_c": 1.667,
+     "ifs_mean_c": 19.896,
+     "lead_day": 1,
+     "observed_mean_c": 19.087,
+     "tie_hours": 0,
+     "zeus_closer_hours": 10,
+     "zeus_closer_share": 0.417,
+     "zeus_mae_c": 1.692,
+     "zeus_mean_c": 20.663
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 11,
+     "ifs_mae_c": 0.7,
+     "ifs_mean_c": 21.639,
+     "lead_day": 2,
+     "observed_mean_c": 21.061,
+     "tie_hours": 0,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.389,
+     "zeus_mae_c": 0.969,
+     "zeus_mean_c": 22.031
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 18,
+   "ifs_mae_c": 0.733,
+   "ifs_mean_c": 6.075,
+   "lead_day": 1,
+   "observed_mean_c": 6.692,
+   "tie_hours": 1,
+   "zeus_closer_hours": 5,
+   "zeus_closer_share": 0.208,
+   "zeus_mae_c": 1.029,
+   "zeus_mean_c": 5.662
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 6,
+   "ifs_mae_c": 1.111,
+   "ifs_mean_c": 9.283,
+   "lead_day": 2,
+   "observed_mean_c": 9.25,
+   "tie_hours": 0,
+   "zeus_closer_hours": 12,
+   "zeus_closer_share": 0.667,
+   "zeus_mae_c": 0.719,
+   "zeus_mean_c": 8.725
+  }
+ ],
+ "country": "Canada",
+ "grid_latitude": 43.75,
+ "grid_longitude": -79.5,
+ "latitude": 43.65,
+ "longitude": -79.38,
+ "name": "Toronto",
+ "place": "toronto",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 18,
+     "ifs_mae_c": 0.733,
+     "ifs_mean_c": 6.075,
+     "lead_day": 1,
+     "observed_mean_c": 6.692,
+     "tie_hours": 1,
+     "zeus_closer_hours": 5,
+     "zeus_closer_share": 0.208,
+     "zeus_mae_c": 1.029,
+     "zeus_mean_c": 5.662
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 1.111,
+     "ifs_mean_c": 9.283,
+     "lead_day": 2,
+     "observed_mean_c": 9.25,
+     "tie_hours": 0,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.719,
+     "zeus_mean_c": 8.725
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

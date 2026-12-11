@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 10,
+   "ifs_mae_c": 1.083,
+   "ifs_mean_c": 27.267,
+   "lead_day": 1,
+   "observed_mean_c": 27.633,
+   "tie_hours": 0,
+   "zeus_closer_hours": 14,
+   "zeus_closer_share": 0.583,
+   "zeus_mae_c": 0.798,
+   "zeus_mean_c": 28.069
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 3,
+   "ifs_mae_c": 1.211,
+   "ifs_mean_c": 26.894,
+   "lead_day": 2,
+   "observed_mean_c": 28.106,
+   "tie_hours": 0,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.833,
+   "zeus_mae_c": 0.486,
+   "zeus_mean_c": 28.253
+  }
+ ],
+ "country": "Singapore",
+ "grid_latitude": 1.25,
+ "grid_longitude": 103.75,
+ "latitude": 1.35,
+ "longitude": 103.82,
+ "name": "Singapore",
+ "place": "singapore",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 1.083,
+     "ifs_mean_c": 27.267,
+     "lead_day": 1,
+     "observed_mean_c": 27.633,
+     "tie_hours": 0,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.583,
+     "zeus_mae_c": 0.798,
+     "zeus_mean_c": 28.069
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 1.211,
+     "ifs_mean_c": 26.894,
+     "lead_day": 2,
+     "observed_mean_c": 28.106,
+     "tie_hours": 0,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.833,
+     "zeus_mae_c": 0.486,
+     "zeus_mean_c": 28.253
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 5,
+   "ifs_mae_c": 0.758,
+   "ifs_mean_c": 29.183,
+   "lead_day": 1,
+   "observed_mean_c": 28.458,
+   "tie_hours": 0,
+   "zeus_closer_hours": 19,
+   "zeus_closer_share": 0.792,
+   "zeus_mae_c": 0.394,
+   "zeus_mean_c": 28.798
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 9,
+   "ifs_mae_c": 0.589,
+   "ifs_mean_c": 28.794,
+   "lead_day": 2,
+   "observed_mean_c": 28.272,
+   "tie_hours": 2,
+   "zeus_closer_hours": 7,
+   "zeus_closer_share": 0.389,
+   "zeus_mae_c": 0.675,
+   "zeus_mean_c": 28.947
+  }
+ ],
+ "country": "Nigeria",
+ "grid_latitude": 6.5,
+ "grid_longitude": 3.5,
+ "latitude": 6.52,
+ "longitude": 3.38,
+ "name": "Lagos",
+ "place": "lagos",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 0.758,
+     "ifs_mean_c": 29.183,
+     "lead_day": 1,
+     "observed_mean_c": 28.458,
+     "tie_hours": 0,
+     "zeus_closer_hours": 19,
+     "zeus_closer_share": 0.792,
+     "zeus_mae_c": 0.394,
+     "zeus_mean_c": 28.798
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 9,
+     "ifs_mae_c": 0.589,
+     "ifs_mean_c": 28.794,
+     "lead_day": 2,
+     "observed_mean_c": 28.272,
+     "tie_hours": 2,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.389,
+     "zeus_mae_c": 0.675,
+     "zeus_mean_c": 28.947
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 17,
+   "ifs_mae_c": 0.629,
+   "ifs_mean_c": 4.754,
+   "lead_day": 1,
+   "observed_mean_c": 5.342,
+   "tie_hours": 1,
+   "zeus_closer_hours": 6,
+   "zeus_closer_share": 0.25,
+   "zeus_mae_c": 1.381,
+   "zeus_mean_c": 4.11
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 6,
+   "ifs_mae_c": 1.35,
+   "ifs_mean_c": 6.056,
+   "lead_day": 2,
+   "observed_mean_c": 7.339,
+   "tie_hours": 0,
+   "zeus_closer_hours": 12,
+   "zeus_closer_share": 0.667,
+   "zeus_mae_c": 1.1,
+   "zeus_mean_c": 6.239
+  }
+ ],
+ "country": "Italy",
+ "grid_latitude": 42.0,
+ "grid_longitude": 12.5,
+ "latitude": 41.9,
+ "longitude": 12.5,
+ "name": "Rome",
+ "place": "rome",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 17,
+     "ifs_mae_c": 0.629,
+     "ifs_mean_c": 4.754,
+     "lead_day": 1,
+     "observed_mean_c": 5.342,
+     "tie_hours": 1,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 0.25,
+     "zeus_mae_c": 1.381,
+     "zeus_mean_c": 4.11
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 1.35,
+     "ifs_mean_c": 6.056,
+     "lead_day": 2,
+     "observed_mean_c": 7.339,
+     "tie_hours": 0,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 1.1,
+     "zeus_mean_c": 6.239
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

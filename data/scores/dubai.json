@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 3,
+   "ifs_mae_c": 0.679,
+   "ifs_mean_c": 25.538,
+   "lead_day": 1,
+   "observed_mean_c": 25.392,
+   "tie_hours": 1,
+   "zeus_closer_hours": 20,
+   "zeus_closer_share": 0.833,
+   "zeus_mae_c": 0.308,
+   "zeus_mean_c": 25.558
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 1,
+   "ifs_mae_c": 1.25,
+   "ifs_mean_c": 25.172,
+   "lead_day": 2,
+   "observed_mean_c": 25.156,
+   "tie_hours": 0,
+   "zeus_closer_hours": 17,
+   "zeus_closer_share": 0.944,
+   "zeus_mae_c": 0.564,
+   "zeus_mean_c": 25.197
+  }
+ ],
+ "country": "United Arab Emirates",
+ "grid_latitude": 25.25,
+ "grid_longitude": 55.25,
+ "latitude": 25.2,
+ "longitude": 55.27,
+ "name": "Dubai",
+ "place": "dubai",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 0.679,
+     "ifs_mean_c": 25.538,
+     "lead_day": 1,
+     "observed_mean_c": 25.392,
+     "tie_hours": 1,
+     "zeus_closer_hours": 20,
+     "zeus_closer_share": 0.833,
+     "zeus_mae_c": 0.308,
+     "zeus_mean_c": 25.558
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 1,
+     "ifs_mae_c": 1.25,
+     "ifs_mean_c": 25.172,
+     "lead_day": 2,
+     "observed_mean_c": 25.156,
+     "tie_hours": 0,
+     "zeus_closer_hours": 17,
+     "zeus_closer_share": 0.944,
+     "zeus_mae_c": 0.564,
+     "zeus_mean_c": 25.197
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

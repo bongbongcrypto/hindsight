@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 11,
+   "ifs_mae_c": 0.95,
+   "ifs_mean_c": 17.162,
+   "lead_day": 1,
+   "observed_mean_c": 17.012,
+   "tie_hours": 1,
+   "zeus_closer_hours": 12,
+   "zeus_closer_share": 0.5,
+   "zeus_mae_c": 1.017,
+   "zeus_mean_c": 16.933
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 9,
+   "ifs_mae_c": 0.656,
+   "ifs_mean_c": 19.311,
+   "lead_day": 2,
+   "observed_mean_c": 19.156,
+   "tie_hours": 1,
+   "zeus_closer_hours": 8,
+   "zeus_closer_share": 0.444,
+   "zeus_mae_c": 0.636,
+   "zeus_mean_c": 18.864
+  }
+ ],
+ "country": "India",
+ "grid_latitude": 28.5,
+ "grid_longitude": 77.25,
+ "latitude": 28.61,
+ "longitude": 77.21,
+ "name": "Delhi",
+ "place": "delhi",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 11,
+     "ifs_mae_c": 0.95,
+     "ifs_mean_c": 17.162,
+     "lead_day": 1,
+     "observed_mean_c": 17.012,
+     "tie_hours": 1,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.5,
+     "zeus_mae_c": 1.017,
+     "zeus_mean_c": 16.933
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 9,
+     "ifs_mae_c": 0.656,
+     "ifs_mean_c": 19.311,
+     "lead_day": 2,
+     "observed_mean_c": 19.156,
+     "tie_hours": 1,
+     "zeus_closer_hours": 8,
+     "zeus_closer_share": 0.444,
+     "zeus_mae_c": 0.636,
+     "zeus_mean_c": 18.864
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

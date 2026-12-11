@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 14,
+   "ifs_mae_c": 0.533,
+   "ifs_mean_c": -5.321,
+   "lead_day": 1,
+   "observed_mean_c": -5.112,
+   "tie_hours": 1,
+   "zeus_closer_hours": 9,
+   "zeus_closer_share": 0.375,
+   "zeus_mae_c": 0.888,
+   "zeus_mean_c": -5.921
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 8,
+   "ifs_mae_c": 1.006,
+   "ifs_mean_c": -6.128,
+   "lead_day": 2,
+   "observed_mean_c": -5.122,
+   "tie_hours": 2,
+   "zeus_closer_hours": 8,
+   "zeus_closer_share": 0.444,
+   "zeus_mae_c": 1.097,
+   "zeus_mean_c": -6.219
+  }
+ ],
+ "country": "Russia",
+ "grid_latitude": 55.75,
+ "grid_longitude": 37.5,
+ "latitude": 55.76,
+ "longitude": 37.62,
+ "name": "Moscow",
+ "place": "moscow",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 14,
+     "ifs_mae_c": 0.533,
+     "ifs_mean_c": -5.321,
+     "lead_day": 1,
+     "observed_mean_c": -5.112,
+     "tie_hours": 1,
+     "zeus_closer_hours": 9,
+     "zeus_closer_share": 0.375,
+     "zeus_mae_c": 0.888,
+     "zeus_mean_c": -5.921
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 1.006,
+     "ifs_mean_c": -6.128,
+     "lead_day": 2,
+     "observed_mean_c": -5.122,
+     "tie_hours": 2,
+     "zeus_closer_hours": 8,
+     "zeus_closer_share": 0.444,
+     "zeus_mae_c": 1.097,
+     "zeus_mean_c": -6.219
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

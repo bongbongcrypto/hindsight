@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 0,
+   "ifs_mae_c": 1.187,
+   "ifs_mean_c": 4.954,
+   "lead_day": 1,
+   "observed_mean_c": 3.767,
+   "tie_hours": 0,
+   "zeus_closer_hours": 24,
+   "zeus_closer_share": 1.0,
+   "zeus_mae_c": 0.865,
+   "zeus_mean_c": 4.631
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 0,
+   "ifs_mae_c": 1.367,
+   "ifs_mean_c": 5.878,
+   "lead_day": 2,
+   "observed_mean_c": 4.511,
+   "tie_hours": 0,
+   "zeus_closer_hours": 18,
+   "zeus_closer_share": 1.0,
+   "zeus_mae_c": 0.825,
+   "zeus_mean_c": 5.336
+  }
+ ],
+ "country": "Iceland",
+ "grid_latitude": 64.25,
+ "grid_longitude": -22.0,
+ "latitude": 64.15,
+ "longitude": -21.94,
+ "name": "Reykjavik",
+ "place": "reykjavik",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 1.187,
+     "ifs_mean_c": 4.954,
+     "lead_day": 1,
+     "observed_mean_c": 3.767,
+     "tie_hours": 0,
+     "zeus_closer_hours": 24,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.865,
+     "zeus_mean_c": 4.631
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 1.367,
+     "ifs_mean_c": 5.878,
+     "lead_day": 2,
+     "observed_mean_c": 4.511,
+     "tie_hours": 0,
+     "zeus_closer_hours": 18,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.825,
+     "zeus_mean_c": 5.336
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

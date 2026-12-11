@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 8,
+   "ifs_mae_c": 0.488,
+   "ifs_mean_c": 24.629,
+   "lead_day": 1,
+   "observed_mean_c": 24.617,
+   "tie_hours": 1,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.625,
+   "zeus_mae_c": 0.392,
+   "zeus_mean_c": 24.413
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 4,
+   "ifs_mae_c": 0.65,
+   "ifs_mean_c": 25.872,
+   "lead_day": 2,
+   "observed_mean_c": 25.367,
+   "tie_hours": 2,
+   "zeus_closer_hours": 12,
+   "zeus_closer_share": 0.667,
+   "zeus_mae_c": 0.325,
+   "zeus_mean_c": 25.308
+  }
+ ],
+ "country": "Peru",
+ "grid_latitude": -12.0,
+ "grid_longitude": -77.0,
+ "latitude": -12.05,
+ "longitude": -77.04,
+ "name": "Lima",
+ "place": "lima",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 0.488,
+     "ifs_mean_c": 24.629,
+     "lead_day": 1,
+     "observed_mean_c": 24.617,
+     "tie_hours": 1,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.625,
+     "zeus_mae_c": 0.392,
+     "zeus_mean_c": 24.413
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 0.65,
+     "ifs_mean_c": 25.872,
+     "lead_day": 2,
+     "observed_mean_c": 25.367,
+     "tie_hours": 2,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.325,
+     "zeus_mean_c": 25.308
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

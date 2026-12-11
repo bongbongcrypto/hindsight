@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 7,
+   "ifs_mae_c": 0.704,
+   "ifs_mean_c": 13.492,
+   "lead_day": 1,
+   "observed_mean_c": 13.737,
+   "tie_hours": 0,
+   "zeus_closer_hours": 17,
+   "zeus_closer_share": 0.708,
+   "zeus_mae_c": 0.44,
+   "zeus_mean_c": 14.006
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 5,
+   "ifs_mae_c": 0.95,
+   "ifs_mean_c": 10.683,
+   "lead_day": 2,
+   "observed_mean_c": 11.456,
+   "tie_hours": 1,
+   "zeus_closer_hours": 12,
+   "zeus_closer_share": 0.667,
+   "zeus_mae_c": 0.358,
+   "zeus_mean_c": 11.753
+  }
+ ],
+ "country": "United States",
+ "grid_latitude": 34.0,
+ "grid_longitude": -118.25,
+ "latitude": 34.05,
+ "longitude": -118.24,
+ "name": "Los Angeles",
+ "place": "los-angeles",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 7,
+     "ifs_mae_c": 0.704,
+     "ifs_mean_c": 13.492,
+     "lead_day": 1,
+     "observed_mean_c": 13.737,
+     "tie_hours": 0,
+     "zeus_closer_hours": 17,
+     "zeus_closer_share": 0.708,
+     "zeus_mae_c": 0.44,
+     "zeus_mean_c": 14.006
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 0.95,
+     "ifs_mean_c": 10.683,
+     "lead_day": 2,
+     "observed_mean_c": 11.456,
+     "tie_hours": 1,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.358,
+     "zeus_mean_c": 11.753
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

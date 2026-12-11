@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 11,
+   "ifs_mae_c": 0.392,
+   "ifs_mean_c": 29.513,
+   "lead_day": 1,
+   "observed_mean_c": 29.371,
+   "tie_hours": 1,
+   "zeus_closer_hours": 12,
+   "zeus_closer_share": 0.5,
+   "zeus_mae_c": 0.523,
+   "zeus_mean_c": 29.298
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 7,
+   "ifs_mae_c": 0.589,
+   "ifs_mean_c": 29.694,
+   "lead_day": 2,
+   "observed_mean_c": 29.183,
+   "tie_hours": 1,
+   "zeus_closer_hours": 10,
+   "zeus_closer_share": 0.556,
+   "zeus_mae_c": 0.658,
+   "zeus_mean_c": 29.336
+  }
+ ],
+ "country": "Thailand",
+ "grid_latitude": 13.75,
+ "grid_longitude": 100.5,
+ "latitude": 13.76,
+ "longitude": 100.5,
+ "name": "Bangkok",
+ "place": "bangkok",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 11,
+     "ifs_mae_c": 0.392,
+     "ifs_mean_c": 29.513,
+     "lead_day": 1,
+     "observed_mean_c": 29.371,
+     "tie_hours": 1,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.5,
+     "zeus_mae_c": 0.523,
+     "zeus_mean_c": 29.298
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 7,
+     "ifs_mae_c": 0.589,
+     "ifs_mean_c": 29.694,
+     "lead_day": 2,
+     "observed_mean_c": 29.183,
+     "tie_hours": 1,
+     "zeus_closer_hours": 10,
+     "zeus_closer_share": 0.556,
+     "zeus_mae_c": 0.658,
+     "zeus_mean_c": 29.336
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

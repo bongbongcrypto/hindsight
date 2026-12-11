@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 7,
+   "ifs_mae_c": 0.554,
+   "ifs_mean_c": 18.8,
+   "lead_day": 1,
+   "observed_mean_c": 18.446,
+   "tie_hours": 4,
+   "zeus_closer_hours": 13,
+   "zeus_closer_share": 0.542,
+   "zeus_mae_c": 0.438,
+   "zeus_mean_c": 18.788
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 2,
+   "ifs_mae_c": 1.261,
+   "ifs_mean_c": 19.078,
+   "lead_day": 2,
+   "observed_mean_c": 17.917,
+   "tie_hours": 1,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.833,
+   "zeus_mae_c": 0.544,
+   "zeus_mean_c": 18.406
+  }
+ ],
+ "country": "Brazil",
+ "grid_latitude": -23.5,
+ "grid_longitude": -46.75,
+ "latitude": -23.55,
+ "longitude": -46.63,
+ "name": "Sao Paulo",
+ "place": "sao-paulo",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 7,
+     "ifs_mae_c": 0.554,
+     "ifs_mean_c": 18.8,
+     "lead_day": 1,
+     "observed_mean_c": 18.446,
+     "tie_hours": 4,
+     "zeus_closer_hours": 13,
+     "zeus_closer_share": 0.542,
+     "zeus_mae_c": 0.438,
+     "zeus_mean_c": 18.788
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 2,
+     "ifs_mae_c": 1.261,
+     "ifs_mean_c": 19.078,
+     "lead_day": 2,
+     "observed_mean_c": 17.917,
+     "tie_hours": 1,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.833,
+     "zeus_mae_c": 0.544,
+     "zeus_mean_c": 18.406
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

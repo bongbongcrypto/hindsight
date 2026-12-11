@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 8,
+   "ifs_mae_c": 1.229,
+   "ifs_mean_c": 18.237,
+   "lead_day": 1,
+   "observed_mean_c": 17.058,
+   "tie_hours": 1,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.625,
+   "zeus_mae_c": 0.385,
+   "zeus_mean_c": 17.381
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 2,
+   "ifs_mae_c": 1.422,
+   "ifs_mean_c": 19.728,
+   "lead_day": 2,
+   "observed_mean_c": 18.328,
+   "tie_hours": 2,
+   "zeus_closer_hours": 14,
+   "zeus_closer_share": 0.778,
+   "zeus_mae_c": 0.294,
+   "zeus_mean_c": 18.044
+  }
+ ],
+ "country": "South Africa",
+ "grid_latitude": -34.0,
+ "grid_longitude": 18.5,
+ "latitude": -33.92,
+ "longitude": 18.42,
+ "name": "Cape Town",
+ "place": "cape-town",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 1.229,
+     "ifs_mean_c": 18.237,
+     "lead_day": 1,
+     "observed_mean_c": 17.058,
+     "tie_hours": 1,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.625,
+     "zeus_mae_c": 0.385,
+     "zeus_mean_c": 17.381
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 2,
+     "ifs_mae_c": 1.422,
+     "ifs_mean_c": 19.728,
+     "lead_day": 2,
+     "observed_mean_c": 18.328,
+     "tie_hours": 2,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.778,
+     "zeus_mae_c": 0.294,
+     "zeus_mean_c": 18.044
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

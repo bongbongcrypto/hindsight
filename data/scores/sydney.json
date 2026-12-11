@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 8,
+   "ifs_mae_c": 1.242,
+   "ifs_mean_c": 24.017,
+   "lead_day": 1,
+   "observed_mean_c": 23.158,
+   "tie_hours": 0,
+   "zeus_closer_hours": 16,
+   "zeus_closer_share": 0.667,
+   "zeus_mae_c": 0.583,
+   "zeus_mean_c": 23.35
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 1,
+   "ifs_mae_c": 1.033,
+   "ifs_mean_c": 21.717,
+   "lead_day": 2,
+   "observed_mean_c": 22.272,
+   "tie_hours": 1,
+   "zeus_closer_hours": 16,
+   "zeus_closer_share": 0.889,
+   "zeus_mae_c": 0.542,
+   "zeus_mean_c": 21.808
+  }
+ ],
+ "country": "Australia",
+ "grid_latitude": -33.75,
+ "grid_longitude": 151.25,
+ "latitude": -33.87,
+ "longitude": 151.21,
+ "name": "Sydney",
+ "place": "sydney",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 1.242,
+     "ifs_mean_c": 24.017,
+     "lead_day": 1,
+     "observed_mean_c": 23.158,
+     "tie_hours": 0,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.583,
+     "zeus_mean_c": 23.35
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 1,
+     "ifs_mae_c": 1.033,
+     "ifs_mean_c": 21.717,
+     "lead_day": 2,
+     "observed_mean_c": 22.272,
+     "tie_hours": 1,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.889,
+     "zeus_mae_c": 0.542,
+     "zeus_mean_c": 21.808
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

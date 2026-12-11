@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 20,
+   "ifs_mae_c": 0.321,
+   "ifs_mean_c": 9.888,
+   "lead_day": 1,
+   "observed_mean_c": 9.692,
+   "tie_hours": 2,
+   "zeus_closer_hours": 2,
+   "zeus_closer_share": 0.083,
+   "zeus_mae_c": 0.894,
+   "zeus_mean_c": 8.798
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 18,
+   "ifs_mae_c": 0.311,
+   "ifs_mean_c": 8.761,
+   "lead_day": 2,
+   "observed_mean_c": 8.506,
+   "tie_hours": 0,
+   "zeus_closer_hours": 0,
+   "zeus_closer_share": 0.0,
+   "zeus_mae_c": 0.919,
+   "zeus_mean_c": 7.586
+  }
+ ],
+ "country": "United Kingdom",
+ "grid_latitude": 51.5,
+ "grid_longitude": -0.25,
+ "latitude": 51.51,
+ "longitude": -0.13,
+ "name": "London",
+ "place": "london",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 20,
+     "ifs_mae_c": 0.321,
+     "ifs_mean_c": 9.888,
+     "lead_day": 1,
+     "observed_mean_c": 9.692,
+     "tie_hours": 2,
+     "zeus_closer_hours": 2,
+     "zeus_closer_share": 0.083,
+     "zeus_mae_c": 0.894,
+     "zeus_mean_c": 8.798
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 18,
+     "ifs_mae_c": 0.311,
+     "ifs_mean_c": 8.761,
+     "lead_day": 2,
+     "observed_mean_c": 8.506,
+     "tie_hours": 0,
+     "zeus_closer_hours": 0,
+     "zeus_closer_share": 0.0,
+     "zeus_mae_c": 0.919,
+     "zeus_mean_c": 7.586
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 13,
+   "ifs_mae_c": 0.575,
+   "ifs_mean_c": 11.692,
+   "lead_day": 1,
+   "observed_mean_c": 11.267,
+   "tie_hours": 0,
+   "zeus_closer_hours": 11,
+   "zeus_closer_share": 0.458,
+   "zeus_mae_c": 0.335,
+   "zeus_mean_c": 10.965
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 10,
+   "ifs_mae_c": 0.283,
+   "ifs_mean_c": 10.644,
+   "lead_day": 2,
+   "observed_mean_c": 10.561,
+   "tie_hours": 2,
+   "zeus_closer_hours": 6,
+   "zeus_closer_share": 0.333,
+   "zeus_mae_c": 0.647,
+   "zeus_mean_c": 10.114
+  }
+ ],
+ "country": "United States",
+ "grid_latitude": 42.0,
+ "grid_longitude": -87.75,
+ "latitude": 41.88,
+ "longitude": -87.63,
+ "name": "Chicago",
+ "place": "chicago",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 13,
+     "ifs_mae_c": 0.575,
+     "ifs_mean_c": 11.692,
+     "lead_day": 1,
+     "observed_mean_c": 11.267,
+     "tie_hours": 0,
+     "zeus_closer_hours": 11,
+     "zeus_closer_share": 0.458,
+     "zeus_mae_c": 0.335,
+     "zeus_mean_c": 10.965
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 0.283,
+     "ifs_mean_c": 10.644,
+     "lead_day": 2,
+     "observed_mean_c": 10.561,
+     "tie_hours": 2,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 0.333,
+     "zeus_mae_c": 0.647,
+     "zeus_mean_c": 10.114
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

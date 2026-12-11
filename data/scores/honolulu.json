@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 10,
+   "ifs_mae_c": 0.35,
+   "ifs_mean_c": 23.708,
+   "lead_day": 1,
+   "observed_mean_c": 23.983,
+   "tie_hours": 0,
+   "zeus_closer_hours": 14,
+   "zeus_closer_share": 0.583,
+   "zeus_mae_c": 0.26,
+   "zeus_mean_c": 23.819
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 12,
+   "ifs_mae_c": 0.211,
+   "ifs_mean_c": 24.039,
+   "lead_day": 2,
+   "observed_mean_c": 24.194,
+   "tie_hours": 0,
+   "zeus_closer_hours": 6,
+   "zeus_closer_share": 0.333,
+   "zeus_mae_c": 0.258,
+   "zeus_mean_c": 24.058
+  }
+ ],
+ "country": "United States (Hawaii)",
+ "grid_latitude": 21.25,
+ "grid_longitude": -157.75,
+ "latitude": 21.31,
+ "longitude": -157.86,
+ "name": "Honolulu",
+ "place": "honolulu",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 0.35,
+     "ifs_mean_c": 23.708,
+     "lead_day": 1,
+     "observed_mean_c": 23.983,
+     "tie_hours": 0,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.583,
+     "zeus_mae_c": 0.26,
+     "zeus_mean_c": 23.819
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 12,
+     "ifs_mae_c": 0.211,
+     "ifs_mean_c": 24.039,
+     "lead_day": 2,
+     "observed_mean_c": 24.194,
+     "tie_hours": 0,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 0.333,
+     "zeus_mae_c": 0.258,
+     "zeus_mean_c": 24.058
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

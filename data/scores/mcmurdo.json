@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 6,
+   "ifs_mae_c": 1.288,
+   "ifs_mean_c": -6.354,
+   "lead_day": 1,
+   "observed_mean_c": -6.025,
+   "tie_hours": 1,
+   "zeus_closer_hours": 17,
+   "zeus_closer_share": 0.708,
+   "zeus_mae_c": 0.442,
+   "zeus_mean_c": -5.65
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 2,
+   "ifs_mae_c": 1.006,
+   "ifs_mean_c": -2.794,
+   "lead_day": 2,
+   "observed_mean_c": -3.8,
+   "tie_hours": 0,
+   "zeus_closer_hours": 16,
+   "zeus_closer_share": 0.889,
+   "zeus_mae_c": 0.553,
+   "zeus_mean_c": -3.247
+  }
+ ],
+ "country": "Antarctica",
+ "grid_latitude": -77.75,
+ "grid_longitude": 166.75,
+ "latitude": -77.85,
+ "longitude": 166.67,
+ "name": "McMurdo Station",
+ "place": "mcmurdo",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 1.288,
+     "ifs_mean_c": -6.354,
+     "lead_day": 1,
+     "observed_mean_c": -6.025,
+     "tie_hours": 1,
+     "zeus_closer_hours": 17,
+     "zeus_closer_share": 0.708,
+     "zeus_mae_c": 0.442,
+     "zeus_mean_c": -5.65
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 2,
+     "ifs_mae_c": 1.006,
+     "ifs_mean_c": -2.794,
+     "lead_day": 2,
+     "observed_mean_c": -3.8,
+     "tie_hours": 0,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.889,
+     "zeus_mae_c": 0.553,
+     "zeus_mean_c": -3.247
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

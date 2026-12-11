@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 13,
+   "ifs_mae_c": 0.888,
+   "ifs_mean_c": 20.383,
+   "lead_day": 1,
+   "observed_mean_c": 20.321,
+   "tie_hours": 1,
+   "zeus_closer_hours": 10,
+   "zeus_closer_share": 0.417,
+   "zeus_mae_c": 1.171,
+   "zeus_mean_c": 20.204
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 7,
+   "ifs_mae_c": 0.911,
+   "ifs_mean_c": 20.528,
+   "lead_day": 2,
+   "observed_mean_c": 21.028,
+   "tie_hours": 0,
+   "zeus_closer_hours": 11,
+   "zeus_closer_share": 0.611,
+   "zeus_mae_c": 0.764,
+   "zeus_mean_c": 20.308
+  }
+ ],
+ "country": "Chile",
+ "grid_latitude": -33.5,
+ "grid_longitude": -70.75,
+ "latitude": -33.45,
+ "longitude": -70.67,
+ "name": "Santiago",
+ "place": "santiago",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 13,
+     "ifs_mae_c": 0.888,
+     "ifs_mean_c": 20.383,
+     "lead_day": 1,
+     "observed_mean_c": 20.321,
+     "tie_hours": 1,
+     "zeus_closer_hours": 10,
+     "zeus_closer_share": 0.417,
+     "zeus_mae_c": 1.171,
+     "zeus_mean_c": 20.204
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 7,
+     "ifs_mae_c": 0.911,
+     "ifs_mean_c": 20.528,
+     "lead_day": 2,
+     "observed_mean_c": 21.028,
+     "tie_hours": 0,
+     "zeus_closer_hours": 11,
+     "zeus_closer_share": 0.611,
+     "zeus_mae_c": 0.764,
+     "zeus_mean_c": 20.308
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

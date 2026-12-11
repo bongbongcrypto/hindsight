@@ -1,0 +1,36 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 1008,
+   "ifs_closer_hours": 367,
+   "ifs_mae_c": 0.992,
+   "ifs_mean_c": 13.85,
+   "lead_day": 1,
+   "observed_mean_c": 14.053,
+   "tie_hours": 23,
+   "zeus_closer_hours": 618,
+   "zeus_closer_share": 0.613,
+   "zeus_mae_c": 0.713,
+   "zeus_mean_c": 14.055
+  },
+  {
+   "hours": 756,
+   "ifs_closer_hours": 269,
+   "ifs_mae_c": 1.039,
+   "ifs_mean_c": 14.12,
+   "lead_day": 2,
+   "observed_mean_c": 14.28,
+   "tie_hours": 22,
+   "zeus_closer_hours": 465,
+   "zeus_closer_share": 0.615,
+   "zeus_mae_c": 0.706,
+   "zeus_mean_c": 14.229
+  }
+ ],
+ "places": 42,
+ "runs": [
+  "2026120406"
+ ],
+ "schema": 1,
+ "unit": "degC"
+}

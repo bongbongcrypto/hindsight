@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 17,
+   "ifs_mae_c": 0.696,
+   "ifs_mean_c": 5.679,
+   "lead_day": 1,
+   "observed_mean_c": 6.333,
+   "tie_hours": 0,
+   "zeus_closer_hours": 7,
+   "zeus_closer_share": 0.292,
+   "zeus_mae_c": 1.029,
+   "zeus_mean_c": 5.35
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 18,
+   "ifs_mae_c": 0.344,
+   "ifs_mean_c": 4.433,
+   "lead_day": 2,
+   "observed_mean_c": 4.489,
+   "tie_hours": 0,
+   "zeus_closer_hours": 0,
+   "zeus_closer_share": 0.0,
+   "zeus_mae_c": 1.861,
+   "zeus_mean_c": 2.628
+  }
+ ],
+ "country": "France",
+ "grid_latitude": 48.75,
+ "grid_longitude": 2.25,
+ "latitude": 48.86,
+ "longitude": 2.35,
+ "name": "Paris",
+ "place": "paris",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 17,
+     "ifs_mae_c": 0.696,
+     "ifs_mean_c": 5.679,
+     "lead_day": 1,
+     "observed_mean_c": 6.333,
+     "tie_hours": 0,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.292,
+     "zeus_mae_c": 1.029,
+     "zeus_mean_c": 5.35
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 18,
+     "ifs_mae_c": 0.344,
+     "ifs_mean_c": 4.433,
+     "lead_day": 2,
+     "observed_mean_c": 4.489,
+     "tie_hours": 0,
+     "zeus_closer_hours": 0,
+     "zeus_closer_share": 0.0,
+     "zeus_mae_c": 1.861,
+     "zeus_mean_c": 2.628
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

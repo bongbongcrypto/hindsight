@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 2,
+   "ifs_mae_c": 2.071,
+   "ifs_mean_c": 22.2,
+   "lead_day": 1,
+   "observed_mean_c": 24.271,
+   "tie_hours": 0,
+   "zeus_closer_hours": 22,
+   "zeus_closer_share": 0.917,
+   "zeus_mae_c": 1.15,
+   "zeus_mean_c": 23.121
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 3,
+   "ifs_mae_c": 1.611,
+   "ifs_mean_c": 23.106,
+   "lead_day": 2,
+   "observed_mean_c": 24.683,
+   "tie_hours": 0,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.833,
+   "zeus_mae_c": 0.983,
+   "zeus_mean_c": 23.906
+  }
+ ],
+ "country": "United States",
+ "grid_latitude": 29.75,
+ "grid_longitude": -95.25,
+ "latitude": 29.76,
+ "longitude": -95.37,
+ "name": "Houston",
+ "place": "houston",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 2,
+     "ifs_mae_c": 2.071,
+     "ifs_mean_c": 22.2,
+     "lead_day": 1,
+     "observed_mean_c": 24.271,
+     "tie_hours": 0,
+     "zeus_closer_hours": 22,
+     "zeus_closer_share": 0.917,
+     "zeus_mae_c": 1.15,
+     "zeus_mean_c": 23.121
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 1.611,
+     "ifs_mean_c": 23.106,
+     "lead_day": 2,
+     "observed_mean_c": 24.683,
+     "tie_hours": 0,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.833,
+     "zeus_mae_c": 0.983,
+     "zeus_mean_c": 23.906
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

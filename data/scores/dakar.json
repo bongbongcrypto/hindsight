@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 7,
+   "ifs_mae_c": 0.587,
+   "ifs_mean_c": 25.875,
+   "lead_day": 1,
+   "observed_mean_c": 25.829,
+   "tie_hours": 0,
+   "zeus_closer_hours": 17,
+   "zeus_closer_share": 0.708,
+   "zeus_mae_c": 0.358,
+   "zeus_mean_c": 26.058
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 12,
+   "ifs_mae_c": 0.717,
+   "ifs_mean_c": 25.111,
+   "lead_day": 2,
+   "observed_mean_c": 24.617,
+   "tie_hours": 0,
+   "zeus_closer_hours": 6,
+   "zeus_closer_share": 0.333,
+   "zeus_mae_c": 0.953,
+   "zeus_mean_c": 25.531
+  }
+ ],
+ "country": "Senegal",
+ "grid_latitude": 14.75,
+ "grid_longitude": -17.5,
+ "latitude": 14.69,
+ "longitude": -17.45,
+ "name": "Dakar",
+ "place": "dakar",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 7,
+     "ifs_mae_c": 0.587,
+     "ifs_mean_c": 25.875,
+     "lead_day": 1,
+     "observed_mean_c": 25.829,
+     "tie_hours": 0,
+     "zeus_closer_hours": 17,
+     "zeus_closer_share": 0.708,
+     "zeus_mae_c": 0.358,
+     "zeus_mean_c": 26.058
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 12,
+     "ifs_mae_c": 0.717,
+     "ifs_mean_c": 25.111,
+     "lead_day": 2,
+     "observed_mean_c": 24.617,
+     "tie_hours": 0,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 0.333,
+     "zeus_mae_c": 0.953,
+     "zeus_mean_c": 25.531
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

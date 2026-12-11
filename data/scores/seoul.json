@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 6,
+   "ifs_mae_c": 1.087,
+   "ifs_mean_c": 5.204,
+   "lead_day": 1,
+   "observed_mean_c": 6.242,
+   "tie_hours": 0,
+   "zeus_closer_hours": 18,
+   "zeus_closer_share": 0.75,
+   "zeus_mae_c": 0.652,
+   "zeus_mean_c": 6.506
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 4,
+   "ifs_mae_c": 0.644,
+   "ifs_mean_c": 8.622,
+   "lead_day": 2,
+   "observed_mean_c": 9.111,
+   "tie_hours": 0,
+   "zeus_closer_hours": 14,
+   "zeus_closer_share": 0.778,
+   "zeus_mae_c": 0.314,
+   "zeus_mean_c": 9.169
+  }
+ ],
+ "country": "South Korea",
+ "grid_latitude": 37.5,
+ "grid_longitude": 127.0,
+ "latitude": 37.57,
+ "longitude": 126.98,
+ "name": "Seoul",
+ "place": "seoul",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 1.087,
+     "ifs_mean_c": 5.204,
+     "lead_day": 1,
+     "observed_mean_c": 6.242,
+     "tie_hours": 0,
+     "zeus_closer_hours": 18,
+     "zeus_closer_share": 0.75,
+     "zeus_mae_c": 0.652,
+     "zeus_mean_c": 6.506
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 0.644,
+     "ifs_mean_c": 8.622,
+     "lead_day": 2,
+     "observed_mean_c": 9.111,
+     "tie_hours": 0,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.778,
+     "zeus_mae_c": 0.314,
+     "zeus_mean_c": 9.169
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

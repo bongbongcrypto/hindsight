@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 4,
+   "ifs_mae_c": 2.658,
+   "ifs_mean_c": -2.296,
+   "lead_day": 1,
+   "observed_mean_c": 0.096,
+   "tie_hours": 0,
+   "zeus_closer_hours": 20,
+   "zeus_closer_share": 0.833,
+   "zeus_mae_c": 0.677,
+   "zeus_mean_c": -0.556
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 0,
+   "ifs_mae_c": 4.444,
+   "ifs_mean_c": -7.111,
+   "lead_day": 2,
+   "observed_mean_c": -2.667,
+   "tie_hours": 0,
+   "zeus_closer_hours": 18,
+   "zeus_closer_share": 1.0,
+   "zeus_mae_c": 0.5,
+   "zeus_mean_c": -2.483
+  }
+ ],
+ "country": "United States",
+ "grid_latitude": 61.25,
+ "grid_longitude": -150.0,
+ "latitude": 61.22,
+ "longitude": -149.9,
+ "name": "Anchorage",
+ "place": "anchorage",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 2.658,
+     "ifs_mean_c": -2.296,
+     "lead_day": 1,
+     "observed_mean_c": 0.096,
+     "tie_hours": 0,
+     "zeus_closer_hours": 20,
+     "zeus_closer_share": 0.833,
+     "zeus_mae_c": 0.677,
+     "zeus_mean_c": -0.556
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 4.444,
+     "ifs_mean_c": -7.111,
+     "lead_day": 2,
+     "observed_mean_c": -2.667,
+     "tie_hours": 0,
+     "zeus_closer_hours": 18,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.5,
+     "zeus_mean_c": -2.483
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 0,
+   "ifs_mae_c": 0.663,
+   "ifs_mean_c": 19.521,
+   "lead_day": 1,
+   "observed_mean_c": 18.858,
+   "tie_hours": 0,
+   "zeus_closer_hours": 24,
+   "zeus_closer_share": 1.0,
+   "zeus_mae_c": 0.204,
+   "zeus_mean_c": 18.767
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 3,
+   "ifs_mae_c": 0.6,
+   "ifs_mean_c": 18.833,
+   "lead_day": 2,
+   "observed_mean_c": 19.144,
+   "tie_hours": 0,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.833,
+   "zeus_mae_c": 0.317,
+   "zeus_mean_c": 18.933
+  }
+ ],
+ "country": "New Zealand",
+ "grid_latitude": -36.75,
+ "grid_longitude": 174.75,
+ "latitude": -36.85,
+ "longitude": 174.76,
+ "name": "Auckland",
+ "place": "auckland",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 0.663,
+     "ifs_mean_c": 19.521,
+     "lead_day": 1,
+     "observed_mean_c": 18.858,
+     "tie_hours": 0,
+     "zeus_closer_hours": 24,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.204,
+     "zeus_mean_c": 18.767
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 0.6,
+     "ifs_mean_c": 18.833,
+     "lead_day": 2,
+     "observed_mean_c": 19.144,
+     "tie_hours": 0,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.833,
+     "zeus_mae_c": 0.317,
+     "zeus_mean_c": 18.933
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 3,
+   "ifs_mae_c": 2.167,
+   "ifs_mean_c": -3.912,
+   "lead_day": 1,
+   "observed_mean_c": -1.746,
+   "tie_hours": 0,
+   "zeus_closer_hours": 21,
+   "zeus_closer_share": 0.875,
+   "zeus_mae_c": 1.129,
+   "zeus_mean_c": -2.504
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 4,
+   "ifs_mae_c": 2.161,
+   "ifs_mean_c": -4.811,
+   "lead_day": 2,
+   "observed_mean_c": -2.728,
+   "tie_hours": 0,
+   "zeus_closer_hours": 14,
+   "zeus_closer_share": 0.778,
+   "zeus_mae_c": 0.85,
+   "zeus_mean_c": -3.122
+  }
+ ],
+ "country": "Norway (Svalbard)",
+ "grid_latitude": 78.25,
+ "grid_longitude": 15.75,
+ "latitude": 78.22,
+ "longitude": 15.63,
+ "name": "Longyearbyen",
+ "place": "longyearbyen",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 2.167,
+     "ifs_mean_c": -3.912,
+     "lead_day": 1,
+     "observed_mean_c": -1.746,
+     "tie_hours": 0,
+     "zeus_closer_hours": 21,
+     "zeus_closer_share": 0.875,
+     "zeus_mae_c": 1.129,
+     "zeus_mean_c": -2.504
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 2.161,
+     "ifs_mean_c": -4.811,
+     "lead_day": 2,
+     "observed_mean_c": -2.728,
+     "tie_hours": 0,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.778,
+     "zeus_mae_c": 0.85,
+     "zeus_mean_c": -3.122
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

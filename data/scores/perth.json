@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 5,
+   "ifs_mae_c": 1.958,
+   "ifs_mean_c": 23.658,
+   "lead_day": 1,
+   "observed_mean_c": 24.717,
+   "tie_hours": 0,
+   "zeus_closer_hours": 19,
+   "zeus_closer_share": 0.792,
+   "zeus_mae_c": 0.725,
+   "zeus_mean_c": 24.6
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 3,
+   "ifs_mae_c": 1.072,
+   "ifs_mean_c": 19.983,
+   "lead_day": 2,
+   "observed_mean_c": 19.956,
+   "tie_hours": 0,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.833,
+   "zeus_mae_c": 0.311,
+   "zeus_mean_c": 20.156
+  }
+ ],
+ "country": "Australia",
+ "grid_latitude": -32.0,
+ "grid_longitude": 115.75,
+ "latitude": -31.95,
+ "longitude": 115.86,
+ "name": "Perth",
+ "place": "perth",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 1.958,
+     "ifs_mean_c": 23.658,
+     "lead_day": 1,
+     "observed_mean_c": 24.717,
+     "tie_hours": 0,
+     "zeus_closer_hours": 19,
+     "zeus_closer_share": 0.792,
+     "zeus_mae_c": 0.725,
+     "zeus_mean_c": 24.6
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 1.072,
+     "ifs_mean_c": 19.983,
+     "lead_day": 2,
+     "observed_mean_c": 19.956,
+     "tie_hours": 0,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.833,
+     "zeus_mae_c": 0.311,
+     "zeus_mean_c": 20.156
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

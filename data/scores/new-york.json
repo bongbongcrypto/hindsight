@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 8,
+   "ifs_mae_c": 0.675,
+   "ifs_mean_c": 10.304,
+   "lead_day": 1,
+   "observed_mean_c": 10.554,
+   "tie_hours": 1,
+   "zeus_closer_hours": 15,
+   "zeus_closer_share": 0.625,
+   "zeus_mae_c": 0.592,
+   "zeus_mean_c": 10.496
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 3,
+   "ifs_mae_c": 0.822,
+   "ifs_mean_c": 14.333,
+   "lead_day": 2,
+   "observed_mean_c": 13.611,
+   "tie_hours": 2,
+   "zeus_closer_hours": 13,
+   "zeus_closer_share": 0.722,
+   "zeus_mae_c": 0.55,
+   "zeus_mean_c": 13.6
+  }
+ ],
+ "country": "United States",
+ "grid_latitude": 40.75,
+ "grid_longitude": -74.0,
+ "latitude": 40.71,
+ "longitude": -74.01,
+ "name": "New York",
+ "place": "new-york",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 0.675,
+     "ifs_mean_c": 10.304,
+     "lead_day": 1,
+     "observed_mean_c": 10.554,
+     "tie_hours": 1,
+     "zeus_closer_hours": 15,
+     "zeus_closer_share": 0.625,
+     "zeus_mae_c": 0.592,
+     "zeus_mean_c": 10.496
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 0.822,
+     "ifs_mean_c": 14.333,
+     "lead_day": 2,
+     "observed_mean_c": 13.611,
+     "tie_hours": 2,
+     "zeus_closer_hours": 13,
+     "zeus_closer_share": 0.722,
+     "zeus_mae_c": 0.55,
+     "zeus_mean_c": 13.6
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

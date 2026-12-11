@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 17,
+   "ifs_mae_c": 0.821,
+   "ifs_mean_c": 11.013,
+   "lead_day": 1,
+   "observed_mean_c": 10.217,
+   "tie_hours": 0,
+   "zeus_closer_hours": 7,
+   "zeus_closer_share": 0.292,
+   "zeus_mae_c": 1.165,
+   "zeus_mean_c": 11.34
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 11,
+   "ifs_mae_c": 0.778,
+   "ifs_mean_c": 11.439,
+   "lead_day": 2,
+   "observed_mean_c": 11.372,
+   "tie_hours": 0,
+   "zeus_closer_hours": 7,
+   "zeus_closer_share": 0.389,
+   "zeus_mae_c": 1.092,
+   "zeus_mean_c": 12.225
+  }
+ ],
+ "country": "Japan",
+ "grid_latitude": 35.75,
+ "grid_longitude": 139.75,
+ "latitude": 35.68,
+ "longitude": 139.69,
+ "name": "Tokyo",
+ "place": "tokyo",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 17,
+     "ifs_mae_c": 0.821,
+     "ifs_mean_c": 11.013,
+     "lead_day": 1,
+     "observed_mean_c": 10.217,
+     "tie_hours": 0,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.292,
+     "zeus_mae_c": 1.165,
+     "zeus_mean_c": 11.34
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 11,
+     "ifs_mae_c": 0.778,
+     "ifs_mean_c": 11.439,
+     "lead_day": 2,
+     "observed_mean_c": 11.372,
+     "tie_hours": 0,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.389,
+     "zeus_mae_c": 1.092,
+     "zeus_mean_c": 12.225
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

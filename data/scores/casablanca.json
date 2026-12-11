@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 15,
+   "ifs_mae_c": 0.808,
+   "ifs_mean_c": 14.008,
+   "lead_day": 1,
+   "observed_mean_c": 14.708,
+   "tie_hours": 1,
+   "zeus_closer_hours": 8,
+   "zeus_closer_share": 0.333,
+   "zeus_mae_c": 0.942,
+   "zeus_mean_c": 14.933
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 9,
+   "ifs_mae_c": 1.067,
+   "ifs_mean_c": 14.761,
+   "lead_day": 2,
+   "observed_mean_c": 15.65,
+   "tie_hours": 1,
+   "zeus_closer_hours": 8,
+   "zeus_closer_share": 0.444,
+   "zeus_mae_c": 1.072,
+   "zeus_mean_c": 15.656
+  }
+ ],
+ "country": "Morocco",
+ "grid_latitude": 33.5,
+ "grid_longitude": -7.5,
+ "latitude": 33.57,
+ "longitude": -7.59,
+ "name": "Casablanca",
+ "place": "casablanca",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 15,
+     "ifs_mae_c": 0.808,
+     "ifs_mean_c": 14.008,
+     "lead_day": 1,
+     "observed_mean_c": 14.708,
+     "tie_hours": 1,
+     "zeus_closer_hours": 8,
+     "zeus_closer_share": 0.333,
+     "zeus_mae_c": 0.942,
+     "zeus_mean_c": 14.933
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 9,
+     "ifs_mae_c": 1.067,
+     "ifs_mean_c": 14.761,
+     "lead_day": 2,
+     "observed_mean_c": 15.65,
+     "tie_hours": 1,
+     "zeus_closer_hours": 8,
+     "zeus_closer_share": 0.444,
+     "zeus_mae_c": 1.072,
+     "zeus_mean_c": 15.656
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

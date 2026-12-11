@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 10,
+   "ifs_mae_c": 1.112,
+   "ifs_mean_c": 25.125,
+   "lead_day": 1,
+   "observed_mean_c": 26.071,
+   "tie_hours": 0,
+   "zeus_closer_hours": 14,
+   "zeus_closer_share": 0.583,
+   "zeus_mae_c": 0.656,
+   "zeus_mean_c": 25.715
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 10,
+   "ifs_mae_c": 0.589,
+   "ifs_mean_c": 25.922,
+   "lead_day": 2,
+   "observed_mean_c": 26.344,
+   "tie_hours": 1,
+   "zeus_closer_hours": 7,
+   "zeus_closer_share": 0.389,
+   "zeus_mae_c": 0.875,
+   "zeus_mean_c": 26.225
+  }
+ ],
+ "country": "Brazil",
+ "grid_latitude": -3.0,
+ "grid_longitude": -60.0,
+ "latitude": -3.12,
+ "longitude": -60.02,
+ "name": "Manaus",
+ "place": "manaus",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 1.112,
+     "ifs_mean_c": 25.125,
+     "lead_day": 1,
+     "observed_mean_c": 26.071,
+     "tie_hours": 0,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.583,
+     "zeus_mae_c": 0.656,
+     "zeus_mean_c": 25.715
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 0.589,
+     "ifs_mean_c": 25.922,
+     "lead_day": 2,
+     "observed_mean_c": 26.344,
+     "tie_hours": 1,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.389,
+     "zeus_mae_c": 0.875,
+     "zeus_mean_c": 26.225
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

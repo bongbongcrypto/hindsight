@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 4,
+   "ifs_mae_c": 1.912,
+   "ifs_mean_c": 19.279,
+   "lead_day": 1,
+   "observed_mean_c": 21.192,
+   "tie_hours": 1,
+   "zeus_closer_hours": 19,
+   "zeus_closer_share": 0.792,
+   "zeus_mae_c": 0.64,
+   "zeus_mean_c": 21.819
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 2,
+   "ifs_mae_c": 1.983,
+   "ifs_mean_c": 21.017,
+   "lead_day": 2,
+   "observed_mean_c": 23.0,
+   "tie_hours": 0,
+   "zeus_closer_hours": 16,
+   "zeus_closer_share": 0.889,
+   "zeus_mae_c": 0.517,
+   "zeus_mean_c": 23.128
+  }
+ ],
+ "country": "Kenya",
+ "grid_latitude": -1.25,
+ "grid_longitude": 36.75,
+ "latitude": -1.29,
+ "longitude": 36.82,
+ "name": "Nairobi",
+ "place": "nairobi",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 1.912,
+     "ifs_mean_c": 19.279,
+     "lead_day": 1,
+     "observed_mean_c": 21.192,
+     "tie_hours": 1,
+     "zeus_closer_hours": 19,
+     "zeus_closer_share": 0.792,
+     "zeus_mae_c": 0.64,
+     "zeus_mean_c": 21.819
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 2,
+     "ifs_mae_c": 1.983,
+     "ifs_mean_c": 21.017,
+     "lead_day": 2,
+     "observed_mean_c": 23.0,
+     "tie_hours": 0,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.889,
+     "zeus_mae_c": 0.517,
+     "zeus_mean_c": 23.128
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}

@@ -1,0 +1,79 @@
+{
+ "by_lead_day": [
+  {
+   "hours": 24,
+   "ifs_closer_hours": 17,
+   "ifs_mae_c": 0.796,
+   "ifs_mean_c": 3.608,
+   "lead_day": 1,
+   "observed_mean_c": 3.288,
+   "tie_hours": 1,
+   "zeus_closer_hours": 6,
+   "zeus_closer_share": 0.25,
+   "zeus_mae_c": 1.281,
+   "zeus_mean_c": 4.256
+  },
+  {
+   "hours": 18,
+   "ifs_closer_hours": 10,
+   "ifs_mae_c": 0.706,
+   "ifs_mean_c": 4.039,
+   "lead_day": 2,
+   "observed_mean_c": 3.489,
+   "tie_hours": 1,
+   "zeus_closer_hours": 7,
+   "zeus_closer_share": 0.389,
+   "zeus_mae_c": 0.919,
+   "zeus_mean_c": 3.281
+  }
+ ],
+ "country": "China",
+ "grid_latitude": 40.0,
+ "grid_longitude": 116.5,
+ "latitude": 39.9,
+ "longitude": 116.41,
+ "name": "Beijing",
+ "place": "beijing",
+ "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 17,
+     "ifs_mae_c": 0.796,
+     "ifs_mean_c": 3.608,
+     "lead_day": 1,
+     "observed_mean_c": 3.288,
+     "tie_hours": 1,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 0.25,
+     "zeus_mae_c": 1.281,
+     "zeus_mean_c": 4.256
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 0.706,
+     "ifs_mean_c": 4.039,
+     "lead_day": 2,
+     "observed_mean_c": 3.489,
+     "tie_hours": 1,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.389,
+     "zeus_mae_c": 0.919,
+     "zeus_mean_c": 3.281
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 319,
+    "zeus": 0
+   },
+   "run": "2026120406",
+   "scored_hours": 42
+  }
+ ],
+ "schema": 1,
+ "unit": "degC",
+ "variable": "temperature at 2 m"
+}
