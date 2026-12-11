@@ -90,3 +90,57 @@ python3 -I witness/witness.py --selftest
 python3 -I -m unittest discover -s tests
 python3 -I witness/witness.py --out some/empty/dir
 ```
+
+## Scoring pipeline
+
+`pipeline/pipeline.py` turns the public Zeus (subnet 18) forecast files into
+per-place scores. The workflow `score-runs` runs it by hand
+(`workflow_dispatch`, input `max_runs`); it is not scheduled. Method, units,
+time alignment and limits are in [`data/README.md`](data/README.md).
+
+**What it does for each of the newest N published runs** (2 m temperature
+only so far; one 1.5 GB file at a time, deleted after reading):
+
+- downloads the run's file from the Hugging Face dataset
+  `orpheus-zeus/Zeus-API-forecasts` and checks its SHA-256 against the
+  object id Hugging Face lists;
+- extracts the values at the nearest 0.25 degree grid points of 42 preset
+  places (`data/places.json`), reading latitude, longitude and time from the
+  file;
+- refuses the run if an orientation test fails (latitude flipped or longitude
+  shifted by 180 degrees would be caught, see `data/README.md`);
+- reads the ECMWF IFS 0.25 forecast issued at the same time (Open-Meteo
+  single-runs API) and ERA5 as the observed value (Open-Meteo archive API),
+  both at the same grid point;
+- scores Zeus and IFS against ERA5 on the same valid hours only, by lead day;
+- reads the on-chain commitment of the file's miner at the block named in the
+  file header (a snapshot in `data/commitments/` when it holds that
+  commitment, otherwise the public archive node, labelled as such) and
+  compares it with the header hash;
+- recomputes the file hash with the recipe of the Zeus tutorial notebook and
+  records every attempt (see "What the hash check proves" in
+  `data/README.md`: the published file holds the decompressed values, and
+  the recompression is not guaranteed to be byte-identical to the miner's).
+
+A run is skipped (not downloaded again) when `data/runs.json` already holds
+it; scores are always rebuilt from the stored values and a fresh ERA5 read, so
+re-running the job adds lead days as the observations arrive. The job fails,
+without committing, on a download error, a size or SHA-256 mismatch, a
+failed orientation test, an unexpected file layout, or an unreadable weather
+answer. A hash recomputation that does not match is written to the data and
+reported as a warning (input `strict_hash=true` turns it into a failure after
+the data are committed). A chain read that fails is recorded as
+`not_verified` and retried by the next job without a download.
+
+Dependencies beyond the standard library (`h5py`, `numpy`, `blosc2`) are
+installed only inside Actions, from `pipeline/requirements.txt` with exact
+versions and SHA-256 hashes (`pip install --require-hashes --only-binary
+:all: --no-deps`; regenerate with `pipeline/pin_requirements.py`), on a
+pinned runner image and a pinned first-party action.
+
+**Tests.** `python3 -I -m unittest discover -s tests` runs offline: scoring
+math, time alignment, missing-value rules, commitment lookup against a fake
+node and a fake snapshot, and the orientation test on synthetic worlds. The
+tests that build a small HDF5 file need the pinned packages and run in the
+workflow before the real job (`HINDSIGHT_REQUIRE_HEAVY=1` makes a skip a
+failure there).
