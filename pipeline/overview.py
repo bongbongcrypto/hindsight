@@ -340,17 +340,34 @@ def reproduction_rows(runs, matrix):
 
 def reproduction_summary(rows):
     rep = [r["run"] for r in rows if r["recipe_reproduced"]]
-    last = max(rep) if rep else None
-    after = [r["run"] for r in rows if not r["recipe_reproduced"] and (last is None or r["run"] > last)]
+    notrep = [r["run"] for r in rows if not r["recipe_reproduced"]]
     by_set = {}
     for s in SETS + ("check_only",):
         sel = [r for r in rows if r["set"] == s]
         by_set[s] = {"checked": len(sel), "reproduced": sum(1 for r in sel if r["recipe_reproduced"]),
                      "not_reproduced": sum(1 for r in sel if not r["recipe_reproduced"])}
+    groups = {}
+    for r in rows:
+        groups.setdefault(r["miner_hotkey"], []).append(r)
+    by_miner = []
+    for hk, g in groups.items():
+        g = sorted(g, key=lambda r: r["run"])
+        ok = [r["run"] for r in g if r["recipe_reproduced"]]
+        no = [r["run"] for r in g if not r["recipe_reproduced"]]
+        item = {"miner_hotkey": hk, "miner_short": g[0]["miner_short"], "checked": len(g),
+                "reproduced": len(ok), "not_reproduced": len(no),
+                "first_run": g[0]["run"], "last_run": g[-1]["run"],
+                "last_reproduced_run": ok[-1] if ok else None,
+                "first_not_reproduced_run": no[0] if no else None,
+                "pattern": "all" if not no else ("none" if not ok else "changes")}
+        if item["pattern"] == "changes":
+            item["split_by_date"] = max(ok) < min(no)
+        by_miner.append(item)
+    by_miner.sort(key=lambda m: (m["first_run"], m["miner_hotkey"] or ""))
     return {"checked_runs": len(rows), "reproduced": len(rep),
-            "not_reproduced": len(rows) - len(rep),
-            "last_reproduced_run": last,
-            "first_not_reproduced_after_last_reproduced": min(after) if after else None,
+            "not_reproduced": len(notrep),
+            "date_separates": bool(rep and notrep and max(rep) < min(notrep)),
+            "by_miner": by_miner,
             "by_set": by_set}
 
 

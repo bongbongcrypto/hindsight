@@ -24,16 +24,20 @@ What the page shows (all numbers computed from the JSON):
   select grouped by continent) and the chosen place's error by lead day for
   Zeus and ECMWF IFS. The default sample is the recent set. The longer
   statistical notes sit in "Numbers in full" further down.
-- The place panel follows, then "Can anyone check these files?": one mark per
-  checked run on a time axis from June to December (broken at the start of the
-  recent set so each of its runs has its own mark), filled where the Zeus
+- The place panel follows, then "Can anyone check these files?": one row per
+  miner key, each with one mark per checked run on a shared time axis from June
+  to December (broken at the start of the recent set so each of its runs has
+  its own mark), filled where the Zeus
   team's published verification recipe reproduces the committed hash and
-  hollow where it does not, with a second row for whether the header hash
-  equals the chain commitment. The sentence under it is generated from
-  `data/overview.json`: the hash printed in every checked file equals the
-  miner's on-chain commitment, and the recipe reproduces it for 19 of 19
-  checked runs up to 2026-10-22 and for 0 of 17 checked runs from 2026-10-29.
-  These are sampled runs; the cause is not established. The page generates
+  hollow where it does not, with a last row for whether the header hash
+  equals the chain commitment. The sentence above it is generated from
+  `data/overview.json` and states the per-miner result: the recipe reproduces
+  the committed hash for 26 of 46 checked runs, and it goes with the miner
+  key, not the date. Every checked run of 4 keys (5FkF684z, 5FkPaJTK,
+  5EbpCNGK, 5CqKFvq8) reproduces, none of 4 keys (5C8LDSoj, 5C7UvdMH,
+  5ChVayCx, 5EEhp6EE) does, and 5CnqnXiL reproduces up to 2026-10-28 and not
+  from 2026-11-15 (6 of 13 runs). These are sampled runs; the cause is not
+  established. The page generates
   the float16 sentence from the per-run measurement in `data/overview.json`
   (`float16_inexact_values`, from `grid_and_units` in `runs.json`, counted
   over the whole stored array): every stored value is exactly a float16 value
@@ -207,10 +211,12 @@ only so far; one 1.5 GB file at a time, deleted after reading):
 - recomputes the file hash with the recipe of the Zeus source code
   (`compress_prediction` and `prediction_hash` in the subnet repository) and
   records every attempt. The published file holds the decompressed values,
-  not the miner's compressed bytes. The recompression reproduces the committed
-  hash for 19 of the 24 seasonal runs (2026-06-18 to 2026-10-22) and for none
-  of the 12 recent runs or the 5 later seasonal runs (`summary.json` and
-  `summary-seasonal.json`, `hash_check`, one count per set). For every run
+  not the miner's compressed bytes. Over the 46 checked runs (24 seasonal, 12 recent and
+  10 spot checks) the recompression reproduces the committed hash for 26, and
+  which runs reproduce goes with the miner key, not the date (per-key counts
+  in `reproduction_summary.by_miner` of `data/overview.json`; `summary.json` and
+  `summary-seasonal.json`, `hash_check`, hold one count per set). The runs are
+  a sample and the cause is not established. For every run
   that does not reproduce, the published values are **not tied** to the
   commitment by this project (see "What the hash check proves" in
   `data/README.md`). Wider matrices were run on three runs (`data/hash-matrix/`): on 2026-12-04 06:00 UTC blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread (identical bytes), latitude flipped, lead 0 dropped, and 2 and 64 threads (repeated) matched none; on 2026-10-29 18 other single-thread settings (ZSTD levels 1 to 8, shuffle, no filter, typesize 4, LZ4, LZ4HC, BLOSCLZ, ZLIB and others) matched none; on 2026-06-18, a run that does reproduce, all three blosc2 versions reproduce it.

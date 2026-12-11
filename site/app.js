@@ -188,7 +188,7 @@
   function commitLine() {
     var parts = active().map(function (k) {
       var f = hashFacts(D.sets[k].runIds);
-      return f.rep.length + " of " + f.n + " " + k + " runs" + (f.rep.length && f.not.length ? " (" + repRange(f.rep) + ")" : "");
+      return f.rep.length + " of " + f.n + " " + k + " runs";
     });
     var all = hashFacts(activeRunIds()), mn = Infinity, mx = -Infinity;
     activeRunIds().forEach(function (id) { var m = D.runs[id].commitment.minutes_after_model_start; mn = Math.min(mn, m); mx = Math.max(mx, m); });
@@ -531,12 +531,10 @@
     return h + "</tbody></table></div>";
   }
 
-  function repRange(ids) { return ids.length ? runDate(ids[0]) + " to " + runDate(ids[ids.length - 1]) : ""; }
   function ledgerSummary() {
     return active().map(function (k) {
       var f = hashFacts(D.sets[k].runIds), src = Object.keys(f.src).map(function (x) { return (f.src[x] === f.n ? "all read" : f.src[x] + " read") + " from the " + x; }).join(", ");
-      var rep = f.rep.length ? f.rep.length + " of " + f.n + " (" + repRange(f.rep) + ")" : "0 of " + f.n;
-      var not = f.not.length && f.rep.length ? "; the " + f.not.length + " that do not are " + repRange(f.not) : "";
+      var rep = f.rep.length + " of " + f.n, not = "";
       return "<p class=\"ledger-sum\"><strong>" + esc(SETNAME[k]) + ".</strong> Header hash equals the chain commitment for " + f.chain + " of " + f.n + " runs (" + esc(src) + "). Recompressing the published values gives the committed hash for " + rep + not + ".</p>";
     }).join("");
   }
@@ -717,10 +715,11 @@
       ". By " + last.name + " Zeus has lost about " + fmt((1 - last.z / last.o) * 100, 0) + "% of the observed variability and IFS about " + fmt((1 - last.i / last.o) * 100, 0) + "%. This page does not test whether that explains the growth of the gap at long leads.</li>";
   }
   function minerNote() {
-    var m = {}, ids = Object.keys(D.runs);
-    ids.forEach(function (id) { var r = D.runs[id], k = r.miner_hotkey; m[k] = m[k] || { rep: 0, not: 0 }; m[k][r.recomputed_equals_header ? "rep" : "not"]++; });
-    var keys = Object.keys(m), mixed = keys.filter(function (k) { return m[k].rep && m[k].not; }).length, never = keys.filter(function (k) { return !m[k].rep; }).length;
-    return keys.length + " miner keys appear among the " + ids.length + " runs; " + mixed + " of them reproduced in some runs and not in others, so not reproducing is not a trait of the miner alone, and " + never + " never reproduced.";
+    var rs = D.ov.reproduction_summary, bm = rs.by_miner, g = minerGroups(bm);
+    return rs.checked_runs + " checked runs come from " + plural(bm.length, "miner key", "miner keys") + ": " + g.all.length + " reproduced in every checked run, " + g.none.length + " in none and " + g.changes.length + " in some. The result goes with the miner key" + (rs.date_separates ? "" : ", not with the date") + ", and the cause is not established.";
+  }
+  function minerGroups(bm) {
+    return { all: bm.filter(function (m) { return m.pattern === "all"; }), none: bm.filter(function (m) { return m.pattern === "none"; }), changes: bm.filter(function (m) { return m.pattern === "changes"; }) };
   }
   function loadSmooth() {
     var jobs = D.places.map(function (p) { return ensureObserved(p.id); });
@@ -743,7 +742,7 @@
       "<li>Across all " + rs.summary.places + " places, lead day 1 on the " + rs.runIds.length + " recent runs: lead-hour-0 error " + fmt(rs.summary.lead_hour_0.zeus_mae_c) + " °C for Zeus and " + fmt(rs.summary.lead_hour_0.ifs_mae_c) + " °C for IFS, lead day 1 error " + fmt(d1r.zeus_mae_c) + " and " + fmt(d1r.ifs_mae_c) + ", and with an offset that depends on the hour of day removed (estimated from the other runs) " + fmt(d1r.zeus_mae_debiased_diurnal_c) + " and " + fmt(d1r.ifs_mae_debiased_diurnal_c) + ". On the " + ss.runIds.length + " seasonal runs, lead hour 0 is " + fmt(ss.summary.lead_hour_0.zeus_mae_c) + " and " + fmt(ss.summary.lead_hour_0.ifs_mae_c) + ", lead day 1 is " + fmt(d1s.zeus_mae_c) + " and " + fmt(d1s.ifs_mae_c) + ", and lead day " + ss.summary.common_run_set.through_lead_day + " (the " + ss.summary.common_run_set.runs.length + " runs that reach it) is " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].zeus_mae_c) + " and " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].ifs_mae_c) + ".</li></ul>" +
       "<h3>What it does not show</h3><ul>" +
       "<li>A commitment shows when the miner fixed the hash of its own forecast bytes, about " + fmt(nmin, 0) + " to " + fmt(nmax, 0) + " minutes after the model start. It does not by itself tie the values shown here to that hash (next point), and it is not a record made before the weather happened.</li>" +
-      "<li>The published values are tied to the committed hash for " + tied + " runs and not for the other " + notTied + ". Recompressing the published values reproduced the committed hash for " + ids.seasonal.rep.length + " of " + ids.seasonal.n + " seasonal runs (" + repRange(ids.seasonal.rep) + ") and for " + ids.recent.rep.length + " of " + ids.recent.n + " recent runs; the " + ids.seasonal.not.length + " seasonal runs from " + repRange(ids.seasonal.not) + " do not reproduce either, and why runs after about 2026-10-22 differ is not known. " + minerNote() + " The miner hashes its own compressed bytes, which are not published (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; wider matrices of settings are in <a href=\"data/hash-matrix/\">data/hash-matrix/</a>). A header that equals the chain does not say the values are untouched.</li>" +
+      "<li>The published values are tied to the committed hash for " + tied + " runs and not for the other " + notTied + ". Recompressing the published values reproduced the committed hash for " + ids.seasonal.rep.length + " of " + ids.seasonal.n + " seasonal runs and for " + ids.recent.rep.length + " of " + ids.recent.n + " recent runs. " + minerNote() + " The miner hashes its own compressed bytes, which are not published (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; wider matrices of settings are in <a href=\"data/hash-matrix/\">data/hash-matrix/</a>). A header that equals the chain does not say the values are untouched.</li>" +
       "<li>Much of the raw gap between Zeus and IFS is already there at the model start hour (lead hour 0): for IFS that hour is its analysis, for Zeus the first hour of its output, and this page does not establish how either is made. IFS is read in its own grid cell and compared with ERA5, and Zeus is trained on ERA5, which favours Zeus when ERA5 is the truth. Compare the lead-hour-0 row with the lead-day rows and use the debiased and same-runs numbers.</li>" +
       smoothLimit() +
       "<li>ERA5 is a reanalysis, not a station measurement, and a grid cell is about 25 km wide. Only 2 m temperature is scored. Few runs and few days stand behind each place, so differences of a few tenths of a degree are within the spread of weather; the intervals show part of that spread, but they resample runs as if independent, runs six hours apart share weather, they hold each offset fixed (the uncertainty of estimating it is not in them), and a place row resamples all runs of the set, including those that do not reach that lead day.</li>" +
@@ -772,11 +771,8 @@
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var DAY = 86400000;
   function reproChecks() {
-    var rows = D.ov.reproduction, rs = D.ov.reproduction_summary, last = rs.last_reproduced_run, first = rs.first_not_reproduced_after_last_reproduced;
-    var upTo = rows.filter(function (r) { return r.run <= last; }), from = first ? rows.filter(function (r) { return r.run >= first; }) : [];
-    var cnt = function (a, key) { return a.filter(function (r) { return r[key]; }).length; };
-    return { rows: rows, rs: rs, last: last, first: first, upTo: upTo, from: from,
-      upToRep: cnt(upTo, "recipe_reproduced"), fromRep: cnt(from, "recipe_reproduced"), chain: cnt(rows, "header_equals_chain") };
+    var rows = D.ov.reproduction, rs = D.ov.reproduction_summary;
+    return { rows: rows, rs: rs, chain: rows.filter(function (r) { return r.header_equals_chain; }).length };
   }
   function reproWord(r) { return r.recipe_reproduced ? "reproduced" : "not reproduced"; }
   function chainWord(r) { return r.header_equals_chain === true ? "equals the chain commitment" : r.header_equals_chain === false ? "differs from the chain commitment" : "not read"; }
@@ -793,10 +789,9 @@
     var endA = zs === null ? tEnd : zs;
     if (zs === null) { var de = new Date(tEnd); endA = Date.UTC(de.getUTCFullYear(), de.getUTCMonth() + 1, 1); }
     function X(t) { return t < endA || zs === null ? xl + (t - t0) / (endA - t0) * wA : xl + wA + brk + (t - zs) / (tEnd - zs) * wB; }
-    var lanes = [["seasonal", "Seasonal set"], ["recent", "Recent set"]];
-    if (rows.some(function (r) { return r.set === "check_only"; })) { lanes.push(["check_only", "Spot checks outside both sets"]); }
+    var lanes = c.rs.by_miner.map(function (m) { return [m.miner_hotkey, "Miner " + m.miner_short, m]; });
     lanes.push(["chain", "Header hash equals the chain commitment"]);
-    var rowH = 38, top = 4, H = top + lanes.length * rowH + 40, ay = top + lanes.length * rowH;
+    var rowH = 34, top = 4, H = top + lanes.length * rowH + 40, ay = top + lanes.length * rowH;
     var g = "";
     // grid and ticks
     var ticks = [];
@@ -808,19 +803,14 @@
     });
     g += '<path class="ax" d="M' + xl + " " + ay + "H" + (xl + wA) + '"/>';
     g += '<text x="' + xl + '" y="' + (ay + 30) + '">' + new Date(t0).getUTCFullYear() + "</text>";
-    var lastRep = c.last, firstNot = c.first;
-    if (lastRep && firstNot) {
-      var mx = (X(Date.parse(runStartOf(lastRep))) + X(Date.parse(runStartOf(firstNot)))) / 2;
-      g += '<line class="brk-mark" x1="' + mx.toFixed(1) + '" x2="' + mx.toFixed(1) + '" y1="' + top + '" y2="' + ay + '"><title>' + esc("The recipe reproduces the hash up to " + runDate(lastRep) + " and not from " + runDate(firstNot)) + "</title></line>";
-    }
     if (zs !== null) {
       var bx = xl + wA + brk / 2;
       g += '<path class="ax" d="M' + (xl + wA + brk) + " " + ay + "H" + xr + '"/><path class="ax" d="M' + (bx - 5) + " " + (ay + 4) + "l4 -8M" + (bx + 1) + " " + (ay + 4) + 'l4 -8"/>';
     }
     var sz = narrow ? 7 : 8;
     lanes.forEach(function (ln, li) {
-      var y0 = top + li * rowH, cy = y0 + 26;
-      g += '<text class="lane" x="' + xl + '" y="' + (y0 + 12) + '">' + esc(ln[1]) + (ln[0] === "chain" ? "" : ", " + plural(rows.filter(function (r) { return r.set === ln[0]; }).length, "run", "runs")) + "</text>";
+      var y0 = top + li * rowH, cy = y0 + 25;
+      g += '<line class="gr" x1="' + xl + '" x2="' + xr + '" y1="' + (cy + 0.5) + '" y2="' + (cy + 0.5) + '"/><text class="lane" x="' + xl + '" y="' + (y0 + 10) + '">' + esc(ln[1]) + (ln[0] === "chain" ? "" : ", " + ln[2].reproduced + " of " + plural(ln[2].checked, "run", "runs") + " reproduce") + "</text>";
       rows.forEach(function (r) {
         var x = X(Date.parse(r.model_start_utc)), yes = r.recipe_reproduced, tip = "Run " + runLabel(r.run) + " (" + r.set.replace("_", " ") + " set), miner " + r.miner_short + ": recipe " + reproWord(r) + "; header hash " + chainWord(r);
         if (ln[0] === "chain") {
@@ -828,7 +818,7 @@
           g += "<g><title>" + esc(tip) + "</title>" + (ch === null ? '<circle class="h-no" cx="' + x.toFixed(1) + '" cy="' + cy + '" r="2"/>' : '<rect class="' + cls + '" x="' + (x - 1.5).toFixed(1) + '" y="' + (cy - 7) + '" width="3" height="14"/>') + "</g>";
           return;
         }
-        if (r.set !== ln[0]) { return; }
+        if (r.miner_hotkey !== ln[0]) { return; }
         var cl = yes ? "m-yes" : "m-no", sh;
         if (r.set === "seasonal") { sh = '<circle class="' + cl + '" cx="' + x.toFixed(1) + '" cy="' + cy + '" r="' + (sz / 2 + 1.5) + '"/>'; }
         else if (r.set === "recent") { sh = '<rect class="' + cl + '" x="' + (x - sz / 2).toFixed(1) + '" y="' + (cy - sz / 2) + '" width="' + sz + '" height="' + sz + '"/>'; }
@@ -837,7 +827,7 @@
       });
     });
     var rs = c.rs;
-    var label = "Strip of " + rows.length + " checked runs from " + MONTHS[new Date(t0).getUTCMonth()] + " to " + MONTHS[new Date(tEnd - 1).getUTCMonth()] + ". The recipe reproduces the committed hash for " + rs.reproduced + " and does not for " + rs.not_reproduced + ". Header hash equals the chain commitment for " + c.chain + " of " + rows.length + ". The table below lists every run.";
+    var label = "Strip of " + rows.length + " checked runs, one row per miner key (" + c.rs.by_miner.length + " keys), from " + MONTHS[new Date(t0).getUTCMonth()] + " to " + MONTHS[new Date(tEnd - 1).getUTCMonth()] + ". The recipe reproduces the committed hash for " + rs.reproduced + " and does not for " + rs.not_reproduced + ". Header hash equals the chain commitment for " + c.chain + " of " + rows.length + ". The table below lists every run.";
     box.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(label) + '">' + g + "</svg>";
     var sw = function (inner) { return '<svg class="chart" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">' + inner + "</svg>"; };
     var hasNR = rows.some(function (r) { return r.header_equals_chain === null; }), hasDiff = rows.some(function (r) { return r.header_equals_chain === false; });
@@ -847,11 +837,10 @@
       [sw('<circle class="m-yes" cx="7" cy="7" r="5"/>'), "circle: seasonal set"],
       [sw('<rect class="m-yes" x="3" y="3" width="8" height="8"/>'), "square: recent set"]
     ];
-    if (lanes.length > 3) { leg.push([sw('<path class="m-yes" d="M7 1.5l6 11h-12z"/>'), "triangle: spot check"]); }
+    if (rows.some(function (r) { return r.set === "check_only"; })) { leg.push([sw('<path class="m-yes" d="M7 1.5l6 11h-12z"/>'), "triangle: spot check outside both sets"]); }
     leg.push([sw('<rect class="h-yes" x="5.5" y="1" width="3" height="12"/>'), "tick row: header hash equals the chain commitment"]);
     if (hasDiff) { leg.push([sw('<rect class="h-no" x="5.5" y="1" width="3" height="12"/>'), "hollow tick: header hash differs from the chain"]); }
     if (hasNR) { leg.push([sw('<circle class="h-no" cx="7" cy="7" r="2.5"/>'), "small dot: header hash not read"]); }
-    if (lastRep && firstNot) { leg.push([sw('<line class="brk-mark" x1="7" x2="7" y1="0" y2="14"/>'), "dotted line: last run that reproduces, " + runDate(lastRep) + ", and the next checked run, " + runDate(firstNot) + ", which does not"]); }
     $("repro-legend").innerHTML = leg.map(function (it) { return "<li>" + it[0] + "<span>" + esc(it[1]) + "</span></li>"; }).join("");
     var brkTxt = zs === null ? "" : "The time axis is linear from " + runDate(runIdOf(t0)) + " to " + runDate(runIdOf(zs)) + " and then broken: the right part spreads the " + plural(Math.round((tEnd - zs) / DAY), "day", "days") + " of the recent set so that each of its runs has its own mark.";
     var oldNote = document.querySelector("#check .repro-note"); if (oldNote) { oldNote.parentNode.removeChild(oldNote); }
@@ -865,30 +854,24 @@
   }
   function runStartOf(r) { return r.slice(0, 4) + "-" + r.slice(4, 6) + "-" + r.slice(6, 8) + "T" + r.slice(8, 10) + ":00:00Z"; }
   function runIdOf(t) { var d = new Date(t).toISOString(); return d.slice(0, 4) + d.slice(5, 7) + d.slice(8, 10) + d.slice(11, 13); }
-  /* miner keys among the checked runs, from data/overview.json rows */
-  function minerFacts(rows) {
-    var by = {};
-    rows.forEach(function (r) {
-      var m = by[r.miner_hotkey] || (by[r.miner_hotkey] = { short: r.miner_short, rep: 0, not: 0, lastRep: null, firstNot: null });
-      if (r.recipe_reproduced) { m.rep++; if (!m.lastRep || r.run > m.lastRep) { m.lastRep = r.run; } }
-      else { m.not++; if (!m.firstNot || r.run < m.firstNot) { m.firstNot = r.run; } }
-    });
-    return by;
-  }
+  /* per miner key, from reproduction_summary.by_miner in data/overview.json */
   function minerText(c) {
-    var by = minerFacts(c.rows), keys = Object.keys(by).map(function (k) { return by[k]; });
-    var all = keys.filter(function (m) { return !m.not; }).length, none = keys.filter(function (m) { return !m.rep; }).length, mixed = keys.length - all - none;
-    var t = "The checked runs come from " + plural(keys.length, "miner key", "miner keys") + ": " + all + " reproduced in every checked run, " + none + " in none and " + mixed + " in some.";
-    keys.filter(function (m) { return m.rep && m.not; }).forEach(function (m) {
-      t += " Key " + m.short + " reproduced in " + plural(m.rep, "run", "runs") + " (the last " + runDate(m.lastRep) + ") and did not in " + m.not + " (the first " + runDate(m.firstNot) + ").";
+    var bm = c.rs.by_miner;
+    return "Per miner key, reproduced of checked: " + bm.map(function (m) { return m.miner_short + " " + m.reproduced + " of " + m.checked; }).join("; ") + ". The same key can be checked in the seasonal set, the recent set and the spot checks.";
+  }
+  function keysWord(n) { return plural(n, "key", "keys"); }
+  function minerClause(c) {
+    var rs = c.rs, g = minerGroups(rs.by_miner);
+    if (rs.date_separates || !rs.by_miner.length) { return ""; }
+    var parts = [];
+    if (g.all.length) { parts.push("every checked run of " + keysWord(g.all.length) + " reproduces"); }
+    if (g.none.length) { parts.push("none of " + keysWord(g.none.length) + " does"); }
+    g.changes.forEach(function (m) {
+      var mine = c.rows.filter(function (r) { return r.miner_hotkey === m.miner_hotkey; }), ok = mine.filter(function (r) { return r.recipe_reproduced; }).map(function (r) { return r.run; }), no = mine.filter(function (r) { return !r.recipe_reproduced; }).map(function (r) { return r.run; });
+      parts.push(m.split_by_date ? m.miner_short + " reproduces up to " + runDate(ok.sort().pop()) + " and not from " + runDate(no.sort()[0]) : m.miner_short + " reproduces in " + m.reproduced + " of " + plural(m.checked, "run", "runs"));
     });
-    var failS = c.rows.filter(function (r) { return r.set === "seasonal" && !r.recipe_reproduced; });
-    var noRep = failS.filter(function (r) { return !by[r.miner_hotkey].rep; });
-    if (failS.length) {
-      var ks = {}; failS.forEach(function (r) { ks[r.miner_hotkey] = 1; });
-      t += " The " + failS.length + " failing seasonal runs come from " + plural(Object.keys(ks).length, "miner key", "miner keys") + "; " + noRep.length + " of them belong to a key that never reproduced in the checked runs, so for those runs the date and the miner cannot be told apart.";
-    }
-    return t;
+    var last = parts.pop(), list = parts.length ? parts.join(", ") + (parts.length > 1 ? "," : "") + " and " + last : last;
+    return " In these runs it goes with the miner key, not the date: " + list + ".";
   }
   function float16Text(rows) {
     var fails = rows.filter(function (r) { return !r.recipe_reproduced && r.float16_inexact_values !== null && r.float16_inexact_values !== undefined; });
@@ -903,12 +886,12 @@
   function renderReproText(c) {
     var rs = c.rs, n = c.rows.length, bs = rs.by_set, read = c.rows.filter(function (r) { return r.header_equals_chain !== null; }).length, notRead = n - read;
     var chain = (c.chain === read ? "The hash printed in every checked file that was read" : "The hash printed in the checked file") + " equals the miner\u2019s on-chain commitment" + (c.chain === read ? "" : " for " + c.chain + " of " + read + " checked runs") + (notRead ? " (" + plural(notRead, "spot check was", "spot checks were") + " not read against the chain)" : "") + ".";
-    var recipe = c.last ? "Applying the Zeus team\u2019s published verification recipe (recompress the values, sha256 with the miner hotkey) reproduces that hash for " + c.upToRep + " of " + c.upTo.length + " checked runs up to " + runDate(c.last) + (c.first ? ", and for " + c.fromRep + " of " + c.from.length + " checked runs from " + runDate(c.first) : "") + "."
-      : "Applying the Zeus team\u2019s published verification recipe (recompress the values, sha256 with the miner hotkey) reproduces that hash for 0 of " + n + " checked runs.";
+    var recipe = "Applying the Zeus team\u2019s published verification recipe (recompress the values, sha256 with the miner hotkey) reproduces the committed hash for " + rs.reproduced + " of " + n + " checked runs." + minerClause(c) +
+      " The runs are a sample (the " + bs.seasonal.checked + " weekly seasonal runs, the " + bs.recent.checked + " recent runs" + (bs.check_only.checked ? " and " + bs.check_only.checked + " extra checks" : "") + ") and the cause is not established.";
     $("check-lead").textContent = chain + " " + recipe;
     var rdays = {}; c.rows.filter(function (r) { return r.set === "recent"; }).forEach(function (r) { rdays[runDate(r.run)] = 1; });
     var nd = Object.keys(rdays).length;
-    var sampled = "These are sampled runs, not every run: " + plural(bs.seasonal.checked, "seasonal run", "seasonal runs") + " (the weekly 00 UTC runs; " + bs.seasonal.reproduced + " reproduce, " + bs.seasonal.not_reproduced + " do not) and the " + plural(bs.recent.checked, "run", "runs") + " of the recent set, which spans " + plural(nd, "day", "days") + " (" + bs.recent.reproduced + " reproduce)" + (bs.check_only.checked ? ", and " + plural(bs.check_only.checked, "spot check", "spot checks") + " outside both sets" : "") + ". The cause is not established." + float16Text(c.rows);
+    var sampled = "Checked runs by set: " + plural(bs.seasonal.checked, "seasonal run", "seasonal runs") + " (the weekly 00 UTC runs; " + bs.seasonal.reproduced + " reproduce, " + bs.seasonal.not_reproduced + " do not), " + plural(bs.recent.checked, "run", "runs") + " of the recent set, which spans " + plural(nd, "day", "days") + " (" + bs.recent.reproduced + " reproduce)" + (bs.check_only.checked ? ", and " + plural(bs.check_only.checked, "spot check", "spot checks") + " outside both sets (" + bs.check_only.reproduced + " reproduce)" : "") + "." + float16Text(c.rows);
     var fix = "What would make every file checkable: a commitment to a hash of the uncompressed float16 values, or publication of the committed bytes.";
     $("check-text").innerHTML = "<p>" + esc(sampled) + "</p><p>" + esc(minerText(c)) + "</p><p>" + esc(fix) + '</p><p class="small">' + matrixText(c.rows) + ' Recipe sources: <a href="https://github.com/Orpheus-AI/Zeus">github.com/Orpheus-AI/Zeus</a> (zeus/utils/compression.py) and the dataset\u2019s trustless_verification_tutorial.ipynb on <a href="https://huggingface.co/datasets/orpheus-zeus/Zeus-API-forecasts">huggingface.co/datasets/orpheus-zeus/Zeus-API-forecasts</a>. Per-run results and the settings tried: <a href="data/overview.json">data/overview.json</a>, <a href="data/runs.json">data/runs.json</a> and <a href="data/hash-matrix/">data/hash-matrix/</a>.</p>';
   }

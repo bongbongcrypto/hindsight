@@ -196,18 +196,49 @@ class ReproductionTests(unittest.TestCase):
         self.assertEqual(s["checked_runs"], len(rows))
         self.assertEqual(s["reproduced"], len(rep))
         self.assertEqual(s["not_reproduced"], len(rows) - len(rep))
-        self.assertEqual(s["last_reproduced_run"], rep[-1])
-        later = [r["run"] for r in rows if not r["recipe_reproduced"] and r["run"] > rep[-1]]
-        self.assertEqual(s["first_not_reproduced_after_last_reproduced"], min(later))
+        self.assertFalse(s["date_separates"])
+        self.assertEqual(sum(m["checked"] for m in s["by_miner"]), len(rows))
+        self.assertEqual(sum(m["reproduced"] for m in s["by_miner"]), len(rep))
+        self.assertEqual([m["first_run"] for m in s["by_miner"]], sorted(m["first_run"] for m in s["by_miner"]))
+        self.assertNotIn("last_reproduced_run", s)
+        self.assertNotIn("first_not_reproduced_after_last_reproduced", s)
         self.assertEqual(sum(b["checked"] for b in s["by_set"].values()), len(rows))
 
     def test_summary_edge_cases(self):
         s = OV.reproduction_summary([])
-        self.assertEqual((s["checked_runs"], s["last_reproduced_run"]), (0, None))
-        rows = [{"run": "2026010100", "set": "recent", "recipe_reproduced": False}]
+        self.assertEqual((s["checked_runs"], s["by_miner"], s["date_separates"]), (0, [], False))
+        rows = [{"run": "2026010100", "set": "recent", "recipe_reproduced": False,
+                 "miner_hotkey": "5AAAAAAAAA", "miner_short": "5AAAAAAA"}]
         s = OV.reproduction_summary(rows)
-        self.assertIsNone(s["last_reproduced_run"])
-        self.assertEqual(s["first_not_reproduced_after_last_reproduced"], "2026010100")
+        self.assertFalse(s["date_separates"])
+        self.assertEqual(s["by_miner"][0]["pattern"], "none")
+        self.assertIsNone(s["by_miner"][0]["last_reproduced_run"])
+        self.assertEqual(s["by_miner"][0]["first_not_reproduced_run"], "2026010100")
+
+    @staticmethod
+    def _row(run, key, ok, st="recent"):
+        return {"run": run, "set": st, "recipe_reproduced": ok, "miner_hotkey": key, "miner_short": key[:8]}
+
+    def test_date_separates_true(self):
+        rows = [self._row("2026010100", "5AAAAAAAAA", True), self._row("2026010200", "5AAAAAAAAA", True),
+                self._row("2026010300", "5BBBBBBBBB", False)]
+        s = OV.reproduction_summary(rows)
+        self.assertTrue(s["date_separates"])
+        self.assertEqual([m["pattern"] for m in s["by_miner"]], ["all", "none"])
+
+    def test_date_separates_false_and_changes_key(self):
+        rows = [self._row("2026010100", "5AAAAAAAAA", True), self._row("2026010200", "5BBBBBBBBB", False),
+                self._row("2026010300", "5AAAAAAAAA", True),
+                self._row("2026010400", "5CCCCCCCCC", True), self._row("2026010500", "5CCCCCCCCC", False),
+                self._row("2026010600", "5DDDDDDDDD", False), self._row("2026010700", "5DDDDDDDDD", True)]
+        s = OV.reproduction_summary(rows)
+        self.assertFalse(s["date_separates"])
+        m = {x["miner_short"]: x for x in s["by_miner"]}
+        self.assertEqual(m["5CCCCCCC"]["pattern"], "changes")
+        self.assertTrue(m["5CCCCCCC"]["split_by_date"])
+        self.assertFalse(m["5DDDDDDD"]["split_by_date"])
+        self.assertNotIn("split_by_date", m["5AAAAAAA"])
+        self.assertEqual(m["5AAAAAAA"]["last_reproduced_run"], "2026010300")
 
 
 class InputHashTests(unittest.TestCase):

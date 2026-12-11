@@ -173,7 +173,8 @@ recorded separately:
   published values to the commitment, but only if the recompression is
   byte-identical to the miner's. **For the 12 recent runs it has not
   reproduced a single hash: 0 of 12** (`summary.json`, `hash_check`); for the
-  seasonal set it reproduces 19 of 24 (below). The recipe matches the subnet
+  seasonal set it reproduces 19 of 24 (below), and the result goes with the
+  miner key, not the date. The recipe matches the subnet
   source; the cause is not established. What was tried and did not match, on
   one recent run (`data/hash-matrix/`): blosc2 4.0.0, 3.12.2 and 4.17.0 on one
   thread (identical bytes in all three), latitude flipped, lead 0 dropped, and
@@ -186,18 +187,55 @@ recorded separately:
   reproduce, the published values are **not tied** to the commitment, and a
   match would be strong evidence while a mismatch shows nothing either way.
 
-**Older runs do reproduce.** In the seasonal set (24 runs, 2026-06-18 to
-2026-11-26) the recompression with blosc2 4.0.0 on one thread gives exactly
-the committed hash for the 19 runs from 2026-06-18 to 2026-10-22 (each also
-has header = chain, commitment 30 to 39 minutes after model start). For the
-five runs from 2026-10-29 to 2026-11-26 it does not, and neither does any of
-the 12 runs of 2026-12-01 to 2026-12-04. So for those 19 runs the published
-values are byte-for-byte the committed tensor (after float16 conversion and
-compression with the subnet's recipe); for the later runs they are not tied.
-Why the later runs differ is not established. The five seasonal runs from 2026-10-29 to 2026-11-26 all come from
-one miner key, which never reproduced; but another key reproduced in August
-and October and not in December, so not reproducing is not a trait of the
-miner alone.
+**The result goes with the miner key, not the date.** Over the 46 checked
+runs (the 24 seasonal runs, the 12 recent runs and 10 spot checks of
+`data/hash-matrix/`) the recompression with blosc2 4.0.0 on one thread gives
+exactly the committed hash for 26 and not for 20. Grouped by the miner key in
+the file name:
+
+| Miner key | Checked | Reproduced | Not reproduced | Pattern |
+|---|---|---|---|---|
+| 5FkF684z | 16 | 16 | 0 | all (2026-06-18 to 2026-11-14) |
+| 5FkPaJTK | 1 | 1 | 0 | all |
+| 5EbpCNGK | 2 | 2 | 0 | all |
+| 5CqKFvq8 | 1 | 1 | 0 | all |
+| 5CnqnXiL | 13 | 6 | 7 | changes: reproduces up to 2026-10-28, not from 2026-11-15 |
+| 5C8LDSoj | 6 | 0 | 6 | none (2026-10-21 to 2026-11-26) |
+| 5C7UvdMH | 1 | 0 | 1 | none |
+| 5ChVayCx | 1 | 0 | 1 | none |
+| 5EEhp6EE | 5 | 0 | 5 | none |
+
+A date does not separate the two groups: 5FkF684z reproduces on 2026-11-14,
+after 5C8LDSoj fails on 2026-10-21. Within one key, 5CnqnXiL does switch,
+between 2026-10-28 and 2026-11-15, and every one of its December runs fails.
+Where a key reproduces, the published values are byte-for-byte the committed
+tensor (after float16 conversion and compression with the subnet's recipe,
+and each such seasonal run also has header = chain, commitment 30 to 39
+minutes after model start); where it does not, they are not tied. The runs
+are a sample, not every run, and the cause is not established; the strip on
+the page and `reproduction_summary` in `overview.json` are computed from the
+same rows.
+
+**`overview.json`, `reproduction` and `reproduction_summary`.** `reproduction`
+has one row per checked run (`run`, `set` as `seasonal`, `recent` or
+`check_only`, `miner_hotkey`, `miner_short`, `recipe_reproduced`,
+`header_equals_chain`, and the settings tried). `reproduction_summary` holds
+`checked_runs`, `reproduced`, `not_reproduced`, `by_set` (one count per set,
+including `check_only`) and:
+
+- `by_miner`: one entry per miner key, ordered by its first checked run, with
+  `miner_hotkey`, `miner_short`, `checked`, `reproduced`, `not_reproduced`,
+  `first_run`, `last_run`, `last_reproduced_run`, `first_not_reproduced_run`
+  (`null` when there is none) and `pattern`: `all` (every checked run
+  reproduces), `none`, or `changes`. A `changes` entry also has
+  `split_by_date`, true when every reproduced run of that key is earlier than
+  every run of it that does not reproduce.
+- `date_separates`: true only when every reproduced run, of any key, is
+  earlier than every run that does not reproduce. It is false in the current
+  data.
+
+The page builds its sentence and strip from these fields only; no key, count
+or date is written into `site/app.js`.
 
 A header hash that differs from the chain is the case that would show
 tampering of the header; it turns the workflow red.

@@ -124,5 +124,21 @@ class SiteTests(unittest.TestCase):
             self.assertNotRegex(text, r"\bKST\b")
 
 
+class NoDateBoundaryFramingTests(unittest.TestCase):
+    """The hash result goes with the miner key; it must not be framed as a date boundary."""
+
+    BANNED = ("up to 2026-10-22", "from 2026-10-29", "after about 2026-10-22", "brk-mark",
+              "last_reproduced_run", "first_not_reproduced_after")
+
+    def test_files_do_not_frame_the_result_by_date(self):
+        for rel in ("README.md", "data/README.md", "site/app.js", "site/style.css"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                text = fh.read()
+            for bad in self.BANNED:
+                if rel == "data/README.md" and bad == "last_reproduced_run":
+                    continue  # documented there as a per-key field of by_miner
+                self.assertNotIn(bad, text, "%s contains %r" % (rel, bad))
+
+
 if __name__ == "__main__":
     unittest.main()
