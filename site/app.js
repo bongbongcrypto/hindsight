@@ -784,27 +784,26 @@
   function renderRepro() {
     var c = reproChecks(), rows = c.rows, box = $("repro-chart");
     if (!rows.length) { box.innerHTML = '<p class="small">No checked runs in data/overview.json.</p>'; return; }
-    var W = Math.max(300, Math.floor(box.clientWidth || 640)), narrow = W < 520;
+    var W = Math.max(300, Math.floor(box.clientWidth || 640)), narrow = W < 520, wide = W >= 600, gut = wide ? 160 : 0;
     var times = rows.map(function (r) { return Date.parse(r.model_start_utc); });
     var d0 = new Date(Math.min.apply(null, times)), t0 = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
     var recent = rows.filter(function (r) { return r.set === "recent"; });
     var zs = recent.length ? Math.floor(Math.min.apply(null, recent.map(function (r) { return Date.parse(r.model_start_utc); })) / DAY) * DAY : null;
     var tEnd = Math.ceil((Math.max.apply(null, times) + 1) / DAY) * DAY;
-    var xl = 8, xr = W - 8, brk = zs === null ? 0 : 14, pw = xr - xl - brk, wB = zs === null ? 0 : pw * (narrow ? 0.4 : 0.2), wA = pw - wB;
+    var xl = 8 + gut, xr = W - 8, brk = zs === null ? 0 : 14, pw = xr - xl - brk, wB = zs === null ? 0 : pw * (narrow ? 0.4 : 0.2), wA = pw - wB;
     var endA = zs === null ? tEnd : zs;
     if (zs === null) { var de = new Date(tEnd); endA = Date.UTC(de.getUTCFullYear(), de.getUTCMonth() + 1, 1); }
     function X(t) { return t < endA || zs === null ? xl + (t - t0) / (endA - t0) * wA : xl + wA + brk + (t - zs) / (tEnd - zs) * wB; }
-    var lanes = c.rs.by_miner.map(function (m) { return [m.miner_hotkey, "Miner " + m.miner_short, m]; });
-    lanes.push(["chain", "Header hash equals the chain commitment"]);
-    var rowH = 34, top = 4, H = top + lanes.length * rowH + 40, ay = top + lanes.length * rowH;
-    var g = "";
-    // grid and ticks
+    var lanes = c.rs.by_miner.map(function (m) { return [m.miner_hotkey, m.miner_short + "  " + m.reproduced + " of " + m.checked, m, "Miner " + m.miner_short + ", " + m.reproduced + " of " + plural(m.checked, "run", "runs") + (m.checked === 1 ? " reproduces" : " reproduce")]; });
+    lanes.push(["chain", "Header hash = chain", null, "Header hash equals the chain commitment"]);
+    var rowH = wide ? 30 : 52, top = 4, laneTop = top + 18, H = laneTop + lanes.length * rowH + 40, ay = laneTop + lanes.length * rowH;
+    var g = '<text class="lane" x="8" y="' + (top + 10) + '">Miner key, reproduced of checked</text>';
     var ticks = [];
     for (var m = t0; m < endA; ) { ticks.push([m, MONTHS[new Date(m).getUTCMonth()]]); var dm = new Date(m); m = Date.UTC(dm.getUTCFullYear(), dm.getUTCMonth() + 1, 1); }
     if (zs !== null) { for (var d = zs, i = 1; d < tEnd; d += DAY, i++) { ticks.push([d, i === 1 ? MONTHS[new Date(d).getUTCMonth()] + " " + new Date(d).getUTCDate() : String(new Date(d).getUTCDate())]); } }
     ticks.forEach(function (tk) {
       var x = X(tk[0]).toFixed(1);
-      g += '<line class="gr" x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + ay + '"/><text x="' + x + '" y="' + (ay + 16) + '" text-anchor="' + (tk[0] === t0 ? "start" : "middle") + '">' + esc(tk[1]) + "</text>";
+      g += '<line class="gr" x1="' + x + '" x2="' + x + '" y1="' + laneTop + '" y2="' + ay + '"/><text x="' + x + '" y="' + (ay + 16) + '" text-anchor="' + (tk[0] === t0 ? "start" : "middle") + '">' + esc(tk[1]) + "</text>";
     });
     g += '<path class="ax" d="M' + xl + " " + ay + "H" + (xl + wA) + '"/>';
     g += '<text x="' + xl + '" y="' + (ay + 30) + '">' + new Date(t0).getUTCFullYear() + "</text>";
@@ -814,8 +813,9 @@
     }
     var sz = narrow ? 7 : 8;
     lanes.forEach(function (ln, li) {
-      var y0 = top + li * rowH, cy = y0 + 25;
-      g += '<line class="gr" x1="' + xl + '" x2="' + xr + '" y1="' + (cy + 0.5) + '" y2="' + (cy + 0.5) + '"/><text class="lane" x="' + xl + '" y="' + (y0 + 10) + '">' + esc(ln[1]) + (ln[0] === "chain" ? "" : ", " + ln[2].reproduced + " of " + plural(ln[2].checked, "run", "runs") + (ln[2].checked === 1 ? " reproduces" : " reproduce")) + "</text>";
+      var y0 = laneTop + li * rowH, cy = wide ? y0 + rowH / 2 : y0 + 28;
+      if (wide) { g += '<line class="gr" x1="' + xl + '" x2="' + xr + '" y1="' + (cy + 0.5) + '" y2="' + (cy + 0.5) + '"/><text class="lane" x="8" y="' + (cy + 4) + '"><title>' + esc(ln[3]) + "</title>" + esc(ln[1]) + "</text>"; }
+      else { g += '<line class="gr" x1="8" x2="' + xr + '" y1="' + (y0 + 0.5) + '" y2="' + (y0 + 0.5) + '"/><text class="lane" x="8" y="' + (y0 + 16) + '"><title>' + esc(ln[3]) + "</title>" + esc(ln[1]) + "</text>"; }
       rows.forEach(function (r) {
         var x = X(Date.parse(r.model_start_utc)), yes = r.recipe_reproduced, tip = "Run " + runLabel(r.run) + " (" + r.set.replace("_", " ") + " set), miner " + r.miner_short + ": recipe " + reproWord(r) + "; header hash " + chainWord(r);
         if (ln[0] === "chain") {
@@ -839,10 +839,10 @@
     var leg = [
       [sw('<circle class="m-yes" cx="7" cy="7" r="5"/>'), "filled: the recipe reproduces the committed hash"],
       [sw('<circle class="m-no" cx="7" cy="7" r="5"/>'), "hollow: it does not"],
-      [sw('<circle class="m-yes" cx="7" cy="7" r="5"/>'), "circle: seasonal set"],
-      [sw('<rect class="m-yes" x="3" y="3" width="8" height="8"/>'), "square: recent set"]
+      [sw('<circle class="m-sh" cx="7" cy="7" r="5"/>'), "circle: seasonal set"],
+      [sw('<rect class="m-sh" x="3" y="3" width="8" height="8"/>'), "square: recent set"]
     ];
-    if (rows.some(function (r) { return r.set === "check_only"; })) { leg.push([sw('<path class="m-yes" d="M7 1.5l6 11h-12z"/>'), "triangle: spot check outside both sets"]); }
+    if (rows.some(function (r) { return r.set === "check_only"; })) { leg.push([sw('<path class="m-sh" d="M7 1.5l6 11h-12z"/>'), "triangle: spot check outside both sets"]); }
     leg.push([sw('<rect class="h-yes" x="5.5" y="1" width="3" height="12"/>'), "tick row: header hash equals the chain commitment"]);
     if (hasDiff) { leg.push([sw('<rect class="h-no" x="5.5" y="1" width="3" height="12"/>'), "hollow tick: header hash differs from the chain"]); }
     if (hasNR) { leg.push([sw('<circle class="h-no" cx="7" cy="7" r="2.5"/>'), "small dot: header hash not read"]); }
@@ -885,9 +885,12 @@
     var failAll = rows.filter(function (r) { return !r.recipe_reproduced; }).length, okAll = rows.length - failAll;
     if (!fails.length) { return ""; }
     var bad = fails.filter(function (r) { return r.float16_inexact_values > 0; }).length, badOk = oks.filter(function (r) { return r.float16_inexact_values > 0; }).length;
-    var t = bad ? " " + bad + " of the " + fails.length + " failing runs measured hold stored values that are not exact float16 values." :
-      " Measured on " + fails.length + " of the " + failAll + " failing runs (those in runs.json, grid_and_units): every stored value is exactly a float16 value" + (oks.length ? (badOk ? "; " + badOk + " of the " + oks.length + " measured runs that reproduce are not" : "; the same holds for " + oks.length + " of the " + okAll + " runs that reproduce") : "") + ".";
-    return t + (unmeasured ? " " + plural(unmeasured, "checked run was", "checked runs were") + " not measured." : "");
+    var scope = fails.length + " of the " + failAll + " failing runs" + (oks.length ? " and " + oks.length + " of the " + okAll + " that reproduce" : "");
+    var t = " Measured on the runs in runs.json (" + scope + "): " + (bad || badOk ?
+      [bad ? bad + " of the " + fails.length + " failing runs" : "", badOk ? badOk + " of the " + oks.length + " runs that reproduce" : ""].filter(Boolean).join(" and ") + " hold stored values that are not exact float16 values." :
+      "every stored value is exactly a float16 value.");
+    var spot = unmeasured && rows.filter(function (r) { return !((r.recipe_reproduced ? oks : fails).indexOf(r) >= 0); }).every(function (r) { return r.set === "check_only"; });
+    return t + (unmeasured ? (spot ? " The " + plural(unmeasured, "spot check was", "spot checks were") : " " + plural(unmeasured, "checked run was", "checked runs were")) + " not measured." : "");
   }
   function renderReproText(c) {
     var rs = c.rs, n = c.rows.length, bs = rs.by_set, read = c.rows.filter(function (r) { return r.header_equals_chain !== null; }).length, notRead = n - read;

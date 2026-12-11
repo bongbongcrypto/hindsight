@@ -280,3 +280,13 @@ td a, th a { display: inline-block; padding: 4px 0; min-height: 24px; }
 
 /* reproduction strip details */
 .chart .lane { stroke: var(--paper); stroke-width: 3px; paint-order: stroke; }
+
+.chart .m-sh { fill: none; stroke: var(--ink-muted); stroke-width: 1.5; }
+
+/* reading measure: about 68 characters per line in the serif face; grid, tables and charts are not narrowed */
+:root { --measure: 56ch; }
+p, ul, ol, .lede, .now, .ledger-sum, .scorenote, .table-note, figcaption, #check-text p, #sample-note, .verdict p, details.limits > summary, h4.setname { max-width: var(--measure); }
+.verdict, .hero-verdict p { max-width: none; }
+.region { margin-top: var(--s5); }
+.region h3 { margin-bottom: var(--s1); }
+@media (max-width: 959px) { .region h3 { margin-bottom: var(--s2); } }
