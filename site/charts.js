@@ -24,7 +24,7 @@
      [{cls, pts:[[x,y|null]], markers}], marks [{x,label}], yUnit */
   function lineChart(o) {
     var W = Math.max(280, Math.round(o.width)), H = o.height || 280;
-    var m = { l: 40, r: 12, t: 10, b: o.twoLine ? 44 : 30 };
+    var m = { l: 40, r: 12, t: o.yUnit ? 20 : 10, b: o.twoLine ? 44 : 30 };
     var pw = W - m.l - m.r, ph = H - m.t - m.b;
     var ymin = Infinity, ymax = -Infinity;
     o.series.forEach(function (s) {
@@ -49,11 +49,13 @@
       g += '<text x="' + x + '" y="' + (m.t + ph + 15) + '" text-anchor="middle">' + esc(t.l1) + '</text>';
       if (t.l2) { g += '<text x="' + x + '" y="' + (m.t + ph + 28) + '" text-anchor="middle">' + esc(t.l2) + '</text>'; }
     });
-    g += '<path class="ax" d="M' + m.l + ' ' + m.t + 'V' + (m.t + ph) + 'H' + (W - m.r) + '"/>';
+    if (o.yUnit) { g += '<text x="' + (m.l - 6) + '" y="10" text-anchor="end">' + esc(o.yUnit) + '</text>'; }
+    g += '<path class="ax" d=""M' + m.l + ' ' + m.t + 'V' + (m.t + ph) + 'H' + (W - m.r) + '"/>';
     (o.marks || []).forEach(function (mk) {
       var x = X(mk.x).toFixed(1);
       g += '<line class="mark" x1="' + x + '" x2="' + x + '" y1="' + m.t + '" y2="' + (m.t + ph) + '"/>';
-      g += '<text class="mark-t" x="' + (+x - 4) + '" y="' + (m.t + 11) + '" text-anchor="end">' + esc(mk.label) + '</text>';
+      var flip = +x - m.l < 80;
+      g += '<text class="mark-t" x="' + (flip ? +x + 4 : +x - 4) + '" y="' + (m.t + 11) + '" text-anchor="' + (flip ? "start" : "end") + '">' + esc(mk.label) + '</text>';
     });
     o.series.forEach(function (s) {
       var d = "", pen = false;
@@ -62,7 +64,7 @@
         d += (pen ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1);
         pen = true;
       });
-      g += '<path class="s-' + s.cls + '" d="' + d + '"/>';
+      if (!s.noline) { g += '<path class="s-' + s.cls + '" d="' + d + '"/>'; }
       if (s.markers) {
         s.pts.forEach(function (p) {
           if (p[1] !== null && isFinite(p[1])) { g += '<circle class="m-' + s.cls + '" cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.5"/>'; }

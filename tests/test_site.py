@@ -81,7 +81,7 @@ class SiteTests(unittest.TestCase):
             os.path.relpath(f, ROOT) for f in glob.glob(os.path.join(ROOT, "site", "*"))]
         for f in files:
             text = read(f)
-            self.assertIsNone(re.search(r"[가-힣]", text), "Korean text in " + f)
+            self.assertIsNone(re.search(r"[\uac00-\ud7a3]", text), "Korean text in " + f)
             self.assertIsNone(re.search(r"[A-Za-z]:\\\\?Users", text), "local path in " + f)
             self.assertIsNone(re.search(r"0x[0-9a-fA-F]{64}", text), "0x hash in " + f)
             self.assertNotRegex(text, r"\bKST\b")

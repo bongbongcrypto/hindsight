@@ -17,10 +17,19 @@
   function short(h) { return h.length > 12 ? h.slice(0, 6) + "…" + h.slice(-4) : h; }
   function shortHash(h) { return h.slice(0, 8) + "…" + h.slice(-4); }
   function getJSON(path) {
-    return fetch(path).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.json(); });
+    return fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.json(); });
   }
   function getText(path) {
-    return fetch(path).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.text(); });
+    return fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.text(); });
+  }
+  function pair(z, i) { return '<span class="zeus">' + fmt(z) + "</span> / " + fmt(i); }
+  function dayLabel(lead_day, runs, hours, partial) {
+    return "Day " + lead_day + (partial ? " <small>(partial)</small>" : "") + "<small class=\"sub\">" + plural(runs, "run", "runs") + ", " + hours + " h</small>";
+  }
+  function defaultRun() {
+    var best = D.runIds[D.runIds.length - 1], bh = -1;
+    D.runIds.forEach(function (id) { var h = D.runs[id].scoring.scored_hours_max_over_places; if (h >= bh) { bh = h; best = id; } });
+    return best;
   }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
@@ -94,7 +103,7 @@
   /* ---------- masthead ---------- */
   function renderStatus() {
     var ids = D.runIds;
-    $("status").textContent = plural(ids.length, "run", "runs") + " scored, model starts " + runLabel(ids[0]) + " to " + runLabel(ids[ids.length - 1]) +
+    $("status").textContent = "Forecasts from subnet 18 (Zeus); commitments read through the subnet 19 RPC and the archive node. " + plural(ids.length, "run", "runs") + " scored on " + utc(D.summary.generated_at_utc) + ", model starts " + runLabel(ids[0]) + " to " + runLabel(ids[ids.length - 1]) +
       ". ERA5 observations in the files end " + utc(eraEnd()) + ". Data are published about a week after each run.";
     $("place-count").textContent = D.places.length + " preset places";
   }
@@ -136,7 +145,7 @@
     var sel = "";
     D.places.forEach(function (p) {
       var x = X(p.longitude).toFixed(1), y = Y(p.latitude).toFixed(1), cur = p.id === S.place;
-      g += '<a href="?place=' + p.id + '" data-place="' + p.id + '" aria-label="' + esc(placeLabel(p)) + '"' + (cur ? ' aria-current="true"' : "") + '><title>' + esc(placeLabel(p)) +
+      g += '<a href="?place=' + p.id + '" data-place="' + p.id + '" tabindex="-1" aria-label="' + esc(placeLabel(p)) + '"' + (cur ? ' aria-current="true"' : "") + '><title>' + esc(placeLabel(p)) +
         '</title><circle class="hit" cx="' + x + '" cy="' + y + '" r="10"/><circle class="dot" cx="' + x + '" cy="' + y + '" r="' + (cur ? 5 : 3.5) + '"/></a>';
       if (cur) {
         var right = +x < W - 90;
@@ -153,43 +162,42 @@
   }
   function leadTable(place, lz) {
     var sc = D.scores[place], rows = rowsFor(place), hidden = sc.by_lead_day.filter(function (r) { return !r.shown_by_default; }).length;
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Error by lead day, scrollable table"><table><caption>Mean absolute error against ERA5 in degrees C. Debiased: the constant offset of each model over lead hours 0 to 5 removed.</caption><thead><tr>' +
-      '<th class="l" scope="col">Lead</th><th scope="col">Runs</th><th scope="col">Hours</th><th scope="col" class="zeus">Zeus MAE (C)</th><th scope="col">IFS MAE (C)</th>' +
-      '<th scope="col" class="zeus">Zeus debiased (C)</th><th scope="col">IFS debiased (C)</th><th scope="col">Hours Zeus closer</th></tr></thead><tbody>';
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Error by lead day, scrollable table"><table class="pairs"><caption>Mean absolute error against ERA5 in degrees Celsius, Zeus and IFS side by side. Debiased: the constant offset of each model over lead hours 0 to 5 removed.</caption><thead><tr>' +
+      '<th class="l" scope="col">Lead</th><th scope="col">MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th>' +
+      '<th scope="col">Debiased MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th><th scope="col">Hours Zeus closer</th></tr></thead><tbody>';
     if (lz) {
-      h += '<tr class="h0"><th scope="row">Lead hour 0</th><td>' + lz.runs + "</td><td>" + lz.hours + '</td><td class="zeus">' + fmt(lz.zeus) + "</td><td>" + fmt(lz.ifs) + '</td><td class="zeus">' + fmt(lz.zeusDeb) + "</td><td>" + fmt(lz.ifsDeb) + "</td><td>" + Math.round(lz.zeusCloser * 100) + "%</td></tr>";
+      h += '<tr class="h0"><th scope="row">Lead hour 0<small class="sub">' + plural(lz.runs, "run", "runs") + ", " + lz.hours + " h</small></th><td>" + pair(lz.zeus, lz.ifs) + "</td><td>" + pair(lz.zeusDeb, lz.ifsDeb) + "</td><td>" + Math.round(lz.zeusCloser * 100) + "%</td></tr>";
     }
     rows.forEach(function (r) {
-      h += "<tr><th scope=\"row\">Day " + r.lead_day + (r.complete_days ? "" : " <small>(partial)</small>") + "</th><td>" + r.runs + "</td><td>" + r.hours + '</td><td class="zeus">' + fmt(r.zeus_mae_c) + "</td><td>" + fmt(r.ifs_mae_c) +
-        '</td><td class="zeus">' + fmt(r.zeus_mae_debiased_c) + "</td><td>" + fmt(r.ifs_mae_debiased_c) + "</td><td>" + Math.round(r.zeus_closer_share * 100) + "%</td></tr>";
+      h += '<tr><th scope="row">' + dayLabel(r.lead_day, r.runs, r.hours, !r.complete_days) + "</th><td>" + pair(r.zeus_mae_c, r.ifs_mae_c) + "</td><td>" + pair(r.zeus_mae_debiased_c, r.ifs_mae_debiased_c) + "</td><td>" + Math.round(r.zeus_closer_share * 100) + "%</td></tr>";
     });
     h += "</tbody></table></div>";
     h += '<p class="table-note">"Partial" means some hours of that lead day have no ERA5 value yet. Each row pools the runs that reach it, so rows rest on different runs and different weather; the table below uses the same runs for every day.</p>';
     if (hidden || S.showAll) {
-      h += '<p><button type="button" id="toggle-rows" aria-pressed="' + S.showAll + '">' + (S.showAll ? "Hide" : "Show") + " lead days with fewer than " + D.summary.min_runs_shown_by_default + " runs</button></p>";
+      h += '<p><button type="button" id="toggle-rows">' + (S.showAll ? "Hide" : "Show") + " lead days with fewer than " + D.summary.min_runs_shown_by_default + " runs</button></p>";
     }
     return h;
   }
   function leadChart(place, lz, width) {
-    var rows = rowsFor(place), z = [], f = [], ticks = [];
-    if (lz) { z.push([0, lz.zeus]); f.push([0, lz.ifs]); ticks.push({ v: 0, l1: "h0", l2: plural(lz.runs, "run", "runs") }); }
+    var rows = rowsFor(place), z = [], f = [], z0 = [], f0 = [], ticks = [];
+    if (lz) { z0.push([0, lz.zeus]); f0.push([0, lz.ifs]); ticks.push({ v: 0, l1: "h0", l2: plural(lz.runs, "run", "runs") }); }
     rows.forEach(function (r) {
       z.push([r.lead_day, r.zeus_mae_c]); f.push([r.lead_day, r.ifs_mae_c]);
       ticks.push({ v: r.lead_day, l1: "day " + r.lead_day, l2: plural(r.runs, "run", "runs") });
     });
     var last = rows.length ? rows[rows.length - 1].lead_day : 1;
-    var parts = rows.map(function (r) { return "day " + r.lead_day + ": Zeus " + fmt(r.zeus_mae_c) + ", IFS " + fmt(r.ifs_mae_c); });
-    var label = "Mean absolute error in degrees C by lead. " + (lz ? "Lead hour 0: Zeus " + fmt(lz.zeus) + ", IFS " + fmt(lz.ifs) + ". " : "") + parts.join("; ") + ".";
+    var parts = rows.map(function (r) { return "Day " + r.lead_day + ": Zeus " + fmt(r.zeus_mae_c) + ", IFS " + fmt(r.ifs_mae_c); });
+    var label = "Mean absolute error in degrees Celsius by lead. " + (lz ? "Lead hour 0: Zeus " + fmt(lz.zeus) + ", IFS " + fmt(lz.ifs) + ". " : "") + parts.join("; ") + ". Lead hour 0 is a single hour and is drawn apart from the lead-day line.";
     var c = Charts.lineChart({ width: width, height: 260, twoLine: true, xDomain: [-0.4, last + 0.4], yZero: true, xTicks: ticks,
-      series: [{ cls: "ifs", pts: f, markers: true }, { cls: "zeus", pts: z, markers: true }], label: label });
+      series: [{ cls: "ifs", pts: f, markers: true }, { cls: "zeus", pts: z, markers: true }, { cls: "ifs", pts: f0, markers: true, noline: true }, { cls: "zeus", pts: z0, markers: true, noline: true }], yUnit: "°C", label: label });
     return { html: c.svg, label: label };
   }
   function commonTable(place) {
-    var rows = commonSet(place), cs = D.summary.common_run_set;
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Same runs for every lead day, scrollable table"><table><caption>Same ' + cs.runs.length + " runs for every lead day (" + runLabel(cs.runs[0]).slice(0, 13) + " to " + runLabel(cs.runs[cs.runs.length - 1]).slice(0, 13) + " UTC). MAE in degrees C.</caption>" +
-      '<thead><tr><th class="l" scope="col">Lead</th><th scope="col">Hours</th><th scope="col" class="zeus">Zeus MAE (C)</th><th scope="col">IFS MAE (C)</th><th scope="col" class="zeus">Zeus debiased (C)</th><th scope="col">IFS debiased (C)</th></tr></thead><tbody>';
+    var rows = commonSet(place), cs = D.summary.common_run_set, nr = cs.runs.length;
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Same runs for every lead day, scrollable table"><table class="pairs"><caption>Same ' + nr + " runs for every lead day (" + runLabel(cs.runs[0]) + " to " + runLabel(cs.runs[nr - 1]) + "). MAE in degrees Celsius, Zeus and IFS side by side.</caption>" +
+      '<thead><tr><th class="l" scope="col">Lead</th><th scope="col">MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th><th scope="col">Debiased MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th></tr></thead><tbody>';
     rows.forEach(function (r) {
-      h += '<tr><th scope="row">Day ' + r.day + "</th><td>" + r.hours + '</td><td class="zeus">' + fmt(r.zeus) + "</td><td>" + fmt(r.ifs) + '</td><td class="zeus">' + fmt(r.zeusDeb) + "</td><td>" + fmt(r.ifsDeb) + "</td></tr>";
+      h += '<tr><th scope="row">Day ' + r.day + (r.hours < 24 * nr ? " <small>(partial)</small>" : "") + '<small class="sub">' + r.hours + " h</small></th><td>" + pair(r.zeus, r.ifs) + "</td><td>" + pair(r.zeusDeb, r.ifsDeb) + "</td></tr>";
     });
     return h + "</tbody></table></div>";
   }
@@ -222,17 +230,22 @@
       ticks.push({ v: h, l1: t.slice(5, 10), l2: t.slice(11, 16) });
     }
     var marks = hr.lastObs >= 0 && hr.lastObs < rows.length - 1 ? [{ x: hr.lastObs, label: "ERA5 ends" }] : [];
-    var label = "Hourly 2 m temperature in degrees C for the run starting " + runLabel(run) + " at " + placeLabel(D.byId[place]) + ": observed, Zeus and IFS. " +
+    var label = "Hourly 2 m temperature in degrees Celsius for the run starting " + runLabel(run) + " at " + placeLabel(D.byId[place]) + ": observed, Zeus and IFS. " +
       (st.n ? "Over " + st.n + " hours with all three values, mean absolute error is " + fmt(st.zeus) + " for Zeus and " + fmt(st.ifs) + " for IFS. " : "No hour has all three values. ") +
-      (hr.lastObs >= 0 ? "ERA5 values end at " + utc(rows[hr.lastObs].t) + "." : "No ERA5 values yet.");
-    var c = Charts.lineChart({ width: width, height: 300, twoLine: true, xDomain: [0, rows.length - 1], xTicks: ticks, marks: marks,
+      (hr.lastObs >= 0 ? "ERA5 values end at " + utc(rows[hr.lastObs].t) + "." : "No ERA5 values yet.") + ifsEnd(rows);
+    var c = Charts.lineChart({ width: width, height: 300, twoLine: true, yUnit: "°C", xDomain: [0, rows.length - 1], xTicks: ticks, marks: marks,
       series: [{ cls: "ifs", pts: series("ifs") }, { cls: "zeus", pts: series("zeus") }, { cls: "obs", pts: series("obs") }],
       label: label, attrs: ' tabindex="0" aria-describedby="readout"' });
     cur = { c: c, rows: rows, idx: null };
     return { svg: c.svg, summary: label, rows: rows };
   }
+  function ifsEnd(rows) {
+    var last = -1;
+    rows.forEach(function (r) { if (r.ifs !== null) { last = r.h; } });
+    return last >= 0 && last < rows.length - 1 ? " IFS values end at lead hour " + last + " (IFS runs that start at 06 and 18 UTC are shorter than the Zeus forecast)." : "";
+  }
   function readoutText(r) {
-    return '<span class="num">' + utc(r.t) + " (lead hour " + r.h + ")</span><br>Observed " + fmt(r.obs, 1) + ' C, <span class="zeus">Zeus ' + fmt(r.zeus, 1) + "</span> C, IFS " + fmt(r.ifs, 1) + " C";
+    return '<span class="num">' + utc(r.t) + " (lead hour " + r.h + ")</span><br>Observed " + fmt(r.obs, 1) + ' °C, <span class="zeus">Zeus ' + fmt(r.zeus, 1) + "</span> °C, IFS " + fmt(r.ifs, 1) + " °C";
   }
   function setCursor(i) {
     var svg = document.querySelector("#hourly-chart svg"); if (!svg || !cur) { return; }
@@ -257,7 +270,7 @@
     });
   }
   function hourlyTable(rows) {
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Hourly values every six hours, scrollable table"><table><caption>Every sixth hour of the run, degrees C. Empty cells have no ERA5 value yet.</caption><thead><tr><th class="l" scope="col">Valid time (UTC)</th><th scope="col">Lead hour</th><th scope="col">Observed</th><th scope="col" class="zeus">Zeus</th><th scope="col">IFS</th></tr></thead><tbody>';
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Hourly values every six hours, scrollable table"><table><caption>Every sixth hour of the run, degrees Celsius. Empty cells have no ERA5 value yet.</caption><thead><tr><th class="l" scope="col">Valid time (UTC)</th><th scope="col">Lead hour</th><th scope="col">Observed</th><th scope="col" class="zeus">Zeus</th><th scope="col">IFS</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       if (r.h % 6) { return; }
       h += '<tr><th scope="row">' + r.t.replace("T", " ") + "</th><td>" + r.h + "</td><td>" + (r.obs === null ? "" : fmt(r.obs, 1)) + '</td><td class="zeus">' + fmt(r.zeus, 1) + "</td><td>" + fmt(r.ifs, 1) + "</td></tr>";
@@ -266,49 +279,58 @@
   }
 
   function ledger(place) {
-    var sc = D.scores[place], scored = {};
+    var sc = D.scores[place], scored = {}, hc = D.summary.hash_check, src = {};
     sc.runs.forEach(function (r) { scored[r.run] = r.scored_hours; });
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Run ledger, scrollable table"><table class="stack"><caption>One row per Zeus run, newest first. Select a run to draw it above.</caption><thead><tr><th class="l" scope="col">Run start</th><th scope="col">Miner hotkey</th><th scope="col">Commitment block</th><th scope="col">Minutes after model start</th>' +
-      '<th scope="col">Header hash equals chain</th><th scope="col">Read from</th><th scope="col">Published values reproduce hash</th><th scope="col">Scored hours here</th></tr></thead><tbody>';
+    D.runIds.forEach(function (id) { var k = D.runs[id].commitment.source; src[k] = (src[k] || 0) + 1; });
+    var h = '<p class="ledger-sum">Across all ' + hc.runs + " runs: header hash equals the chain commitment for " + hc.header_matches_chain + " of " + hc.runs + " (read from the " +
+      Object.keys(src).map(function (k) { return src[k] + " " + k; }).join(", ") + "); published values reproduce the hash for " + hc.published_values_reproduce_hash + " of " + hc.runs + ".</p>";
+    h += '<div class="scroll" role="region" tabindex="0" aria-label="Run ledger, scrollable table"><table class="stack"><caption>One row per Zeus run, newest first. Select a run to draw it above; miner hotkey and source are in the details below.</caption><thead><tr><th class="l" scope="col">Run start</th><th scope="col">Commitment block</th><th scope="col">Minutes after model start</th>' +
+      '<th scope="col">Header hash equals chain</th><th scope="col">Published values reproduce hash</th><th scope="col">Scored hours here</th></tr></thead><tbody>';
     D.runIds.slice().reverse().forEach(function (id) {
       var r = D.runs[id], c = r.commitment, sel = id === S.run;
-      h += '<tr' + (sel ? ' class="sel"' : "") + '><th scope="row" data-label="Run start"><button type="button" data-run="' + id + '" aria-pressed="' + sel + '">' + runLabel(id) + "</button></th>" +
-        '<td data-label="Miner hotkey" title="' + esc(r.miner_hotkey) + '">' + esc(short(r.miner_hotkey)) + '</td><td data-label="Commitment block">' + c.set_at_block + '</td><td data-label="Minutes after model start">' + fmt(c.minutes_after_model_start, 1) +
+      h += '<tr' + (sel ? ' class="sel"' : "") + '><th scope="row" data-label="Run start"><button type="button" class="runbtn" data-run="' + id + '" aria-pressed="' + sel + '">' + runLabel(id) + "</button></th>" +
+        '<td data-label="Commitment block">' + c.set_at_block + '</td><td data-label="Minutes after model start">' + fmt(c.minutes_after_model_start, 1) +
         '</td><td data-label="Header hash equals chain">' + (c.status === "header_matches_chain" ? "yes" : c.status === "mismatch" ? "no, differs" : "not read") +
-        '</td><td data-label="Read from">' + esc(c.source) + '</td><td data-label="Published values reproduce hash">' + (r.recomputed_equals_header ? "yes" : "no") + '</td><td data-label="Scored hours here">' + (scored[id] === undefined ? "0" : scored[id]) + "</td></tr>";
+        '</td><td data-label="Published values reproduce hash">' + (r.recomputed_equals_header ? "yes" : "no") + '</td><td data-label="Scored hours here">' + (scored[id] === undefined ? "0" : scored[id]) + "</td></tr>";
     });
     return h + "</tbody></table></div>";
   }
   function runDetail(run) {
     var r = D.runs[run], c = r.commitment;
     var rows = [
-      ["Model start", utc(r.model_start_utc)], ["Miner hotkey", r.miner_hotkey],
-      ["Hash in the file header", r.header.prediction_hash], ["Hash on chain", c.on_chain_hash],
+      ["Model start", utc(r.model_start_utc)], ["Miner hotkey", r.miner_hotkey, "hash"],
+      ["Hash in the file header", r.header.prediction_hash, "hash"], ["Hash on chain", c.on_chain_hash, "hash"],
+      ["Header hash equals chain hash", c.on_chain_hash === r.header.prediction_hash ? "yes, identical" : "no, they differ"],
       ["Commitment set at block", String(c.set_at_block) + " (chain time " + utc(c.block_time_utc) + ")"],
       ["Read at block", c.read_block + " from " + c.source],
-      ["Hash recomputed from the published values", r.recomputed_hash + " (" + (r.recomputed_equals_header ? "equals" : "does not equal") + " the header hash)"],
+      ["Hash recomputed from the published values", r.recomputed_hash + " (" + (r.recomputed_equals_header ? "equals" : "does not equal") + " the header hash)", "hash"],
       ["File", r.file.name]
     ];
-    return "<dl class=\"kv\">" + rows.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl>";
+    return "<dl class=\"kv\">" + rows.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd" + (x[2] ? ' class="hash"' : "") + ">" + esc(x[1]) + "</dd>"; }).join("") + "</dl>";
   }
 
+  function renderNow() {
+    var lz = leadZero(S.place), d1 = D.scores[S.place].by_lead_day[0], nm = esc(placeLabel(D.byId[S.place]));
+    $("now").innerHTML = "Now showing " + nm + (lz ? ": lead hour 0 error Zeus " + fmt(lz.zeus) + " / IFS " + fmt(lz.ifs) + " °C" : ":") + "; lead day 1 with each model's constant offset removed, Zeus " + fmt(d1.zeus_mae_debiased_c) + " / IFS " + fmt(d1.ifs_mae_debiased_c) + " °C. " +
+      '<a href="#panel">Jump to the results for ' + esc(D.byId[S.place].name) + ".</a>";
+  }
   function renderPanel() {
     var p = D.byId[S.place], sc = D.scores[S.place], lz = leadZero(S.place);
     var off = sc.offset_from_era5_early_c, panel = $("place-panel"), w = Math.floor(panel.clientWidth || 720);
     var lc = leadChart(S.place, lz, w);
     var html = '<h2 id="h-panel">' + esc(placeLabel(p)) + "</h2>" +
       '<p class="small">Latitude ' + fmt(p.latitude, 2) + ", longitude " + fmt(p.longitude, 2) + "; grid cell " + fmt(p.grid_latitude, 2) + ", " + fmt(p.grid_longitude, 2) + ". " +
-      plural(D.runIds.length, "run", "runs") + " scored. Constant offset from ERA5 over lead hours 0 to 5: Zeus " + sgn(off.zeus) + " C, IFS " + sgn(off.ifs) + " C. The debiased columns remove these two numbers.</p>" +
-      "<h3>Error by lead day</h3>" + (lz ? '<p>At lead hour 0, the first hour of each forecast, the error at this place is already ' + fmt(lz.zeus) + " C for Zeus and " + fmt(lz.ifs) + " C for IFS. Read the lead-day rows against that starting gap.</p>" : "") +
+      plural(D.runIds.length, "run", "runs") + " scored. Constant offset from ERA5 over lead hours 0 to 5: Zeus " + sgn(off.zeus) + " °C, IFS " + sgn(off.ifs) + " °C. The debiased columns remove these two numbers.</p>" +
+      "<h3>Error by lead day</h3>" + (lz ? '<p>At lead hour 0, the first hour of each forecast, the error at this place is already ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS. Read the lead-day rows against that starting gap.</p>" : "") +
       leadTable(S.place, lz) +
       '<figure><div class="chart" id="lead-chart">' + lc.html + "</div>" + Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) + "<figcaption>" + esc(lc.label) + "</figcaption></figure>" +
       "<h3>The same runs for every lead day</h3>" + commonTable(S.place) +
       '<h3>Hourly values for one run</h3><div class="row-tools"><div><label for="run-sel">Run</label><select id="run-sel">' +
       D.runIds.slice().reverse().map(function (id) { return '<option value="' + id + '"' + (id === S.run ? " selected" : "") + ">" + runLabel(id) + "</option>"; }).join("") + "</select></div></div>" +
       '<div id="hourly-box"></div>' +
-      "<h3>Run ledger</h3><p>Each run was written by one miner, who committed a hash on chain after the model start. The ledger says when, and whether the hash printed in the published file is the one on chain. It does not say the published values are the committed ones: recompressing them gave the committed hash for " + D.summary.hash_check.published_values_reproduce_hash + " of " + D.summary.hash_check.runs + " runs.</p>" +
+      "<h3>Run ledger</h3><p>Each run was written by one miner, who committed a hash of its own forecast bytes on chain after the model start. The ledger says when, and whether the hash printed in the published file is the one on chain. It does not say the published values are the committed ones: recompressing them gave the committed hash for " + D.summary.hash_check.published_values_reproduce_hash + " of " + D.summary.hash_check.runs + " runs.</p>" +
       '<div id="ledger-box">' + ledger(S.place) + '</div><div id="detail-box"></div>';
-    panel.innerHTML = html;
+    panel.innerHTML = html; renderNow();
     var tr = $("toggle-rows");
     if (tr) { tr.addEventListener("click", function () { S.showAll = !S.showAll; renderPanel(); $("toggle-rows").focus(); }); }
     $("run-sel").addEventListener("change", function (e) { setRun(e.target.value, true); });
@@ -320,7 +342,7 @@
     var hr = renderHourly(S.place, S.run, w);
     $("hourly-box").innerHTML = '<figure><div class="chart" id="hourly-chart">' + hr.svg + "</div>" +
       Charts.legend([{ cls: "obs", text: "Observed (ERA5)" }, { cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) +
-      '<p class="readout" id="readout">Move over the chart, or focus it and use the arrow keys, to read one hour.</p><figcaption>' + esc(hr.summary) + "</figcaption></figure>" +
+      '<p class="readout" id="readout" aria-live="polite">Move over the chart, or focus it and use the arrow keys, to read one hour.</p><figcaption>' + esc(hr.summary) + "</figcaption></figure>" +
       '<details><summary>Values behind the chart</summary>' + hourlyTable(hr.rows) + "</details>";
     bindHourly();
     var rows = document.querySelectorAll("#ledger-box tbody tr");
@@ -335,8 +357,9 @@
   /* ---------- overview ---------- */
   function overviewRows() {
     return D.places.map(function (p) {
-      var r = D.scores[p.id].by_lead_day.filter(function (d) { return d.lead_day === S.overDay; })[0];
-      return r ? { p: p, name: p.name, zeus: r.zeus_mae_c, ifs: r.ifs_mae_c, gap: r.ifs_mae_c - r.zeus_mae_c, gapDeb: r.ifs_mae_debiased_c - r.zeus_mae_debiased_c, runs: r.runs } : { p: p, name: p.name, zeus: null, ifs: null, gap: null, gapDeb: null, runs: 0 };
+      var r = D.scores[p.id].by_lead_day.filter(function (d) { return d.lead_day === S.overDay; })[0], lz = leadZero(p.id);
+      var g0 = lz ? lz.ifs - lz.zeus : null;
+      return r ? { p: p, name: p.name, zeus: r.zeus_mae_c, ifs: r.ifs_mae_c, gap: r.ifs_mae_c - r.zeus_mae_c, gapDeb: r.ifs_mae_debiased_c - r.zeus_mae_debiased_c, gap0: g0, runs: r.runs } : { p: p, name: p.name, zeus: null, ifs: null, gap: null, gapDeb: null, gap0: g0, runs: 0 };
     });
   }
   function renderOverview() {
@@ -350,10 +373,11 @@
       var s = S.sortKey === key ? (S.sortDir === 1 ? "ascending" : "descending") : "none";
       return '<th scope="col" aria-sort="' + s + '"' + (cls ? ' class="' + cls + '"' : "") + '><button type="button" data-sort="' + key + '">' + text + "</button></th>";
     }
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="All places, scrollable table"><table><caption>Lead day ' + S.overDay + ". MAE in degrees C. Gap is IFS error minus Zeus error; debiased gap uses each model's constant offset removed.</caption><thead><tr>" +
-      th("name", "Place", "l") + th("zeus", "Zeus MAE", "zeus") + th("ifs", "IFS MAE") + th("gap", "Gap (C)") + th("gapDeb", "Debiased gap (C)") + th("runs", "Runs") + "</tr></thead><tbody>";
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="All places, scrollable table"><table><caption>Lead day ' + S.overDay + ". MAE in degrees Celsius. A gap is IFS error minus Zeus error. The debiased gap is the same with each model's constant offset removed. The lead-hour-0 gap is the same difference at the first hour of each forecast, before any forecasting has happened.</caption><thead><tr>" +
+      th("name", "Place", "l") + th("gapDeb", "Debiased gap (°C)") + th("gap0", "Lead hour 0 gap (°C)") + th("gap", "Raw gap (°C)") + th("zeus", "Zeus MAE (°C)", "zeus") + th("ifs", "IFS MAE (°C)") + th("runs", "Runs", "runs") + "</tr></thead><tbody>";
+    function gp(v) { return v === null ? "n/a" : sgn(v); }
     rows.forEach(function (r) {
-      h += '<tr><th scope="row"><a href="?place=' + r.p.id + '" data-place="' + r.p.id + '">' + esc(r.p.name) + "</a> <small>" + esc(r.p.country) + '</small></th><td class="zeus">' + fmt(r.zeus) + "</td><td>" + fmt(r.ifs) + "</td><td>" + (r.gap === null ? "n/a" : sgn(r.gap)) + "</td><td>" + (r.gapDeb === null ? "n/a" : sgn(r.gapDeb)) + "</td><td>" + r.runs + "</td></tr>";
+      h += '<tr><th scope="row"><a href="?place=' + r.p.id + '" data-place="' + r.p.id + '">' + esc(r.p.name) + "</a> <small>" + esc(r.p.country) + "</small></th><td>" + gp(r.gapDeb) + "</td><td>" + gp(r.gap0) + "</td><td>" + gp(r.gap) + '</td><td class="zeus">' + fmt(r.zeus) + "</td><td>" + fmt(r.ifs) + '</td><td class="runs">' + r.runs + "</td></tr>";
     });
     $("over-table").innerHTML = h + "</tbody></table></div>";
   }
@@ -382,38 +406,40 @@
     var h = "<h3>What it shows</h3><ul>" +
       "<li>For each place, the mean absolute error of Zeus and of IFS against ERA5 by lead day, with the number of runs and hours behind every row.</li>" +
       "<li>The header hash of the published file equals the miner's on-chain commitment for " + hc.header_matches_chain + " of " + hc.runs + " runs (" + srcText + "). The commitments were set between " + fmt(Math.min.apply(null, mins), 1) + " and " + fmt(Math.max.apply(null, mins), 1) + " minutes after the model start.</li>" +
-      "<li>Across all " + s.places + " places and " + s.runs.length + " runs, the lead-hour-0 error is " + fmt(l0.zeus_mae_c) + " C for Zeus and " + fmt(l0.ifs_mae_c) + " C for IFS, and the lead day 1 error is " + fmt(d1.zeus_mae_c) + " and " + fmt(d1.ifs_mae_c) + ". With each model's constant offset removed, lead day 1 is " + fmt(d1.zeus_mae_debiased_c) + " and " + fmt(d1.ifs_mae_debiased_c) + ". On the " + s.common_run_set.runs.length + " runs that reach lead day " + s.common_run_set.through_lead_day + ", lead day 1 is " + fmt(cs.zeus_mae_c) + " and " + fmt(cs.ifs_mae_c) + ".</li></ul>" +
+      "<li>Across all " + s.places + " places and " + s.runs.length + " runs, the lead-hour-0 error is " + fmt(l0.zeus_mae_c) + " °C for Zeus and " + fmt(l0.ifs_mae_c) + " °C for IFS, and the lead day 1 error is " + fmt(d1.zeus_mae_c) + " and " + fmt(d1.ifs_mae_c) + ". With each model's constant offset removed, lead day 1 is " + fmt(d1.zeus_mae_debiased_c) + " and " + fmt(d1.ifs_mae_debiased_c) + ". On the " + s.common_run_set.runs.length + " runs that reach lead day " + s.common_run_set.through_lead_day + ", lead day 1 is " + fmt(cs.zeus_mae_c) + " and " + fmt(cs.ifs_mae_c) + ".</li></ul>" +
       "<h3>What it does not show</h3><ul>" +
-      "<li>A commitment shows when the forecast was fixed, which is after the model start. It does not show the forecast was fixed before the weather happened.</li>" +
-      "<li>The published values could not be tied to the committed hash. The miner hashes its own compressed bytes, which are not published, and recompressing the published values reproduced " + hc.published_values_reproduce_hash + " of " + hc.runs + " hashes (<a href=\"data/hash-matrix/2026120406.json\">matrix of settings tried</a>). A header that equals the chain does not say the values are untouched.</li>" +
-      "<li>Much of the raw gap between Zeus and IFS is already there at lead hour 0, where nothing has been forecast yet. IFS is read in its own grid cell and compared with ERA5, and Zeus is trained on ERA5. Compare the lead-hour-0 row with the lead-day rows and use the debiased and same-runs numbers.</li>" +
+      "<li>A commitment shows when the miner fixed the hash of its own forecast bytes, about " + fmt(Math.min.apply(null, mins), 0) + " to " + fmt(Math.max.apply(null, mins), 0) + " minutes after the model start. It does not tie the values shown here to that hash (next point), and it is not a record made before the weather happened.</li>" +
+      "<li>The published values could not be tied to the committed hash. The miner hashes its own compressed bytes, which are not published, and recompressing the published values reproduced " + hc.published_values_reproduce_hash + " of " + hc.runs + " hashes (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; a wider matrix of settings on one run is in <a href=\"data/hash-matrix/2026120406.json\">this file</a> and <a href=\"data/hash-matrix/2026120406-threads.json\">the thread-count file</a>). A header that equals the chain does not say the values are untouched.</li>" +
+      "<li>Much of the raw gap between Zeus and IFS is already there at lead hour 0, where nothing has been forecast yet. IFS is read in its own grid cell and compared with ERA5, and Zeus is trained on ERA5, which favours Zeus when ERA5 is the truth. Compare the lead-hour-0 row with the lead-day rows and use the debiased and same-runs numbers.</li>" +
       "<li>ERA5 is a reanalysis, not a station measurement, and a grid cell is about 25 km wide. Only 2 m temperature is scored. Few runs and few days stand behind each place, so differences of a few tenths of a degree are within the spread of weather.</li>" +
-      "<li>The Zeus team publishes its own benchmarks. This page is an independent, per-place view from open data, not a replacement.</li></ul>";
+      "<li>Zeus values in the published files are stored at reduced precision (steps of 0.125 to 0.25 K), which adds up to about 0.125 K to each hourly error.</li>" +
+      "<li>The Zeus team publishes its own benchmarks. This page is an independent, per-place view from open data.</li></ul>";
     $("limits-body").innerHTML = h;
   }
   function renderWitness() {
     var sn = D.snaps, first = sn[0], last = sn[sn.length - 1];
     var ent = sn.map(function (x) { return x.entries; }), cc = {};
     sn.forEach(function (x) { var k = x.crosscheck || "key set only (older format)"; cc[k] = (cc[k] || 0) + 1; });
+    var firstDue = new Date(Date.parse(first.time.slice(0, 16) + "Z") + 7 * 86400000).toISOString().slice(0, 10);
     var used = D.runIds.filter(function (id) { return D.runs[id].commitment.source.indexOf("SN19") === 0; }).length;
-    var h = "<p>Miners on subnet 18 commit a hash for each forecast file, and the chain keeps only the latest commitment per miner. The public RPC of subnet 19 serves state for roughly the last 100 blocks, so an older commitment cannot be read back through it. A scheduled job therefore records the commitments as they stand and keeps them in the repository.</p>" +
+    var h = "<p>Miners on subnet 18 commit a hash of their prediction for each run, and the chain keeps only the latest commitment per miner. The public RPC of subnet 19 serves state for roughly the last 100 blocks, so an older commitment cannot be read back through it. A scheduled job therefore records the commitments as they stand and keeps them in the repository.</p>" +
       "<p>" + plural(sn.length, "snapshot", "snapshots") + " so far, blocks " + first.block + " to " + last.block + ", chain time " + utc(first.time) + " to " + utc(last.time) + ", " + Math.min.apply(null, ent) + " to " + Math.max.apply(null, ent) + " commitments in each. Cross-check against the archive node: " +
-      Object.keys(cc).map(function (k) { return cc[k] + " " + k; }).join(", ") + ". " + plural(used, "scored run uses", "scored runs use") + " a snapshot as its source; the others were read from the archive node, because the snapshots started after those runs.</p>" +
-      "<p>Each snapshot holds the block number and hash, the chain time, and for every commitment the storage key, the account, the raw value and the decoded fields. A snapshot is not backfilled: a missed hour is lost, because the endpoint no longer has the state. The witness shows what the chain held at the sampled blocks. It does not show forecast quality, and a commitment set and overwritten between two samples is not seen.</p>";
-    h += '<div class="scroll" role="region" tabindex="0" aria-label="Commitment snapshots, scrollable table"><table><caption>Snapshots in the repository, newest first.</caption><thead><tr><th class="l" scope="col">Chain time</th><th scope="col">Block</th><th scope="col">Commitments</th><th scope="col">Cross-check</th><th scope="col">File</th></tr></thead><tbody>';
+      Object.keys(cc).map(function (k) { return cc[k] + " " + k; }).join(", ") + ". " + (used === 0 ? "None of the " + D.runIds.length + " scored runs uses a snapshot yet: all were read from the archive node, because the snapshots started after those runs. The first run a snapshot covers should be published around " + firstDue + " (expected, not yet done)." : plural(used, "scored run uses a snapshot", "scored runs use a snapshot") + " as its source; the others were read from the archive node, because the snapshots started after those runs.") + "</p>" +
+      "<p>Each snapshot holds the block number and hash, the chain time, and for every commitment the storage key, the account, the raw value and the decoded fields. A snapshot is not backfilled: the job samples when it runs, which is not every hour, and a commitment cycle that falls between samples is lost because the endpoint no longer has the state; runs from such cycles fall back to the archive node. The witness shows what the chain held at the sampled blocks. It does not show forecast quality, and a commitment set and overwritten between two samples is not seen.</p>";
+    h += '<div class="scroll" role="region" tabindex="0" aria-label="Commitment snapshots, scrollable table"><table><caption>Snapshots in the repository, newest first.</caption><thead><tr><th class="l" scope="col">Chain time</th><th scope="col">Cross-check</th><th scope="col">Block</th><th scope="col">Commitments</th><th scope="col">File</th></tr></thead><tbody>';
     sn.slice().reverse().forEach(function (x) {
-      h += '<tr><th scope="row">' + utc(x.time) + "</th><td>" + x.block + "</td><td>" + x.entries + "</td><td>" + esc(x.crosscheck || "key set only") + '</td><td><a href="data/commitments/' + esc(x.file) + '">' + esc(x.file) + "</a></td></tr>";
+      h += '<tr><th scope="row">' + utc(x.time) + "</th><td>" + esc(x.crosscheck || "key set only") + "</td><td>" + x.block + "</td><td>" + x.entries + '</td><td><a href="data/commitments/' + esc(x.file) + '">' + esc(x.file) + "</a></td></tr>";
     });
     $("witness-body").innerHTML = h + "</tbody></table></div>";
   }
 
   /* ---------- state and routing ---------- */
   function setRun(run, push) {
-    if (!D.runs[run]) { run = D.runIds[D.runIds.length - 1]; }
+    if (!D.runs[run]) { run = defaultRun(); }
     S.run = run; renderRun(); if (push) { writeUrl(true); }
   }
   function writeUrl(replace) {
-    var q = "?place=" + S.place + (S.run !== D.runIds[D.runIds.length - 1] ? "&run=" + S.run : "");
+    var q = "?place=" + S.place + (S.run !== defaultRun() ? "&run=" + S.run : "");
     history[replace ? "replaceState" : "pushState"](null, "", q);
   }
   function setPlace(id, opts) {
@@ -426,7 +452,7 @@
   }
   function fromUrl() {
     var q = new URLSearchParams(location.search), pl = q.get("place"), run = q.get("run");
-    S.run = run && D.runs[run] ? run : D.runIds[D.runIds.length - 1];
+    S.run = run && D.runs[run] ? run : defaultRun();
     var known = pl && D.byId[pl];
     setPlace(known ? pl : DEFAULT_PLACE, { url: false });
     if (pl && !known) {

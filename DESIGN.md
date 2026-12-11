@@ -20,13 +20,13 @@ Contrast ratios are WCAG 2.x relative luminance, computed from the hex values.
 | `--band` | `#EAE4D4` | table header band, selected row | - | - |
 | `--ink` | `#1C1B18` | text, observed series, selected state | 15.13 | 13.57 |
 | `--ink-muted` | `#524F46` | secondary text, IFS series | 7.19 | 6.45 |
-| `--accent` | `#A52E0E` | Zeus series and Zeus column heads only | 6.16 | 5.52 |
+| `--accent` | `#A52E0E` | Zeus series, Zeus values in tables and the readout, and Zeus column heads | 6.16 | 5.52 |
 | `--rule-strong` | `#857E69` | axes, chart ticks, input borders (non-text, needs 3:1) | 3.56 | 3.19 |
 | `--rule` | `#CFC7B3` | grid lines and row separators (decorative) | 1.48 | 1.33 |
 
 All text tokens are at least 4.5:1 on both backgrounds. Interactive borders use `--rule-strong` (at least 3:1). `--rule` is used only for decoration that carries no information alone.
 
-Focus: 2 px solid `--ink` outline with 2 px offset on every interactive element, never removed.
+Focus: 2 px solid `--ink` outline with 2 px offset on every interactive element, never removed. Map dots are not in the tab order (the place list offers the same choices); they stay clickable.
 
 ## Type
 
@@ -40,7 +40,8 @@ Focus: 2 px solid `--ink` outline with 2 px offset on every interactive element,
 | h2 | 1.5rem | 1.25 | 600 |
 | h3 | 1.1875rem | 1.3 | 600 |
 | body | 1.0625rem (17 px) | 1.55 | 400 |
-| table and chart text | 0.8125rem (13 px) | 1.4 | 400, 500 for heads |
+| table text | 0.8125rem (13 px) | 1.4 | 400, 500 for heads |
+| chart axis text | 11 px (map labels 10 px, selected place 12 px) | - | 400 |
 | small print | 0.8125rem | 1.45 | 400 |
 
 Measure for prose: at most 68 characters.
@@ -59,9 +60,12 @@ Spacing scale: 4, 8, 12, 16, 24, 40, 64 px. Page column max 1080 px, side paddin
 - Place picker: a search input, a list of place buttons grouped by region, and an equirectangular map of dots with 30 degree latitude and longitude rules. No tiles, no coastlines. The selected place is a filled ink dot with its name written next to it.
 - Tables: scroll inside a labelled region (`role="region"`, keyboard focusable) when wider than the screen; the run ledger turns into stacked rows below 640 px.
 - Charts: inline SVG with `role="img"` and a generated summary sentence, plus a data table in a `details` element.
+- Zeus and IFS figures share one cell ("Zeus / IFS") so the debiased partner of a raw figure is never off screen at 390 px.
 - Buttons: text on a 1 px `--rule-strong` border, no fill; pressed state is an ink fill with paper text.
 
 ## Responsive
+
+Touch targets: below 640 px every button, select, search input and summary is at least 44 px high.
 
 Breakpoints: 640 px and 960 px. At 390 px nothing may widen the page: wide tables scroll inside their own region; the map scales with the container.
 

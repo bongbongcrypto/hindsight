@@ -56,6 +56,7 @@ input[type=search], select {
   border: 1px solid var(--rule-strong); border-radius: 2px; padding: var(--s2) var(--s3); min-height: 40px; max-width: 100%;
 }
 input[type=search] { width: 100%; max-width: 360px; }
+input::placeholder { color: var(--ink-muted); opacity: 1; }
 button { font: inherit; font-family: var(--mono); font-size: .8125rem; color: var(--ink); background: transparent; border: 1px solid var(--rule-strong); border-radius: 0; padding: var(--s2) var(--s3); min-height: 36px; cursor: pointer; }
 button:hover { background: var(--band); }
 button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
@@ -64,8 +65,10 @@ button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .picker { display: grid; gap: var(--s5); margin-top: var(--s4); }
 @media (min-width: 960px) { .picker { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; } }
 .region { margin-top: var(--s3); }
+.region { }
+@media (min-width: 960px) { .region { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 0 var(--s3); align-items: start; } .region h3 { padding-top: var(--s2); } }
 .region h3 { font-family: var(--mono); font-size: .75rem; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 var(--s1); color: var(--ink-muted); border-bottom: 1px solid var(--rule); }
-.place-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s1); max-width: none; }
+.place-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1); max-width: none; }
 .place-list li { margin: 0; }
 .place-list button { border: 0; border-bottom: 1px solid transparent; padding: var(--s1) var(--s2); min-height: 32px; font-family: var(--serif); font-size: 1rem; }
 .place-list button:hover { background: var(--band); }
@@ -145,7 +148,7 @@ figcaption { font-size: .9375rem; color: var(--ink-muted); max-width: 72ch; marg
 details { margin-top: var(--s3); max-width: 100%; }
 summary { cursor: pointer; font-family: var(--mono); font-size: .8125rem; padding: var(--s1) 0; }
 dl.kv { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: var(--s1) var(--s4); font-family: var(--mono); font-size: .8125rem; margin: var(--s2) 0 0; }
-dl.kv dt { color: var(--ink-muted); } dl.kv dd { margin: 0; word-break: break-all; }
+dl.kv dt { color: var(--ink-muted); } dl.kv dd { margin: 0; } dl.kv dd.hash { word-break: break-all; }
 @media (max-width: 639px) { dl.kv { grid-template-columns: 1fr; } dl.kv dd { margin-bottom: var(--s2); } }
 
 .notes { margin-top: var(--s3); }
@@ -158,3 +161,28 @@ footer p { max-width: none; }
   caption { position: sticky; left: 0; width: calc(100vw - 2 * var(--s4)); white-space: normal; }
 }
 th.l button { text-align: left; }
+
+/* result line, paired tables, ledger */
+.now { margin-top: var(--s2); max-width: 72ch; }
+.sub { display: block; font-weight: 400; color: var(--ink-muted); font-size: .75rem; line-height: 1.3; white-space: nowrap; }
+th.zeus .sub, thead .sub .zeus { color: var(--accent); }
+thead .sub { color: var(--ink-muted); }
+table.pairs tbody th { white-space: nowrap; }
+.ledger-sum { max-width: 72ch; }
+button.runbtn { border: 1px solid var(--rule-strong); padding: var(--s1) var(--s2); min-height: 32px; text-align: left; white-space: nowrap; }
+th button[data-sort] { min-height: 28px; padding: var(--s1) 0; }
+@media (max-width: 639px) {
+  button, select, input[type=search], summary { min-height: 44px; }
+  summary { display: flex; align-items: center; }
+  .place-list button { min-height: 44px; }
+  button.runbtn { min-height: 44px; }
+  th button[data-sort] { min-height: 44px; }
+  thead th, tbody td, tbody th { padding-left: var(--s2); padding-right: var(--s2); }
+  thead th { white-space: normal; }
+  th.runs, td.runs { display: none; }
+  table.pairs tbody th { white-space: normal; }
+}
+@media (max-width: 639px) { th button[data-sort] { white-space: normal; text-align: right; } th.l button[data-sort] { text-align: left; } }
+table.stack thead th { white-space: normal; }
+table.pairs td { white-space: nowrap; }
+@media (max-width: 639px) { table.pairs td, table.pairs thead th { padding-left: 4px; padding-right: 4px; } table.pairs tbody th { padding-left: 4px; } }
