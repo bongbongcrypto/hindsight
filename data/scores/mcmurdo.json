@@ -1,30 +1,69 @@
 {
  "by_lead_day": [
   {
-   "hours": 24,
-   "ifs_closer_hours": 6,
-   "ifs_mae_c": 1.288,
-   "ifs_mean_c": -6.354,
+   "hours": 288,
+   "ifs_closer_hours": 163,
+   "ifs_mae_c": 0.945,
+   "ifs_mean_c": -7.724,
    "lead_day": 1,
-   "observed_mean_c": -6.025,
-   "tie_hours": 1,
-   "zeus_closer_hours": 17,
-   "zeus_closer_share": 0.708,
-   "zeus_mae_c": 0.442,
-   "zeus_mean_c": -5.65
+   "observed_mean_c": -7.604,
+   "tie_hours": 5,
+   "zeus_closer_hours": 120,
+   "zeus_closer_share": 0.417,
+   "zeus_mae_c": 1.002,
+   "zeus_mean_c": -7.61
+  },
+  {
+   "hours": 282,
+   "ifs_closer_hours": 59,
+   "ifs_mae_c": 1.218,
+   "ifs_mean_c": -6.026,
+   "lead_day": 2,
+   "observed_mean_c": -6.628,
+   "tie_hours": 6,
+   "zeus_closer_hours": 217,
+   "zeus_closer_share": 0.77,
+   "zeus_mae_c": 0.64,
+   "zeus_mean_c": -6.432
+  },
+  {
+   "hours": 204,
+   "ifs_closer_hours": 58,
+   "ifs_mae_c": 1.192,
+   "ifs_mean_c": -4.875,
+   "lead_day": 3,
+   "observed_mean_c": -5.715,
+   "tie_hours": 3,
+   "zeus_closer_hours": 143,
+   "zeus_closer_share": 0.701,
+   "zeus_mae_c": 0.847,
+   "zeus_mean_c": -5.782
+  },
+  {
+   "hours": 108,
+   "ifs_closer_hours": 57,
+   "ifs_mae_c": 1.005,
+   "ifs_mean_c": -3.439,
+   "lead_day": 4,
+   "observed_mean_c": -4.229,
+   "tie_hours": 2,
+   "zeus_closer_hours": 49,
+   "zeus_closer_share": 0.454,
+   "zeus_mae_c": 1.221,
+   "zeus_mean_c": -5.449
   },
   {
    "hours": 18,
-   "ifs_closer_hours": 2,
-   "ifs_mae_c": 1.006,
-   "ifs_mean_c": -2.794,
-   "lead_day": 2,
-   "observed_mean_c": -3.8,
+   "ifs_closer_hours": 18,
+   "ifs_mae_c": 0.811,
+   "ifs_mean_c": -4.389,
+   "lead_day": 5,
+   "observed_mean_c": -3.578,
    "tie_hours": 0,
-   "zeus_closer_hours": 16,
-   "zeus_closer_share": 0.889,
-   "zeus_mae_c": 0.553,
-   "zeus_mean_c": -3.247
+   "zeus_closer_hours": 0,
+   "zeus_closer_share": 0.0,
+   "zeus_mae_c": 1.683,
+   "zeus_mean_c": -5.261
   }
  ],
  "country": "Antarctica",
@@ -35,6 +74,647 @@
  "name": "McMurdo Station",
  "place": "mcmurdo",
  "runs": [
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 17,
+     "ifs_mae_c": 0.613,
+     "ifs_mean_c": -8.1,
+     "lead_day": 1,
+     "observed_mean_c": -7.563,
+     "tie_hours": 1,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 0.25,
+     "zeus_mae_c": 1.171,
+     "zeus_mean_c": -8.733
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 7,
+     "ifs_mae_c": 1.513,
+     "ifs_mean_c": -6.671,
+     "lead_day": 2,
+     "observed_mean_c": -7.525,
+     "tie_hours": 1,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.702,
+     "zeus_mean_c": -8.098
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 1.463,
+     "ifs_mean_c": -7.175,
+     "lead_day": 3,
+     "observed_mean_c": -8.438,
+     "tie_hours": 1,
+     "zeus_closer_hours": 18,
+     "zeus_closer_share": 0.75,
+     "zeus_mae_c": 1.054,
+     "zeus_mean_c": -7.588
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 11,
+     "ifs_mae_c": 0.683,
+     "ifs_mean_c": -4.771,
+     "lead_day": 4,
+     "observed_mean_c": -5.187,
+     "tie_hours": 2,
+     "zeus_closer_hours": 11,
+     "zeus_closer_share": 0.458,
+     "zeus_mae_c": 0.744,
+     "zeus_mean_c": -5.931
+    },
+    {
+     "hours": 12,
+     "ifs_closer_hours": 12,
+     "ifs_mae_c": 0.733,
+     "ifs_mean_c": -4.408,
+     "lead_day": 5,
+     "observed_mean_c": -3.675,
+     "tie_hours": 0,
+     "zeus_closer_hours": 0,
+     "zeus_closer_share": 0.0,
+     "zeus_mae_c": 1.538,
+     "zeus_mean_c": -5.212
+    }
+   ],
+   "missing_hours": {
+    "ifs": 0,
+    "observed": 253,
+    "zeus": 0
+   },
+   "run": "2026120112",
+   "scored_hours": 108
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 13,
+     "ifs_mae_c": 0.75,
+     "ifs_mean_c": -7.95,
+     "lead_day": 1,
+     "observed_mean_c": -7.45,
+     "tie_hours": 0,
+     "zeus_closer_hours": 11,
+     "zeus_closer_share": 0.458,
+     "zeus_mae_c": 0.742,
+     "zeus_mean_c": -8.192
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 1.283,
+     "ifs_mean_c": -6.512,
+     "lead_day": 2,
+     "observed_mean_c": -7.762,
+     "tie_hours": 0,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.45,
+     "zeus_mean_c": -8.088
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 1.667,
+     "ifs_mean_c": -6.517,
+     "lead_day": 3,
+     "observed_mean_c": -8.008,
+     "tie_hours": 0,
+     "zeus_closer_hours": 18,
+     "zeus_closer_share": 0.75,
+     "zeus_mae_c": 1.21,
+     "zeus_mean_c": -7.16
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 12,
+     "ifs_mae_c": 0.837,
+     "ifs_mean_c": -4.279,
+     "lead_day": 4,
+     "observed_mean_c": -4.417,
+     "tie_hours": 0,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.5,
+     "zeus_mae_c": 0.977,
+     "zeus_mean_c": -5.39
+    },
+    {
+     "hours": 6,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 0.967,
+     "ifs_mean_c": -4.35,
+     "lead_day": 5,
+     "observed_mean_c": -3.383,
+     "tie_hours": 0,
+     "zeus_closer_hours": 0,
+     "zeus_closer_share": 0.0,
+     "zeus_mae_c": 1.975,
+     "zeus_mean_c": -5.358
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 259,
+    "zeus": 0
+   },
+   "run": "2026120118",
+   "scored_hours": 102
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 15,
+     "ifs_mae_c": 0.879,
+     "ifs_mean_c": -7.767,
+     "lead_day": 1,
+     "observed_mean_c": -7.296,
+     "tie_hours": 0,
+     "zeus_closer_hours": 9,
+     "zeus_closer_share": 0.375,
+     "zeus_mae_c": 1.156,
+     "zeus_mean_c": -8.452
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 6,
+     "ifs_mae_c": 1.233,
+     "ifs_mean_c": -7.233,
+     "lead_day": 2,
+     "observed_mean_c": -8.217,
+     "tie_hours": 1,
+     "zeus_closer_hours": 17,
+     "zeus_closer_share": 0.708,
+     "zeus_mae_c": 0.685,
+     "zeus_mean_c": -8.64
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 1.45,
+     "ifs_mean_c": -6.192,
+     "lead_day": 3,
+     "observed_mean_c": -7.075,
+     "tie_hours": 0,
+     "zeus_closer_hours": 19,
+     "zeus_closer_share": 0.792,
+     "zeus_mae_c": 1.027,
+     "zeus_mean_c": -6.848
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 16,
+     "ifs_mae_c": 0.942,
+     "ifs_mean_c": -2.95,
+     "lead_day": 4,
+     "observed_mean_c": -3.892,
+     "tie_hours": 0,
+     "zeus_closer_hours": 8,
+     "zeus_closer_share": 0.333,
+     "zeus_mae_c": 1.612,
+     "zeus_mean_c": -5.504
+    }
+   ],
+   "missing_hours": {
+    "ifs": 0,
+    "observed": 265,
+    "zeus": 0
+   },
+   "run": "2026120200",
+   "scored_hours": 96
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 1.167,
+     "ifs_mean_c": -7.288,
+     "lead_day": 1,
+     "observed_mean_c": -7.413,
+     "tie_hours": 0,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.583,
+     "zeus_mae_c": 0.842,
+     "zeus_mean_c": -8.254
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 1.183,
+     "ifs_mean_c": -7.579,
+     "lead_day": 2,
+     "observed_mean_c": -8.479,
+     "tie_hours": 0,
+     "zeus_closer_hours": 19,
+     "zeus_closer_share": 0.792,
+     "zeus_mae_c": 0.84,
+     "zeus_mean_c": -8.244
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 1.046,
+     "ifs_mean_c": -6.004,
+     "lead_day": 3,
+     "observed_mean_c": -6.025,
+     "tie_hours": 1,
+     "zeus_closer_hours": 19,
+     "zeus_closer_share": 0.792,
+     "zeus_mae_c": 0.556,
+     "zeus_mean_c": -6.244
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 13,
+     "ifs_mae_c": 1.028,
+     "ifs_mean_c": -2.772,
+     "lead_day": 4,
+     "observed_mean_c": -3.8,
+     "tie_hours": 0,
+     "zeus_closer_hours": 5,
+     "zeus_closer_share": 0.278,
+     "zeus_mae_c": 1.711,
+     "zeus_mean_c": -5.511
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 271,
+    "zeus": 0
+   },
+   "run": "2026120206",
+   "scored_hours": 90
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 13,
+     "ifs_mae_c": 1.175,
+     "ifs_mean_c": -6.65,
+     "lead_day": 1,
+     "observed_mean_c": -7.525,
+     "tie_hours": 0,
+     "zeus_closer_hours": 11,
+     "zeus_closer_share": 0.458,
+     "zeus_mae_c": 0.927,
+     "zeus_mean_c": -8.452
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 1.221,
+     "ifs_mean_c": -7.625,
+     "lead_day": 2,
+     "observed_mean_c": -8.438,
+     "tie_hours": 1,
+     "zeus_closer_hours": 19,
+     "zeus_closer_share": 0.792,
+     "zeus_mae_c": 0.667,
+     "zeus_mean_c": -8.317
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 1.146,
+     "ifs_mean_c": -4.692,
+     "lead_day": 3,
+     "observed_mean_c": -5.187,
+     "tie_hours": 0,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.91,
+     "zeus_mean_c": -6.098
+    },
+    {
+     "hours": 12,
+     "ifs_closer_hours": 5,
+     "ifs_mae_c": 1.683,
+     "ifs_mean_c": -1.992,
+     "lead_day": 4,
+     "observed_mean_c": -3.675,
+     "tie_hours": 0,
+     "zeus_closer_hours": 7,
+     "zeus_closer_share": 0.583,
+     "zeus_mae_c": 1.35,
+     "zeus_mean_c": -5.025
+    }
+   ],
+   "missing_hours": {
+    "ifs": 0,
+    "observed": 277,
+    "zeus": 0
+   },
+   "run": "2026120212",
+   "scored_hours": 84
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 15,
+     "ifs_mae_c": 0.992,
+     "ifs_mean_c": -7.096,
+     "lead_day": 1,
+     "observed_mean_c": -7.762,
+     "tie_hours": 0,
+     "zeus_closer_hours": 9,
+     "zeus_closer_share": 0.375,
+     "zeus_mae_c": 1.138,
+     "zeus_mean_c": -8.9
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 2,
+     "ifs_mae_c": 1.446,
+     "ifs_mean_c": -7.654,
+     "lead_day": 2,
+     "observed_mean_c": -8.008,
+     "tie_hours": 0,
+     "zeus_closer_hours": 22,
+     "zeus_closer_share": 0.917,
+     "zeus_mae_c": 0.71,
+     "zeus_mean_c": -7.91
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 1.029,
+     "ifs_mean_c": -3.571,
+     "lead_day": 3,
+     "observed_mean_c": -4.417,
+     "tie_hours": 0,
+     "zeus_closer_hours": 16,
+     "zeus_closer_share": 0.667,
+     "zeus_mae_c": 0.754,
+     "zeus_mean_c": -5.171
+    },
+    {
+     "hours": 6,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 1.783,
+     "ifs_mean_c": -1.6,
+     "lead_day": 4,
+     "observed_mean_c": -3.383,
+     "tie_hours": 0,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.808,
+     "zeus_mean_c": -4.192
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 283,
+    "zeus": 0
+   },
+   "run": "2026120218",
+   "scored_hours": 78
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 13,
+     "ifs_mae_c": 0.638,
+     "ifs_mean_c": -7.829,
+     "lead_day": 1,
+     "observed_mean_c": -8.217,
+     "tie_hours": 1,
+     "zeus_closer_hours": 10,
+     "zeus_closer_share": 0.417,
+     "zeus_mae_c": 0.817,
+     "zeus_mean_c": -7.421
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 11,
+     "ifs_mae_c": 1.204,
+     "ifs_mean_c": -7.238,
+     "lead_day": 2,
+     "observed_mean_c": -7.075,
+     "tie_hours": 0,
+     "zeus_closer_hours": 13,
+     "zeus_closer_share": 0.542,
+     "zeus_mae_c": 0.927,
+     "zeus_mean_c": -6.41
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 15,
+     "ifs_mae_c": 0.883,
+     "ifs_mean_c": -3.008,
+     "lead_day": 3,
+     "observed_mean_c": -3.892,
+     "tie_hours": 0,
+     "zeus_closer_hours": 9,
+     "zeus_closer_share": 0.375,
+     "zeus_mae_c": 1.133,
+     "zeus_mean_c": -5.025
+    }
+   ],
+   "missing_hours": {
+    "ifs": 0,
+    "observed": 289,
+    "zeus": 0
+   },
+   "run": "2026120300",
+   "scored_hours": 72
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 21,
+     "ifs_mae_c": 0.596,
+     "ifs_mean_c": -8.308,
+     "lead_day": 1,
+     "observed_mean_c": -8.479,
+     "tie_hours": 1,
+     "zeus_closer_hours": 2,
+     "zeus_closer_share": 0.083,
+     "zeus_mae_c": 1.465,
+     "zeus_mean_c": -7.015
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 8,
+     "ifs_mae_c": 1.083,
+     "ifs_mean_c": -6.667,
+     "lead_day": 2,
+     "observed_mean_c": -6.025,
+     "tie_hours": 3,
+     "zeus_closer_hours": 13,
+     "zeus_closer_share": 0.542,
+     "zeus_mae_c": 0.823,
+     "zeus_mean_c": -5.202
+    },
+    {
+     "hours": 18,
+     "ifs_closer_hours": 7,
+     "ifs_mae_c": 0.65,
+     "ifs_mean_c": -3.417,
+     "lead_day": 3,
+     "observed_mean_c": -3.8,
+     "tie_hours": 1,
+     "zeus_closer_hours": 10,
+     "zeus_closer_share": 0.556,
+     "zeus_mae_c": 0.483,
+     "zeus_mean_c": -3.317
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 295,
+    "zeus": 0
+   },
+   "run": "2026120306",
+   "scored_hours": 66
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 16,
+     "ifs_mae_c": 0.792,
+     "ifs_mean_c": -8.354,
+     "lead_day": 1,
+     "observed_mean_c": -8.438,
+     "tie_hours": 0,
+     "zeus_closer_hours": 8,
+     "zeus_closer_share": 0.333,
+     "zeus_mae_c": 1.267,
+     "zeus_mean_c": -7.171
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 1.096,
+     "ifs_mean_c": -5.2,
+     "lead_day": 2,
+     "observed_mean_c": -5.187,
+     "tie_hours": 0,
+     "zeus_closer_hours": 21,
+     "zeus_closer_share": 0.875,
+     "zeus_mae_c": 0.36,
+     "zeus_mean_c": -4.869
+    },
+    {
+     "hours": 12,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 1.208,
+     "ifs_mean_c": -2.467,
+     "lead_day": 3,
+     "observed_mean_c": -3.675,
+     "tie_hours": 0,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.183,
+     "zeus_mean_c": -3.567
+    }
+   ],
+   "missing_hours": {
+    "ifs": 0,
+    "observed": 301,
+    "zeus": 0
+   },
+   "run": "2026120312",
+   "scored_hours": 60
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 13,
+     "ifs_mae_c": 1.175,
+     "ifs_mean_c": -8.975,
+     "lead_day": 1,
+     "observed_mean_c": -8.008,
+     "tie_hours": 0,
+     "zeus_closer_hours": 11,
+     "zeus_closer_share": 0.458,
+     "zeus_mae_c": 1.2,
+     "zeus_mean_c": -6.838
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 3,
+     "ifs_mae_c": 0.95,
+     "ifs_mean_c": -3.783,
+     "lead_day": 2,
+     "observed_mean_c": -4.417,
+     "tie_hours": 0,
+     "zeus_closer_hours": 21,
+     "zeus_closer_share": 0.875,
+     "zeus_mae_c": 0.36,
+     "zeus_mean_c": -4.056
+    },
+    {
+     "hours": 6,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 1.433,
+     "ifs_mean_c": -1.95,
+     "lead_day": 3,
+     "observed_mean_c": -3.383,
+     "tie_hours": 0,
+     "zeus_closer_hours": 6,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.4,
+     "zeus_mean_c": -2.983
+    }
+   ],
+   "missing_hours": {
+    "ifs": 214,
+    "observed": 307,
+    "zeus": 0
+   },
+   "run": "2026120318",
+   "scored_hours": 54
+  },
+  {
+   "lead_days": [
+    {
+     "hours": 24,
+     "ifs_closer_hours": 11,
+     "ifs_mae_c": 1.279,
+     "ifs_mean_c": -8.012,
+     "lead_day": 1,
+     "observed_mean_c": -7.075,
+     "tie_hours": 1,
+     "zeus_closer_hours": 12,
+     "zeus_closer_share": 0.5,
+     "zeus_mae_c": 0.865,
+     "zeus_mean_c": -6.244
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 0,
+     "ifs_mae_c": 1.35,
+     "ifs_mean_c": -2.542,
+     "lead_day": 2,
+     "observed_mean_c": -3.892,
+     "tie_hours": 0,
+     "zeus_closer_hours": 24,
+     "zeus_closer_share": 1.0,
+     "zeus_mae_c": 0.585,
+     "zeus_mean_c": -3.306
+    }
+   ],
+   "missing_hours": {
+    "ifs": 0,
+    "observed": 313,
+    "zeus": 0
+   },
+   "run": "2026120400",
+   "scored_hours": 48
+  },
   {
    "lead_days": [
     {
