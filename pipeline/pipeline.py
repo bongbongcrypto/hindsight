@@ -22,7 +22,10 @@ import hashlib
 import importlib.util
 import json
 import math
+import operator
 import os
+import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -48,6 +51,17 @@ GRID_STEP = 0.25
 KELVIN = 273.15
 USER_AGENT = "hindsight-pipeline/1 (python-urllib)"
 SCHEMA = 1
+# scores/ and summary files: 2 = out-of-sample debiasing, bootstrap intervals
+SCORES_SCHEMA = 2
+BOOTSTRAP_RESAMPLES = 1000
+BOOTSTRAP_SEED = 20261212
+CI_LEVEL = 0.90
+# the diurnal offset needs lead-hour-0..5 errors at this many distinct valid
+# UTC hours of the day (four runs a day give 24, 00 UTC runs alone give 6)
+HARMONIC_MIN_HOURS = 12
+# lead hours 0..360 span lead days 1..16; day 16 holds one hour only
+MAX_COMMON_DAY = 15
+SET_NAMES = ("recent", "seasonal")
 # Variables in the on-chain commitment, in the order the subnet hashes them
 # (sorted names), 32 bytes each; first field = 0-360 h window.
 COMMIT_VARS = ["100m_u_component_of_wind", "100m_v_component_of_wind",
@@ -63,6 +77,9 @@ EARLY_HOURS = 6
 # A lead day is shown by default only when at least this many runs reach it.
 MIN_RUNS_SHOWN = 3
 MAX_RUNS_PER_JOB = 20
+ERA5_CHUNK_DAYS = 31
+ERA5_PAUSE_S = 3.0
+RUN_ID = re.compile(r"^[0-9]{10}$")
 # Stop starting new runs after this many minutes (the job limit is higher).
 DEFAULT_TIME_BUDGET_MIN = 55
 # Exit codes: 0 ok, 2 hard failure (nothing new written), 3 some runs failed
@@ -360,14 +377,21 @@ def _finite(x):
     return x is not None and isinstance(x, (int, float)) and math.isfinite(x)
 
 
+BIAS_KEYS = ("c", "i", "d")   # constant out-of-sample, in-sample, diurnal
+
+
 def new_acc():
-    return {"n": 0, "sz": 0.0, "sf": 0.0, "so": 0.0, "az": 0.0, "af": 0.0,
-            "zc": 0, "fc": 0, "tie": 0, "dz": 0.0, "df": 0.0, "nd": 0}
+    a = {"n": 0, "sz": 0.0, "sf": 0.0, "so": 0.0, "az": 0.0, "af": 0.0,
+         "zc": 0, "fc": 0, "tie": 0}
+    for k in BIAS_KEYS:
+        a[k + "z"], a[k + "f"], a[k + "n"] = 0.0, 0.0, 0
+    return a
 
 
 def add_acc(a, z, f, o, bias=None):
-    """Add one hour. bias = (zeus_bias, ifs_bias) in degC or None; with a bias
-    the debiased absolute errors are accumulated too."""
+    """Add one hour. bias = {key: (zeus_bias, ifs_bias)} in degC for the
+    debiased absolute errors (keys of BIAS_KEYS; a missing key adds nothing).
+    """
     az, af = abs(z - o), abs(f - o)
     a["n"] += 1
     a["sz"] += z
@@ -375,10 +399,13 @@ def add_acc(a, z, f, o, bias=None):
     a["so"] += o
     a["az"] += az
     a["af"] += af
-    if bias is not None:
-        a["dz"] += abs(z - bias[0] - o)
-        a["df"] += abs(f - bias[1] - o)
-        a["nd"] += 1
+    if bias:
+        for k, b in bias.items():
+            if b is None:
+                continue
+            a[k + "z"] += abs(z - b[0] - o)
+            a[k + "f"] += abs(f - b[1] - o)
+            a[k + "n"] += 1
     if az < af:
         a["zc"] += 1
     elif af < az:
@@ -396,12 +423,22 @@ def acc_out(day, a, runs=None, place_runs=None):
     n = a["n"]
     if n == 0:
         return None
+
+    def deb(key, who):
+        return r3(a[key + who] / n) if a[key + "n"] == n else None
     out = {"lead_day": day, "hours": n,
            "zeus_mean_c": r3(a["sz"] / n), "ifs_mean_c": r3(a["sf"] / n),
            "observed_mean_c": r3(a["so"] / n),
            "zeus_mae_c": r3(a["az"] / n), "ifs_mae_c": r3(a["af"] / n),
-           "zeus_mae_debiased_c": r3(a["dz"] / n) if a["nd"] == n else None,
-           "ifs_mae_debiased_c": r3(a["df"] / n) if a["nd"] == n else None,
+           # offset estimated from the other runs only (leave one run out)
+           "zeus_mae_debiased_c": deb("c", "z"),
+           "ifs_mae_debiased_c": deb("c", "f"),
+           # offset that depends on the valid hour of day (leave one run out)
+           "zeus_mae_debiased_diurnal_c": deb("d", "z"),
+           "ifs_mae_debiased_diurnal_c": deb("d", "f"),
+           # the earlier in-sample estimate, kept for comparison only
+           "zeus_mae_debiased_insample_c": deb("i", "z"),
+           "ifs_mae_debiased_insample_c": deb("i", "f"),
            "zeus_closer_hours": a["zc"], "ifs_closer_hours": a["fc"],
            "tie_hours": a["tie"], "zeus_closer_share": r3(a["zc"] / n)}
     if runs is not None:
@@ -418,16 +455,19 @@ def score_series(start_dt, zeus, ifs_map, obs_map, bias=None):
     zeus: list of values by lead hour (None = missing). ifs_map and obs_map:
     {'YYYY-MM-DDTHH:MM': value or None}, joined on the valid-time string.
     An hour counts only when Zeus, IFS and the observation are all present;
-    nothing is interpolated or filled. bias: optional (zeus, ifs) constant
-    offsets in degC for the debiased errors. `early` accumulates lead hours
-    0..EARLY_HOURS-1, `lead0` lead hour 0 alone.
+    nothing is interpolated or filled. bias: optional dict with
+    "c" and "i" = (zeus, ifs) constant offsets in degC and "d" = a pair of
+    harmonic coefficient triples (see offset_at) for the debiased errors.
+    `early` accumulates lead hours 0..EARLY_HOURS-1, `lead0` lead hour 0
+    alone.
     """
     days = {}
     early, lead0 = new_acc(), new_acc()
     missing = {"zeus": 0, "ifs": 0, "observed": 0}
     scored = 0
     for i, z in enumerate(zeus):
-        key = fmt_time(start_dt + datetime.timedelta(hours=i))
+        t = start_dt + datetime.timedelta(hours=i)
+        key = fmt_time(t)
         f = ifs_map.get(key)
         o = obs_map.get(key)
         zg, fg, og = _finite(z), _finite(f), _finite(o)
@@ -438,29 +478,194 @@ def score_series(start_dt, zeus, ifs_map, obs_map, bias=None):
         if not og:
             missing["observed"] += 1
         if zg and fg and og:
-            add_acc(days.setdefault(lead_day(i), new_acc()), z, f, o, bias)
+            hb = None
+            if bias:
+                hb = {k: bias.get(k) for k in ("c", "i")}
+                d = bias.get("d")
+                hb["d"] = None if d is None else (
+                    offset_at(d[0], t.hour), offset_at(d[1], t.hour))
+            add_acc(days.setdefault(lead_day(i), new_acc()), z, f, o, hb)
             if i < EARLY_HOURS:
-                add_acc(early, z, f, o, bias)
+                add_acc(early, z, f, o, hb)
             if i == 0:
-                add_acc(lead0, z, f, o, bias)
+                add_acc(lead0, z, f, o, hb)
             scored += 1
     return {"scored_hours": scored, "hours_total": len(zeus),
             "missing_hours": missing, "days": days, "early": early,
             "lead0": lead0}
 
 
-def early_bias(start_dt, zeus, ifs_map, obs_map):
-    """Sums of the signed errors (forecast - observed) over lead hours
-    0..EARLY_HOURS-1: (n, zeus sum, ifs sum)."""
-    n, sz, sf = 0, 0.0, 0.0
+def early_samples(start_dt, zeus, ifs_map, obs_map):
+    """Signed errors (forecast - observed) over lead hours 0..EARLY_HOURS-1
+    as (valid UTC hour, zeus error, ifs error) for the hours where all three
+    values exist."""
+    out = []
     for i in range(min(EARLY_HOURS, len(zeus))):
-        key = fmt_time(start_dt + datetime.timedelta(hours=i))
+        t = start_dt + datetime.timedelta(hours=i)
+        key = fmt_time(t)
         z, f, o = zeus[i], ifs_map.get(key), obs_map.get(key)
         if _finite(z) and _finite(f) and _finite(o):
-            n += 1
-            sz += z - o
-            sf += f - o
-    return n, sz, sf
+            out.append((t.hour, z - o, f - o))
+    return out
+
+
+def early_bias(start_dt, zeus, ifs_map, obs_map):
+    """Sums of the signed errors over lead hours 0..EARLY_HOURS-1:
+    (n, zeus sum, ifs sum)."""
+    s = early_samples(start_dt, zeus, ifs_map, obs_map)
+    return len(s), sum(e[1] for e in s), sum(e[2] for e in s)
+
+
+# ---------------------------------------------------- offsets (out of sample)
+
+def _harm(hour):
+    a = 2.0 * math.pi * hour / 24.0
+    return (1.0, math.cos(a), math.sin(a))
+
+
+def offset_at(coef, hour):
+    """Diurnal offset in degC at a valid UTC hour: c0 + c1 cos + c2 sin."""
+    h = _harm(hour)
+    return coef[0] * h[0] + coef[1] * h[1] + coef[2] * h[2]
+
+
+def _solve3(a, b):
+    m = [list(a[i]) + [b[i]] for i in range(3)]
+    for i in range(3):
+        pv = max(range(i, 3), key=lambda r: abs(m[r][i]))
+        if abs(m[pv][i]) < 1e-9:
+            return None
+        m[i], m[pv] = m[pv], m[i]
+        for r in range(3):
+            if r != i:
+                f = m[r][i] / m[i][i]
+                for c in range(i, 4):
+                    m[r][c] -= f * m[i][c]
+    return [m[i][3] / m[i][i] for i in range(3)]
+
+
+def fit_harmonic(samples, which):
+    """Least-squares c0 + c1 cos(2 pi h/24) + c2 sin(2 pi h/24) through the
+    signed errors (`which` = 1 for Zeus, 2 for IFS). None when the samples
+    cover fewer than HARMONIC_MIN_HOURS distinct valid hours: a sinusoid
+    fitted on a few hours of the day says nothing about the other hours."""
+    if len({e[0] for e in samples}) < HARMONIC_MIN_HOURS:
+        return None
+    a = [[0.0] * 3 for _ in range(3)]
+    b = [0.0] * 3
+    for e in samples:
+        x = _harm(e[0])
+        for i in range(3):
+            b[i] += x[i] * e[which]
+            for j in range(3):
+                a[i][j] += x[i] * x[j]
+    return _solve3(a, b)
+
+
+def fit_offsets(samples):
+    """Offsets from a list of early samples: {"c": (zeus, ifs) constants,
+    "d": (zeus coefficients, ifs coefficients) or None}. None when there are
+    no samples."""
+    if not samples:
+        return None
+    n = len(samples)
+    out = {"c": (sum(e[1] for e in samples) / n,
+                 sum(e[2] for e in samples) / n), "d": None}
+    cz, cf = fit_harmonic(samples, 1), fit_harmonic(samples, 2)
+    if cz is not None and cf is not None:
+        out["d"] = (cz, cf)
+    return out
+
+
+def leave_one_out_offsets(samples_by_run):
+    """{run: offsets estimated from all the OTHER runs, or None} and the
+    in-sample offsets over all runs."""
+    allv = [e for v in samples_by_run.values() for e in v]
+    res = {}
+    for run in samples_by_run:
+        res[run] = fit_offsets([e for r, v in samples_by_run.items()
+                                if r != run for e in v])
+    return res, fit_offsets(allv)
+
+
+# --------------------------------------------------------------- bootstrap
+
+def percentile_ci(xs, level=CI_LEVEL):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    k = len(xs) - 1
+    lo = xs[int(round((1.0 - level) / 2.0 * k))]
+    hi = xs[int(round((1.0 + level) / 2.0 * k))]
+    return [r3(lo), r3(hi)]
+
+
+_DRAWS = {}
+
+
+def run_draws(k, resamples=BOOTSTRAP_RESAMPLES, seed=BOOTSTRAP_SEED):
+    """Multiplicity of each of k runs in each bootstrap resample (whole runs
+    drawn with replacement). Deterministic: a fixed seed per k."""
+    key = (k, resamples, seed)
+    if key not in _DRAWS:
+        rng = random.Random(seed * 1000 + k)
+        out = []
+        for _ in range(resamples):
+            c = [0] * k
+            for _ in range(k):
+                c[rng.randrange(k)] += 1
+            out.append(c)
+        _DRAWS[key] = out
+    return _DRAWS[key]
+
+
+_CI_FIELDS = ("n", "az", "af", "cz", "cf", "cn", "dz", "df", "dn")
+
+
+def bootstrap_row(run_list, accs):
+    """90 % bootstrap intervals for one row. run_list: the runs resampled
+    (whole runs); accs: {run: accumulator} for this row (runs without hours
+    are absent). Returns None for a row that fewer than MIN_RUNS_SHOWN runs
+    reach."""
+    if len(accs) < MIN_RUNS_SHOWN:
+        return None
+    vec = {f: [accs[r][f] if r in accs else 0 for r in run_list]
+           for f in _CI_FIELDS}
+    series = {k: [] for k in ("zeus", "ifs", "gap", "zeus_c", "ifs_c",
+                              "gap_c", "zeus_d", "ifs_d", "gap_d")}
+    mul = operator.mul
+    for mult in run_draws(len(run_list)):
+        n = sum(map(mul, mult, vec["n"]))
+        if not n:
+            continue
+        az, af = sum(map(mul, mult, vec["az"])), sum(map(mul, mult, vec["af"]))
+        series["zeus"].append(az / n)
+        series["ifs"].append(af / n)
+        series["gap"].append((af - az) / n)
+        for tag, kz, kf, kn in (("c", "cz", "cf", "cn"),
+                                ("d", "dz", "df", "dn")):
+            m = sum(map(mul, mult, vec[kn]))
+            if m:
+                bz, bf = (sum(map(mul, mult, vec[kz])),
+                          sum(map(mul, mult, vec[kf])))
+                series["zeus_" + tag].append(bz / m)
+                series["ifs_" + tag].append(bf / m)
+                series["gap_" + tag].append((bf - bz) / m)
+    out = {"level": CI_LEVEL, "method": "percentile bootstrap over runs",
+           "resamples": len(series["zeus"]), "seed": BOOTSTRAP_SEED}
+    names = {"zeus": "zeus_mae_c", "ifs": "ifs_mae_c", "gap": "gap_c",
+             "zeus_c": "zeus_mae_debiased_c", "ifs_c": "ifs_mae_debiased_c",
+             "gap_c": "gap_debiased_c",
+             "zeus_d": "zeus_mae_debiased_diurnal_c",
+             "ifs_d": "ifs_mae_debiased_diurnal_c",
+             "gap_d": "gap_debiased_diurnal_c"}
+    for k, name in names.items():
+        out[name] = percentile_ci(series[k]) if series[k] else None
+    for name in ("gap_c", "gap_debiased_c", "gap_debiased_diurnal_c"):
+        ci = out[name]
+        out[name.replace("_c", "") + "_includes_zero"] = (
+            None if ci is None else ci[0] <= 0.0 <= ci[1])
+    return out
 
 
 # ----------------------------------------------------------- sanity checks
@@ -621,7 +826,7 @@ def fetch_ifs(places, run_dt):
 def fetch_era5(places, first_date, last_date):
     return fetch_batches(OPEN_METEO_ERA5, places,
                          "models=era5&start_date=%s&end_date=%s"
-                         % (first_date, last_date))
+                         % (first_date, last_date), pause=ERA5_PAUSE_S)
 
 
 # --------------------------------------------------------- Zeus file access
@@ -885,39 +1090,77 @@ def _sum_over(per_place_run, runs_subset):
     return days, day_runs, day_pr, early, lead0
 
 
-def _rows(days, day_runs, day_pr):
-    return [acc_out(d, a, len(day_runs[d]), day_pr[d])
+def _by_run(per, runs_subset, pid=None):
+    """{row key: {run: accumulator}} pooled over places (or one place); row
+    keys are lead days, "early" and "lead0". Input of the bootstrap."""
+    out = {}
+    for (p, run), res in per.items():
+        if run not in runs_subset or (pid is not None and p != pid):
+            continue
+        parts = list(res["days"].items()) + [("early", res["early"]),
+                                              ("lead0", res["lead0"])]
+        for key, acc in parts:
+            if acc["n"] == 0:
+                continue
+            merge_acc(out.setdefault(key, {}).setdefault(run, new_acc()), acc)
+    return out
+
+
+def _rows(days, day_runs, day_pr, by_run=None, run_list=None):
+    rows = [acc_out(d, a, len(day_runs[d]), day_pr[d])
             for d, a in sorted(days.items())]
+    if by_run is not None:
+        for row in rows:
+            row["ci90"] = bootstrap_row(run_list, by_run.get(row["lead_day"], {}))
+    return rows
 
 
-def build_scores(places, runs, points, observed):
+def _deb_offsets(samples_by_run):
+    loo, ins = leave_one_out_offsets(samples_by_run)
+    return loo, ins
+
+
+def build_scores(places, runs, points, observed, set_name="recent"):
     """Per-place score documents and the all-places summary from stored
     points (Zeus and IFS by run) and observations. Pure function.
 
     Besides the plain errors it reports (a) the error at lead hour 0 and over
-    lead hours 0..5, (b) debiased errors, where each model's constant offset
-    from ERA5 at lead hours 0..5 is estimated per place over all runs and
-    subtracted (an in-sample estimate that also covers lead day 1), and (c) a
-    common-run-set view in which every lead day is scored over the same runs.
+    lead hours 0..5, (b) debiased errors, where each model's offset from ERA5
+    at lead hours 0..5 is estimated per place from the OTHER runs only
+    (leave one run out) and subtracted from the scored run: as one constant
+    ("debiased"), as a function of the valid hour of day ("debiased_diurnal",
+    only when the other runs cover at least HARMONIC_MIN_HOURS hours of the
+    day), and, for comparison, the earlier in-sample constant
+    ("debiased_insample"), (c) a common-run-set view in which every lead day
+    is scored over the same runs, and (d) 90 % percentile bootstrap intervals
+    over whole runs for the errors and the gap.
     """
     run_list = sorted(r for r in runs if points.get(r) is not None)
-    # pass 1: per-place offset from the analysis-time window
-    bias = {}
+    # pass 1: offsets per place and run, from the other runs only
+    biases = {}
+    insample = {}
     for p in places:
         pid = p["id"]
-        n_t, sz_t, sf_t = 0, 0.0, 0.0
+        samples = {}
         for run in run_list:
             pts = points[run]
             start = parse_run(run)
-            n, sz, sf = early_bias(start, pts["zeus"][pid],
-                                   _ifs_map(start, pts["ifs"][pid]),
-                                   observed[pid])
-            n_t, sz_t, sf_t = n_t + n, sz_t + sz, sf_t + sf
-        bias[pid] = (sz_t / n_t, sf_t / n_t) if n_t else None
+            samples[run] = early_samples(start, pts["zeus"][pid],
+                                         _ifs_map(start, pts["ifs"][pid]),
+                                         observed[pid])
+        loo, ins = leave_one_out_offsets(samples)
+        insample[pid] = ins
+        for run in run_list:
+            o = loo[run]
+            biases[(pid, run)] = {
+                "c": None if o is None else o["c"],
+                "i": None if ins is None else ins["c"],
+                "d": None if o is None else o["d"]}
     # pass 2: scoring
     per = {}
     scorable = {}
     scores = {}
+    all_set = set(run_list)
     for p in places:
         pid = p["id"]
         run_docs = []
@@ -926,7 +1169,7 @@ def build_scores(places, runs, points, observed):
             start = parse_run(run)
             res = score_series(start, pts["zeus"][pid],
                                _ifs_map(start, pts["ifs"][pid]),
-                               observed[pid], bias[pid])
+                               observed[pid], biases[(pid, run)])
             per[(pid, run)] = res
             scorable.setdefault(run, []).append(res["scored_hours"])
             run_docs.append({
@@ -935,46 +1178,68 @@ def build_scores(places, runs, points, observed):
                 "lead_days": [acc_out(d, a) for d, a
                               in sorted(res["days"].items())]})
         pdays, pruns, ppr, _, _ = _sum_over(
-            {k: v for k, v in per.items() if k[0] == pid}, set(run_list))
+            {k: v for k, v in per.items() if k[0] == pid}, all_set)
+        ins = insample[pid]
         scores[pid] = {
-            "schema": SCHEMA, "place": pid, "name": p["name"],
+            "schema": SCORES_SCHEMA, "set": set_name, "place": pid,
+            "name": p["name"],
             "country": p["country"], "latitude": p["latitude"],
             "longitude": p["longitude"],
             "grid_latitude": p["grid_latitude"],
             "grid_longitude": p["grid_longitude"],
             "unit": "degC", "variable": "temperature at 2 m",
-            "offset_from_era5_early_c": None if bias[pid] is None else {
-                "zeus": r3(bias[pid][0]), "ifs": r3(bias[pid][1])},
+            # constant offset over all runs (the number the debiased
+            # columns subtract is estimated per run from the other runs)
+            "offset_from_era5_early_c": None if ins is None else {
+                "zeus": r3(ins["c"][0]), "ifs": r3(ins["c"][1])},
+            "offset_by_utc_hour_from_era5_early_c": (
+                None if ins is None or ins["d"] is None else {
+                    "zeus": [r3(offset_at(ins["d"][0], h)) for h in range(24)],
+                    "ifs": [r3(offset_at(ins["d"][1], h)) for h in range(24)]}),
             "runs": run_docs,
-            "by_lead_day": _rows(pdays, pruns, ppr)}
-    all_runs = set(run_list)
-    days, day_runs, day_pr, early, lead0 = _sum_over(per, all_runs)
-    rows = _rows(days, day_runs, day_pr)
+            "by_lead_day": _rows(pdays, pruns, ppr,
+                                 _by_run(per, all_set, pid), run_list)}
+    by_run = _by_run(per, all_set)
+    days, day_runs, day_pr, early, lead0 = _sum_over(per, all_set)
+    rows = _rows(days, day_runs, day_pr, by_run, run_list)
     early_o, lead0_o = acc_out(0, early), acc_out(0, lead0)
-    for o in (early_o, lead0_o):
+    for o, key in ((early_o, "early"), (lead0_o, "lead0")):
         if o is not None:
             del o["lead_day"]
+            o["ci90"] = bootstrap_row(run_list, by_run.get(key, {}))
     for row in rows:
         for m in ("zeus", "ifs"):
             row[m + "_mae_minus_early_c"] = (
                 None if early_o is None
                 else r3(row[m + "_mae_c"] - early_o[m + "_mae_c"]))
-    # common run set: the runs that reach the deepest lead day that at
-    # least MIN_RUNS_SHOWN runs reach, scored over lead days 1..that day
-    deep = [d for d in day_runs if len(day_runs[d]) >= MIN_RUNS_SHOWN]
+    # common run set: the runs that reach the deepest lead day (at most
+    # MAX_COMMON_DAY) that at least MIN_RUNS_SHOWN runs reach, scored over
+    # lead days 1..that day
+    deep = [d for d in day_runs if d <= MAX_COMMON_DAY
+            and len(day_runs[d]) >= MIN_RUNS_SHOWN]
     common = None
     if deep:
         dmax = max(deep)
         cset = set(day_runs[dmax])
+        clist = sorted(cset)
         cd, cr, cp, _, _ = _sum_over(per, cset)
-        common = {"through_lead_day": dmax, "runs": sorted(cset),
+        common = {"through_lead_day": dmax, "runs": clist,
                   "by_lead_day": _rows({d: a for d, a in cd.items()
                                         if d <= dmax},
-                                       cr, cp)}
-    summary = {"schema": SCHEMA, "unit": "degC", "places": len(places),
+                                       cr, cp, _by_run(per, cset), clist)}
+    summary = {"schema": SCORES_SCHEMA, "set": set_name, "unit": "degC",
+               "places": len(places),
                "runs": sorted(run_list),
                "min_runs_shown_by_default": MIN_RUNS_SHOWN,
                "early_hours": EARLY_HOURS,
+               "bootstrap": {"unit_resampled": "whole runs",
+                             "resamples": BOOTSTRAP_RESAMPLES,
+                             "seed": BOOTSTRAP_SEED, "level": CI_LEVEL,
+                             "gap": "IFS error minus Zeus error; positive "
+                                    "means Zeus is closer",
+                             "note": "runs 6 hours apart share weather, so "
+                                     "the intervals are narrower than they "
+                                     "would be for independent runs"},
                "lead_hour_0": lead0_o, "lead_hours_early": early_o,
                "by_lead_day": rows,
                "common_run_set": common}
@@ -1068,10 +1333,57 @@ def migrate_records(records):
             rec["commitment"]["status"] = LEGACY_STATUS[st]
 
 
+def parse_run_list(text):
+    """Comma separated run ids (YYYYMMDDHH) -> sorted unique list."""
+    if not text:
+        return []
+    out = set()
+    for tok in text.replace(" ", "").split(","):
+        if not tok:
+            continue
+        if not RUN_ID.match(tok):
+            raise PipelineError("not a run id (YYYYMMDDHH): %r" % tok[:20])
+        parse_run(tok)
+        out.add(tok)
+    return sorted(out)
+
+
+def run_set(rec):
+    """The set a run belongs to; records written before sets existed are
+    "recent"."""
+    return rec.get("set", "recent")
+
+
+def set_paths(data, name):
+    """(summary path, scores directory) of a set."""
+    if name == "recent":
+        return (os.path.join(data, "summary.json"),
+                os.path.join(data, "scores"))
+    return (os.path.join(data, "summary-%s.json" % name),
+            os.path.join(data, "scores-%s" % name))
+
+
+def hash_check(records):
+    n = len(records)
+    return {
+        "runs": n,
+        "header_matches_chain": sum(
+            1 for r in records.values()
+            if r.get("commitment", {}).get("status") == CHAIN_OK),
+        "published_values_reproduce_hash": sum(
+            1 for r in records.values() if data_link_status(r) == "reproduced"),
+        "note": "header_matches_chain: the hash in the file header equals the "
+                "on-chain commitment. published_values_reproduce_hash: "
+                "recompressing the published values gives that hash; where "
+                "this is below runs, the published values are not tied to "
+                "the commitment by this project."}
+
+
 def run_outputs(data, places, records, points, era5):
     """Everything derived from the stored runs and a fresh ERA5 read:
-    observed/, scores/, summary.json and runs.json (with the scoring block
-    of every run). Pure apart from reading `era5`; returns {path: text}."""
+    observed/, scores and summary of each run set, and runs.json (with the
+    scoring block of every run). Pure apart from reading `era5`; returns
+    ({path: text}, summary of the recent set, last observed hour)."""
     files = {}
     observed = {}
     for p in places:
@@ -1089,40 +1401,113 @@ def run_outputs(data, places, records, points, era5):
     # the newest hour for which any place has an observation
     last_obs = max((t for s in era5.values() for t, v in s.items()
                     if v is not None), default=None)
-    scores, summary, scorable = build_scores(places, set(points), points,
-                                             observed)
-    for run, rec in records.items():
-        v = scorable.get(run, [0])
-        rec["scoring"] = {"scored_hours_min_over_places": min(v),
-                          "scored_hours_max_over_places": max(v),
-                          "last_observed_hour_utc": last_obs}
-    n = len(records)
-    summary["generated_at_utc"] = datetime.datetime.now(
-        datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M")
-    summary["hash_check"] = {
-        "runs": n,
-        "header_matches_chain": sum(
-            1 for r in records.values()
-            if r.get("commitment", {}).get("status") == CHAIN_OK),
-        "published_values_reproduce_hash": sum(
-            1 for r in records.values() if data_link_status(r) == "reproduced"),
-        "note": "header_matches_chain: the hash in the file header equals the "
-                "on-chain commitment. published_values_reproduce_hash: "
-                "recompressing the published values gives that hash; where "
-                "this is below runs, the published values are not tied to "
-                "the commitment by this project."}
-    for pid, sdoc in scores.items():
-        files[os.path.join(data, "scores", pid + ".json")] = dumps(sdoc)
-    files[os.path.join(data, "summary.json")] = dumps(summary)
-    return files, summary, last_obs
+    generated = datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M")
+    summaries = {}
+    for name in SET_NAMES:
+        recs = {r: rec for r, rec in records.items() if run_set(rec) == name}
+        pts = {r: points[r] for r in recs if r in points}
+        if not pts and name != "recent":
+            continue
+        scores, summary, scorable = build_scores(places, set(pts), pts,
+                                                 observed, name)
+        for run, rec in recs.items():
+            v = scorable.get(run, [0])
+            rec["scoring"] = {"scored_hours_min_over_places": min(v),
+                              "scored_hours_max_over_places": max(v),
+                              "last_observed_hour_utc": last_obs}
+        summary["generated_at_utc"] = generated
+        summary["hash_check"] = hash_check(recs)
+        spath, sdir = set_paths(data, name)
+        for pid, sdoc in scores.items():
+            files[os.path.join(sdir, pid + ".json")] = dumps(sdoc)
+        files[spath] = dumps(summary)
+        summaries[name] = summary
+    return files, summaries.get("recent"), last_obs
 
 
-def era5_window(records):
+def era5_window(records, today=None):
     first = min(parse_run(r) for r in records).date()
+    today = today or datetime.datetime.now(datetime.timezone.utc).date()
     last = min(max(parse_run(r) for r in records).date()
-               + datetime.timedelta(days=16),
-               datetime.datetime.now(datetime.timezone.utc).date())
+               + datetime.timedelta(days=16), today)
     return first, last
+
+
+def era5_chunks(first, last, days=ERA5_CHUNK_DAYS):
+    """Split first..last (dates, inclusive) into windows of at most `days`
+    days: one long request per place weighs much more at Open-Meteo."""
+    out = []
+    d = first
+    while d <= last:
+        e = min(d + datetime.timedelta(days=days - 1), last)
+        out.append((d, e))
+        d = e + datetime.timedelta(days=1)
+    return out
+
+
+def fetch_era5_range(places, first, last):
+    """ERA5 for first..last in chunks (dates). {place: {time: value}}."""
+    out = {p["id"]: {} for p in places}
+    for lo, hi in era5_chunks(first, last):
+        got = fetch_era5(places, lo.isoformat(), hi.isoformat())
+        for pid, series in got.items():
+            out[pid].update(series)
+    return out
+
+
+def merge_era5(old, new):
+    """Newer values replace older ones; a missing (null) new value never
+    erases an old one."""
+    out = {pid: dict(series) for pid, series in old.items()}
+    for pid, series in new.items():
+        cur = out.setdefault(pid, {})
+        for t, v in series.items():
+            if v is not None or t not in cur:
+                cur[t] = v
+    return out
+
+
+def read_stored_era5(data, places):
+    out = {}
+    for p in places:
+        o = read_json(os.path.join(data, "observed", p["id"] + ".json"))
+        out[p["id"]] = ({} if o is None else
+                        dict(zip(o["times_utc"], o["temperature_2m"])))
+    return out
+
+
+def fetch_needed_era5(data, places, records, new_runs):
+    """ERA5 for the job: always the window of the recent set (its newest
+    observations arrive daily and ERA5T values are revised), the windows of
+    the runs added in this job, merged into what is stored."""
+    old = read_stored_era5(data, places)
+    wanted = {r for r, rec in records.items() if run_set(rec) == "recent"}
+    wanted |= set(new_runs)
+    wanted &= set(records)
+    era5 = old
+    for lo, hi in _windows(wanted):
+        era5 = merge_era5(era5, fetch_era5_range(places, lo, hi))
+    return era5
+
+
+def _windows(runs):
+    """Merged date windows covering run date .. run date + 16 days (up to
+    today) of each run: a 6-month seasonal sample does not ask for the
+    weeks between its runs twice, and gaps wider than a run are skipped."""
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    spans = sorted((parse_run(r).date(),
+                    min(parse_run(r).date() + datetime.timedelta(days=16),
+                        today)) for r in runs)
+    out = []
+    for lo, hi in spans:
+        if lo > hi:
+            continue
+        if out and lo <= out[-1][1] + datetime.timedelta(days=1):
+            out[-1] = (out[-1][0], max(out[-1][1], hi))
+        else:
+            out.append((lo, hi))
+    return out
 
 
 def classify(records, failures):
@@ -1155,9 +1540,14 @@ def run_job(args, clock=time.monotonic):
     started = clock()
     budget_s = 60.0 * getattr(args, "time_budget_min",
                               DEFAULT_TIME_BUDGET_MIN)
-    if not 1 <= args.max_runs <= MAX_RUNS_PER_JOB:
-        raise PipelineError("--max-runs must be 1..%d (a job that is not "
-                            "finished before the limit loses its work)"
+    explicit = parse_run_list(getattr(args, "runs", None))
+    set_name = getattr(args, "run_set", None) or "recent"
+    if set_name not in SET_NAMES:
+        raise PipelineError("--run-set must be one of " + ", ".join(SET_NAMES))
+    if not (1 if not explicit else 0) <= args.max_runs <= MAX_RUNS_PER_JOB:
+        raise PipelineError("--max-runs must be 1..%d (0 is allowed with an "
+                            "explicit run list; a job that is not finished "
+                            "before the limit loses its work)"
                             % MAX_RUNS_PER_JOB)
     places = read_json(os.path.join(data, "places.json"))["places"]
     runs_path = os.path.join(data, "runs.json")
@@ -1173,11 +1563,19 @@ def run_job(args, clock=time.monotonic):
                                 "missing" % run)
         points[run] = pts
     avail = hf_list_runs()
-    wanted = avail[-args.max_runs:]
-    log("published runs: %d, newest %s; processing the newest %d"
-        % (len(avail), avail[-1], len(wanted)))
-    todo = [r for r in wanted if r not in records]
-    log("already done: %d, to process: %d" % (len(wanted) - len(todo),
+    unknown = [r for r in explicit if r not in avail]
+    if unknown:
+        raise PipelineError("runs not in the dataset: " + " ".join(unknown))
+    wanted = avail[-args.max_runs:] if args.max_runs > 0 else []
+    log("published runs: %d, newest %s; newest %d plus %d listed"
+        % (len(avail), avail[-1], len(wanted), len(explicit)))
+    tags = {r: "recent" for r in wanted}
+    tags.update({r: set_name for r in explicit})
+    todo = sorted(r for r in tags if r not in records)
+    if len(todo) > MAX_RUNS_PER_JOB:
+        raise PipelineError("%d runs to process, at most %d per job"
+                            % (len(todo), MAX_RUNS_PER_JOB))
+    log("already done: %d, to process: %d" % (len(tags) - len(todo),
                                               len(todo)))
     skipped_for_time = []
     if todo:
@@ -1196,6 +1594,7 @@ def run_job(args, clock=time.monotonic):
                     failures[run] = witness.clean_text(exc, 300)
                     log("run %s FAILED: %s" % (run, failures[run]))
                     continue
+                rec["set"] = tags[run]
                 records[run] = rec
                 points[run] = pts
                 # keep what has been read so far: the points file and the
@@ -1221,11 +1620,11 @@ def run_job(args, clock=time.monotonic):
                                             c.get("source", c.get("reason"))))
     for rec in records.values():
         rec["data_link"] = data_link_status(rec)
-    first, last = era5_window(records)
-    era5 = fetch_era5(places, first.isoformat(), last.isoformat())
+    era5 = fetch_needed_era5(data, places, records,
+                             [r for r in todo if r in records])
     files, summary, last_obs = run_outputs(data, places, records, points,
                                            era5)
-    log("observations: first %s, last non-missing hour %s" % (first, last_obs))
+    log("observations: last non-missing hour %s" % last_obs)
     rc, counts, which = classify(records, failures)
     image = {"image_os": os.environ.get("ImageOS"),
              "image_version": os.environ.get("ImageVersion"),
@@ -1290,13 +1689,12 @@ def rescore_job(args):
         raise PipelineError("no runs stored")
     if getattr(args, "offline", False):
         # re-score from the stored observations, no network read
-        era5 = {}
-        for p in places:
-            o = read_json(os.path.join(data, "observed", p["id"] + ".json"))
-            era5[p["id"]] = dict(zip(o["times_utc"], o["temperature_2m"]))
+        era5 = read_stored_era5(data, places)
     else:
-        first, last = era5_window(points)
-        era5 = fetch_era5(places, first.isoformat(), last.isoformat())
+        # every run's window: a full refresh of the observations
+        era5 = read_stored_era5(data, places)
+        for lo, hi in _windows(points):
+            era5 = merge_era5(era5, fetch_era5_range(places, lo, hi))
     migrate_records(doc["runs"])
     for rec in doc["runs"].values():
         rec["data_link"] = data_link_status(rec)
@@ -1313,7 +1711,14 @@ def main(argv=None):
     p1.add_argument("--out", required=True)
     p2 = sub.add_parser("run")
     p2.add_argument("--data", required=True)
-    p2.add_argument("--max-runs", type=int, default=12)
+    p2.add_argument("--max-runs", type=int, default=12,
+                    help="newest N published runs (0 = none, only --runs)")
+    p2.add_argument("--runs", default="",
+                    help="comma separated run ids YYYYMMDDHH, in addition "
+                         "to the newest N")
+    p2.add_argument("--run-set", default="recent", choices=SET_NAMES,
+                    help="set the listed runs belong to (the newest N are "
+                         "always 'recent')")
     p2.add_argument("--time-budget-min", type=float,
                     default=DEFAULT_TIME_BUDGET_MIN)
     p2.add_argument("--github-output")

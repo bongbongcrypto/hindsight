@@ -296,6 +296,48 @@ class ChainTests(unittest.TestCase):
                              "header_matches_chain")
 
 
+class RealSnapshotTests(unittest.TestCase):
+    """One real committed snapshot (taken from the SN19 state at block
+    9700897). Its commitments were also read from the public archive node
+    at each set-at block and agreed for all 52 hotkeys (hash and block)."""
+
+    FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                        "data", "commitments", "block-0009700897.json")
+    HOTKEY = "5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy"
+
+    def doc(self):
+        with open(self.FILE, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_every_entry_decodes_to_a_32_byte_hash(self):
+        d = self.doc()
+        self.assertEqual(d["entry_count"], len(d["entries"]))
+        for e in d["entries"]:
+            dec = e["decoded"]
+            h = pl.commitment_hash_from_decoded(dec)
+            self.assertEqual(len(h), 64)
+            # decoding the raw stored value again gives the stored result
+            again, _ = pl.witness.decode_value(
+                bytes.fromhex(e["value"]), dec["set_at_block"])
+            self.assertEqual(again["fields"], dec["fields"])
+            self.assertEqual(again["set_at_block"], dec["set_at_block"])
+
+    def test_lookup_finds_the_archive_confirmed_value(self):
+        with tempfile.TemporaryDirectory() as t:
+            with open(os.path.join(t, "block-0009700897.json"), "w",
+                      encoding="utf-8") as fh:
+                json.dump(self.doc(), fh)
+            res = pl.find_in_snapshots(t, self.HOTKEY, 9700800)
+            self.assertIsNotNone(res)
+            self.assertEqual(res["source"], "SN19 witness snapshot")
+            self.assertEqual(res["set_at_block"], 9700800)
+            self.assertEqual(res["on_chain_hash"],
+                             "4faa3c646443f4dd6e19f5b26a882557"
+                             "313abf4fc581bddf96a03d3269c0800b")
+            # a different set-at block is not a match
+            self.assertIsNone(pl.find_in_snapshots(t, self.HOTKEY, 9700801))
+
+
 class LabelAndExitCodeTests(unittest.TestCase):
     """Findings: the chain check must not be called "verified" for the file;
     a header/chain mismatch must always fail; an unread chain must be
@@ -367,7 +409,7 @@ class LeadZeroAndPoolingTests(unittest.TestCase):
     def test_constant_offset_is_removed_by_debiasing(self):
         # IFS sits 2 degrees above the observation at every hour, Zeus is
         # exact: the plain IFS error is 2, the debiased one 0
-        _, summary, _ = self.build({"2026120400": 48},
+        _, summary, _ = self.build({"2026120400": 48, "2026120406": 48},
                                    zeus_fn=lambda i: 0.0,
                                    ifs_fn=lambda i: 2.0)
         d1 = summary["by_lead_day"][0]
@@ -381,7 +423,7 @@ class LeadZeroAndPoolingTests(unittest.TestCase):
 
     def test_growth_with_lead_is_not_debiased_away(self):
         # error grows by 0.1 per hour: lead-0..5 offset is 0.25 only
-        _, summary, _ = self.build({"2026120400": 48},
+        _, summary, _ = self.build({"2026120400": 48, "2026120406": 48},
                                    zeus_fn=lambda i: 0.1 * i,
                                    ifs_fn=lambda i: 0.0)
         d2 = summary["by_lead_day"][1]
@@ -447,6 +489,144 @@ class LeadZeroAndPoolingTests(unittest.TestCase):
         self.assertIsNone(summary["lead_hour_0"])
 
 
+class OutOfSampleAndBootstrapTests(unittest.TestCase):
+    """Leave-one-run-out offsets, the diurnal variant and the bootstrap."""
+
+    PL = LeadZeroAndPoolingTests.PL
+
+    def make(self, specs):
+        """specs: {run: (zeus_fn, ifs_fn)}; 120 hours each, observation 0."""
+        points, obs = {}, {"a": {}}
+        for run, (zf, ff) in specs.items():
+            start = pl.parse_run(run)
+            points[run] = {"zeus": {"a": [zf(start.hour + i) for i in range(120)]},
+                           "ifs": {"a": [ff(start.hour + i) for i in range(120)]}}
+            for i in range(120):
+                obs["a"][pl.fmt_time(start + datetime.timedelta(hours=i))] \
+                    = 0.0
+        return points, obs
+
+    def test_offset_comes_from_the_other_runs_only(self):
+        # run A is 1 degree too warm, run B 3: scored on A the offset is
+        # B's 3, on B it is A's 1 (in-sample would be 2 for both)
+        points, obs = self.make({"2026120400": (lambda h: 1.0, lambda h: 0.0),
+                                 "2026120406": (lambda h: 3.0, lambda h: 0.0)})
+        scores, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        d1 = summary["by_lead_day"][0]
+        self.assertEqual(d1["zeus_mae_debiased_c"], 2.0)    # (|1-3| + |3-1|)/2
+        self.assertEqual(d1["zeus_mae_debiased_insample_c"], 1.0)
+        self.assertEqual(d1["zeus_mae_c"], 2.0)
+        self.assertEqual(scores["a"]["offset_from_era5_early_c"]["zeus"], 2.0)
+
+    def test_diurnal_offset_needs_the_whole_day_covered(self):
+        import math
+        diurnal = lambda h: 2.0 * math.cos(2 * math.pi * h / 24.0)
+        four = {r: (lambda h: 0.0, diurnal) for r in
+                ("2026120400", "2026120406", "2026120412", "2026120418")}
+        points, obs = self.make(four)
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        d1 = summary["by_lead_day"][0]
+        # a pure first harmonic is removed exactly by the diurnal variant
+        self.assertAlmostEqual(d1["ifs_mae_debiased_diurnal_c"], 0.0, 4)
+        self.assertGreater(d1["ifs_mae_debiased_c"], 0.5)
+        # runs that all start at 00 UTC cover 6 hours of the day only
+        two = {r: (lambda h: 0.0, diurnal) for r in
+               ("2026120400", "2026120500", "2026120600")}
+        points, obs = self.make(two)
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertIsNone(summary["by_lead_day"][0]
+                          ["ifs_mae_debiased_diurnal_c"])
+        self.assertIsNotNone(summary["by_lead_day"][0]["ifs_mae_debiased_c"])
+
+    def test_bootstrap_is_deterministic_and_resamples_runs(self):
+        specs = {"20261204%02d" % h: (lambda h, k=k: 0.5 + 0.1 * k,
+                                      lambda h: 1.5)
+                 for k, h in enumerate((0, 6, 12, 18))}
+        specs.update({"20261205%02d" % h: (lambda h, k=k: 0.2 * k,
+                                           lambda h: 1.0)
+                      for k, h in enumerate((0, 6, 12, 18))})
+        points, obs = self.make(specs)
+        _, s1, _ = pl.build_scores(self.PL, set(points), points, obs)
+        _, s2, _ = pl.build_scores(self.PL, set(points), points, obs)
+        ci = s1["by_lead_day"][0]["ci90"]
+        self.assertEqual(ci, s2["by_lead_day"][0]["ci90"])
+        self.assertEqual(ci["resamples"], 1000)
+        lo, hi = ci["gap_c"]
+        self.assertLessEqual(lo, hi)
+        row = s1["by_lead_day"][0]
+        self.assertLessEqual(lo, row["ifs_mae_c"] - row["zeus_mae_c"] + 1e-9)
+        self.assertGreaterEqual(hi, row["ifs_mae_c"] - row["zeus_mae_c"] - 1e-9)
+        self.assertFalse(ci["gap_includes_zero"])
+        self.assertIsNotNone(s1["lead_hour_0"]["ci90"])
+
+    def test_gap_interval_includes_zero_when_models_are_equal(self):
+        # alternating sign of the gap from run to run, mean 0
+        specs = {}
+        for k, h in enumerate((0, 6, 12, 18)):
+            sign = 1 if k % 2 else -1
+            specs["20261204%02d" % h] = (lambda h, s=sign: 1.0 + 0.5 * s,
+                                         lambda h, s=sign: 1.0 - 0.5 * s)
+            specs["20261205%02d" % h] = (lambda h, s=sign: 1.0 - 0.5 * s,
+                                         lambda h, s=sign: 1.0 + 0.5 * s)
+        points, obs = self.make(specs)
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        ci = summary["by_lead_day"][0]["ci90"]
+        self.assertTrue(ci["gap_includes_zero"])
+
+    def test_too_few_runs_get_no_interval(self):
+        points, obs = self.make({"2026120400": (lambda h: 0.0, lambda h: 1.0),
+                                 "2026120406": (lambda h: 0.0, lambda h: 1.0)})
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertIsNone(summary["by_lead_day"][0]["ci90"])
+
+    def test_deep_lead_days_and_common_set_cap(self):
+        # runs of 361 hours reach lead day 16 (one hour); the common set
+        # stops at day 15
+        specs = {}
+        points, obs = {}, {"a": {}}
+        for run in ("2026060100", "2026060200", "2026060300"):
+            start = pl.parse_run(run)
+            points[run] = {"zeus": {"a": [0.0] * 361}, "ifs": {"a": [1.0] * 361}}
+            for i in range(361):
+                obs["a"][pl.fmt_time(start + datetime.timedelta(hours=i))] = 0.0
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        days = [r["lead_day"] for r in summary["by_lead_day"]]
+        self.assertEqual(days, list(range(1, 17)))
+        self.assertEqual(summary["common_run_set"]["through_lead_day"], 15)
+        self.assertFalse(summary["by_lead_day"][15]["complete_days"])
+
+
+class RunListTests(unittest.TestCase):
+    def test_parse(self):
+        self.assertEqual(pl.parse_run_list("2026061800, 2026062500,2026061800"),
+                         ["2026061800", "2026062500"])
+        self.assertEqual(pl.parse_run_list(""), [])
+        for bad in ("2026061", "20260618xx", "2026133100", "a;rm -rf"):
+            with self.assertRaises((pl.PipelineError, ValueError)):
+                pl.parse_run_list(bad)
+
+    def test_windows_merge_and_skip_gaps(self):
+        w = pl._windows(["2026061800", "2026062500", "2026080600"])
+        self.assertEqual(w[0], (datetime.date(2026, 6, 18),
+                                datetime.date(2026, 7, 11)))
+        self.assertEqual(w[1], (datetime.date(2026, 8, 6),
+                                datetime.date(2026, 8, 22)))
+        self.assertEqual(len(w), 2)
+
+    def test_chunks_cover_the_range_once(self):
+        c = pl.era5_chunks(datetime.date(2026, 6, 18), datetime.date(2026, 9, 1))
+        self.assertEqual(c[0][0], datetime.date(2026, 6, 18))
+        self.assertEqual(c[-1][1], datetime.date(2026, 9, 1))
+        for (a, b), (c2, d) in zip(c, c[1:]):
+            self.assertEqual(c2, b + datetime.timedelta(days=1))
+        self.assertTrue(all((b - a).days < 31 for a, b in c))
+
+    def test_merge_keeps_old_value_when_new_is_null(self):
+        m = pl.merge_era5({"a": {"t1": 1.0, "t2": 2.0}},
+                          {"a": {"t1": None, "t2": 3.0, "t3": None}})
+        self.assertEqual(m["a"], {"t1": 1.0, "t2": 3.0, "t3": None})
+
+
 class JobTests(unittest.TestCase):
     """run_job with the network and the 1.5 GB files replaced by fakes."""
 
@@ -485,9 +665,9 @@ class JobTests(unittest.TestCase):
         return {"a": {pl.fmt_time(start + datetime.timedelta(hours=i)): 0.0
                       for i in range(200)}}
 
-    def run_with(self, process, runs, **kw):
+    def run_with(self, process, avail, **kw):
         from unittest import mock
-        with mock.patch.object(pl, "hf_list_runs", lambda: runs), \
+        with mock.patch.object(pl, "hf_list_runs", lambda: avail), \
                 mock.patch.object(pl, "hf_revision", lambda: "rev"), \
                 mock.patch.object(pl, "process_run", process), \
                 mock.patch.object(pl, "fetch_era5", self.era5):
@@ -564,6 +744,37 @@ class JobTests(unittest.TestCase):
         doc = pl.read_json(os.path.join(self.data, "runs.json"))
         self.assertEqual(doc["last_job"]["not_started_for_time"],
                          ["2026120412"])
+
+    def test_explicit_runs_form_their_own_set(self):
+        runs = ["2026120400", "2026120406", "2026120412"]
+        self.run_with(lambda run, places, work, revision, data:
+                      self.fake_record(run), runs, max_runs=1)
+        # a listed run in the seasonal set, nothing from the newest N
+        self.run_with(lambda run, places, work, revision, data:
+                      self.fake_record(run), runs, max_runs=0,
+                      runs="2026120400", run_set="seasonal")
+        doc = pl.read_json(os.path.join(self.data, "runs.json"))
+        self.assertEqual(sorted(doc["runs"]), ["2026120400", "2026120412"])
+        self.assertEqual(doc["runs"]["2026120412"]["set"], "recent")
+        self.assertEqual(doc["runs"]["2026120400"]["set"], "seasonal")
+        recent = pl.read_json(os.path.join(self.data, "summary.json"))
+        seasonal = pl.read_json(os.path.join(self.data,
+                                             "summary-seasonal.json"))
+        self.assertEqual(recent["runs"], ["2026120412"])
+        self.assertEqual(seasonal["runs"], ["2026120400"])
+        self.assertEqual(seasonal["set"], "seasonal")
+        self.assertTrue(os.path.exists(os.path.join(
+            self.data, "scores-seasonal", "a.json")))
+
+    def test_unknown_or_bad_run_list_is_refused(self):
+        with self.assertRaises(pl.PipelineError):
+            self.run_with(lambda *a: None, ["2026120400"], max_runs=0,
+                          runs="2026120406")
+        with self.assertRaises(pl.PipelineError):
+            self.run_with(lambda *a: None, ["2026120400"], max_runs=0,
+                          runs="x")
+        with self.assertRaises(pl.PipelineError):
+            self.run_with(lambda *a: None, ["2026120400"], max_runs=0)
 
     def test_max_runs_is_capped(self):
         with self.assertRaises(pl.PipelineError):

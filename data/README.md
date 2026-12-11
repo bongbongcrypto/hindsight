@@ -12,8 +12,9 @@ value that is missing stays missing and is counted as missing.
 | `runs.json` | One record per Zeus model run (see below), plus `failures` (runs that failed in the last job) and `last_job` (runner image version, Python version, runs not started for lack of time). |
 | `points/<run>.json` | Per run and place: the Zeus values (361 hourly values, degC) and the ECMWF IFS values for the same hours. These are the only Zeus values kept; the 1.5 GB files are deleted after reading. |
 | `observed/<place>.json` | ERA5 hourly 2 m temperature (degC) at the grid point, as served by Open-Meteo. Missing hours are `null`. |
-| `scores/<place>.json` | Per run and lead day and aggregated by lead day: Zeus mean, IFS mean, observed mean, mean absolute error of both, number of hours, and the number of hours in which each was closer. |
-| `summary.json` | The same aggregate over all places, with the number of runs behind each lead day, the error at lead hour 0 and over lead hours 0 to 5, debiased errors, a common-run-set view and `hash_check`. |
+| `scores/<place>.json` | Per run and lead day and aggregated by lead day: Zeus mean, IFS mean, observed mean, mean absolute error of both, number of hours, the number of hours in which each was closer, debiased errors (three variants) and 90 % intervals (`ci90`). Schema 2. |
+| `summary.json` | The same aggregate over all places, with the number of runs behind each lead day, the error at lead hour 0 and over lead hours 0 to 5, debiased errors, a common-run-set view, `bootstrap` (method) and `hash_check`. Schema 2. This is the `recent` set. |
+| `summary-seasonal.json`, `scores-seasonal/` | The same files for the `seasonal` set: the 00 UTC run of every 7th day, 2026-06-18 to 2026-11-26. Lead days 1 to 15 can be scored. Each run record in `runs.json` has `set` (`recent` or `seasonal`; records without it are `recent`). |
 | `commitments/` | On-chain commitment snapshots recorded through SN19 (see the main README). |
 
 ## Method
@@ -36,7 +37,11 @@ value that is missing stays missing and is counted as missing.
    better than both controls, a tropical place must be much warmer than a
    polar one, and the warmest hour of the day must follow local solar time.
    Flipped latitude or a 180 degree longitude shift fails this test.
-5. **Truth ("observed").** Open-Meteo archive API, `models=era5`, requested at
+5. **Run selection.** The job scores the newest N runs (set `recent`) and,
+   optionally, an explicit list of run ids (set `recent` or `seasonal`). The
+   two sets are never pooled: each has its own summary, its own offsets and
+   its own intervals.
+5b. **Truth ("observed").** Open-Meteo archive API, `models=era5`, requested at
    the grid point (`cell_selection=nearest`) with `elevation=nan`, which turns
    off Open-Meteo's elevation downscaling so that the value is the grid-cell
    value like the forecasts. ERA5 reaches Open-Meteo with a delay of about
@@ -67,15 +72,48 @@ value that is missing stays missing and is counted as missing.
    `tie_hours`.
 10. **Offset and lead 0.** Both models are compared with ERA5 at lead hour 0
     and over lead hours 0 to 5 (`lead_hour_0`, `lead_hours_early` in
-    `summary.json`). The debiased errors subtract, per place and per model,
-    the mean signed error over lead hours 0 to 5 of all stored runs. This
-    is an in-sample estimate (it also covers lead day 1), removes only a
-    constant per place, and cannot remove a diurnal or surface-type
-    difference between cells.
+    `summary.json`). The debiased errors subtract an offset that is estimated
+    from lead hours 0 to 5 (the "early" window) and applied to the whole run:
+    - `*_mae_debiased_c`: **leave one run out.** For each place, model and
+      scored run, one constant is estimated from the signed errors of all
+      OTHER runs of the set and subtracted from the scored run, so the
+      run being scored never takes part in its own correction. With one
+      run in a set there is nothing to estimate and the field is `null`.
+    - `*_mae_debiased_diurnal_c`: the same, but the offset depends on the
+      valid hour of day: `c0 + c1 cos(2 pi h/24) + c2 sin(2 pi h/24)` fitted
+      by least squares to the other runs' early errors (h = valid UTC hour).
+      It is `null` unless the other runs' early errors cover at least 12
+      distinct valid hours of the day: four runs a day cover all 24, the
+      seasonal set (00 UTC runs only) covers 6, so it has no diurnal variant.
+    - `*_mae_debiased_insample_c`: the earlier estimate, one constant per
+      place and model from all runs including the scored one. Kept for
+      comparison only; it is optimistic because the early hours it was
+      fitted on are scored again.
+    Diurnal findings (recent set, lead days 1 to 4, offset from the other
+    runs): constant offset gives Zeus 0.692 / IFS 0.975, the diurnal offset
+    0.688 / 0.882, no offset 0.727 / 1.118. The IFS-minus-Zeus gap
+    is 0.39 raw, 0.28 with the constant and 0.19 with the diurnal offset. Zeus
+    offsets hardly depend on the hour of day (median spread of the 24 hourly
+    mean errors, 0.37 degC), IFS offsets do (0.57 degC; Sydney 2.1, Perth 1.9,
+    Cape Town 1.4): at Sydney the constant offset makes IFS worse, the diurnal
+    one improves it. The diurnal variant is the more conservative view (it
+    gives IFS the larger credit) and is the one to show where it exists.
 11. **Pooling.** Each lead day pools the runs that reach it; `runs`,
     `place_runs` and `complete_days` are given per row, `shown_by_default`
     is true from 3 runs, and `common_run_set` scores lead days 1 to the
-    deepest day that at least 3 runs reach over the same runs only.
+    deepest day (at most 15) that at least 3 runs reach over the same runs
+    only. Lead day 16 holds the single hour 360.
+11b. **Intervals.** Every row with at least 3 runs has `ci90`: a 90 % percentile
+    bootstrap interval, 1000 resamples with a fixed seed, in which whole
+    runs (not hours) are drawn with replacement; the same draws are used for
+    every place and lead day, so places are not independent of each other. It
+    gives intervals for Zeus MAE, IFS MAE and the gap (IFS error minus Zeus
+    error, positive = Zeus closer), raw and debiased (constant and diurnal),
+    and `gap_includes_zero`, `gap_debiased_includes_zero`,
+    `gap_debiased_diurnal_includes_zero`. Runs 6 hours apart share weather, so
+    runs are not independent and the intervals are narrower than they would
+    be for independent runs; for the seasonal set (one run a week) this
+    matters little. Lead days reached by fewer than 3 runs have `ci90: null`.
 12. **Commitment.** `runs.json` holds, per run, the miner hotkey, the hash
     and block number from the file header, and the on-chain value of
     `Commitments.CommitmentOf(18, hotkey)` read at that block: either from a
@@ -146,6 +184,24 @@ tampering of the header; it turns the workflow red.
 - Per-place numbers rest on a few runs and a few days; differences of a
   few tenths of a degree are within the spread of weather.
 - Only 2 m temperature is processed so far.
+
+## The Zeus value near 2026-12-07 00 UTC at Sydney
+
+The Sydney hourly series of the run 2026-12-01 12 UTC peaks at 25.85 degC at
+lead hour 132 (2026-12-07 00 UTC), against about 20 degC for IFS. It is not a
+stitching or file boundary: each of the 12 runs reaches that hour (lead hours
+66 to 132) and has Zeus between 21.6 and 25.85 degC there (25.1 and 24.1 in
+the two newest runs), while the matching IFS runs have 18.9 to 21.9 degC, so
+the warm Zeus afternoon at that hour is in every run. A search over all 42
+places and 12 runs (hours where the Zeus hour-to-hour step differs from the
+IFS step by 2 degC or more, 712 cases) finds no common lead hour in Zeus;
+the lead hours that stand out in that comparison come from IFS, whose
+Open-Meteo series changes from 3-hourly to 6-hourly steps after lead hour
+144. The Zeus values come in 0.25 degC steps (float16 kelvin) and are about
+6-hourly smoother (second differences are about 30 % smaller at lead hours 0, 6, 12, 18 than
+at others). No observation exists for that hour yet (ERA5 ends 2026-12-05),
+so whether the forecast was right is not known; it is model output, not a
+processing artifact.
 
 ## Sources, licences and attribution
 
