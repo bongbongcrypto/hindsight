@@ -171,10 +171,11 @@ recorded separately:
 - `recomputed_equals_header` / `data_link`: recompressing the published
   values with the subnet's own recipe gives the same hash. This would tie the
   published values to the commitment, but only if the recompression is
-  byte-identical to the miner's. **For the 12 recent runs it has not
-  reproduced a single hash: 0 of 12** (`summary.json`, `hash_check`); for the
-  seasonal set it reproduces 19 of 24 (below), and the result goes with the
-  miner key, not the date. The recipe matches the subnet
+  byte-identical to the miner's. **For some checked runs it does not
+  reproduce the hash** (counts per set: `summary.json` and
+  `summary-seasonal.json`, `hash_check`; all checked runs:
+  `reproduction_summary` in `overview.json`, see below). Miner key and date are
+  confounded in these runs. The recipe matches the subnet
   source; the cause is not established. What was tried and did not match, on
   one recent run (`data/hash-matrix/`): blosc2 4.0.0, 3.12.2 and 4.17.0 on one
   thread (identical bytes in all three), latitude flipped, lead 0 dropped, and
@@ -215,6 +216,11 @@ including `check_only`) and:
   reproduces), `none`, or `changes`. A `changes` entry also has
   `split_by_date`, true when every reproduced run of that key is earlier than
   every run of it that does not reproduce.
+- `first_not_reproduced_run`: the earliest checked run that does not reproduce
+  (`null` when every checked run reproduces), and
+  `reproduced_after_first_failure`: how many reproducing runs are later than
+  it. The page states that every checked run before that run reproduces and
+  whether any run after it does.
 - `date_separates`: true only when every reproduced run, of any key, is
   earlier than every run that does not reproduce. It is false in the current
   data.

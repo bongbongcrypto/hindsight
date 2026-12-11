@@ -203,6 +203,24 @@ class ReproductionTests(unittest.TestCase):
         self.assertNotIn("last_reproduced_run", s)
         self.assertNotIn("first_not_reproduced_after_last_reproduced", s)
         self.assertEqual(sum(b["checked"] for b in s["by_set"].values()), len(rows))
+        bad = sorted(r["run"] for r in rows if not r["recipe_reproduced"])
+        self.assertEqual(s["first_not_reproduced_run"], bad[0])
+        self.assertEqual(s["reproduced_after_first_failure"], sum(1 for r in rep if r > bad[0]))
+
+    def test_first_failure_fields(self):
+        s = OV.reproduction_summary([])
+        self.assertEqual((s["first_not_reproduced_run"], s["reproduced_after_first_failure"]), (None, 0))
+        rows = [self._row("2026010100", "5AAAAAAAAA", True), self._row("2026010200", "5BBBBBBBBB", False)]
+        s = OV.reproduction_summary(rows)
+        self.assertEqual((s["first_not_reproduced_run"], s["reproduced_after_first_failure"]), ("2026010200", 0))
+        rows = [self._row("2026010100", "5AAAAAAAAA", True)]
+        s = OV.reproduction_summary(rows)
+        self.assertEqual((s["first_not_reproduced_run"], s["reproduced_after_first_failure"]), (None, 0))
+        rows = [self._row("2026010100", "5AAAAAAAAA", True), self._row("2026010200", "5BBBBBBBBB", False),
+                self._row("2026010300", "5AAAAAAAAA", True), self._row("2026010400", "5CCCCCCCCC", True),
+                self._row("2026010500", "5BBBBBBBBB", False)]
+        s = OV.reproduction_summary(rows)
+        self.assertEqual((s["first_not_reproduced_run"], s["reproduced_after_first_failure"]), ("2026010200", 2))
 
     def test_summary_edge_cases(self):
         s = OV.reproduction_summary([])

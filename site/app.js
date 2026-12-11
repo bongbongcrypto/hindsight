@@ -233,23 +233,39 @@
     var k = heroSet(), v = D.ov.sets[k].verdict, d1 = v.day1, l0 = v.lead_hour_0, hl = v.headline, ids = D.sets[k].runIds;
     var diurnal = v.variant === "diurnal", gap = hl.gap, cls = hl.class;
     var U = "\u00a0\u00b0C";
-    var lead = cls === "zeus" ? "Zeus was closer to the observed weather than ECMWF IFS by " + fmt(gap) + U
-      : cls === "ifs" ? "ECMWF IFS was closer to the observed weather than Zeus by " + fmt(-gap) + U
-      : "Zeus and ECMWF IFS could not be told apart (gap " + sgn(gap) + U + ", the 90% interval includes 0)";
-    var basis = diurnal ? " once each model\u2019s offset that depends on the hour of day is removed"
-      : " on raw errors" + (cls === "zeus" && l0.raw_gap >= d1.raw_gap ? ", no more than the " + sgn(l0.raw_gap) + U + " gap already present at lead hour 0" : "");
+    var lead = cls === "zeus" ? "Zeus was closer to ERA5, the reanalysis used as the observed weather, than ECMWF IFS by " + fmt(gap) + U
+      : cls === "ifs" ? "ECMWF IFS was closer to ERA5, the reanalysis used as the observed weather, than Zeus by " + fmt(-gap) + U
+      : "Zeus and ECMWF IFS could not be told apart against ERA5, the reanalysis used as the observed weather (gap " + sgn(gap) + U + ", the 90% interval includes 0)";
+    var basis;
+    if (diurnal) {
+      var l0d = l0.deb_gap, cmp = "";
+      if (l0d !== null && l0d !== undefined) {
+        if (cls !== "zeus" || l0d <= 0) { cmp = ", against " + sgn(l0d) + U + " at the model start hour (lead hour 0)"; }
+        else if (Math.abs(gap - l0d) <= 0.01) { cmp = ", about the same as at the model start hour (lead hour 0)"; }
+        else if (gap < l0d) { cmp = ", less than the " + sgn(l0d) + U + " it already has at the model start hour (lead hour 0)"; }
+        else { cmp = ", more than the " + sgn(l0d) + U + " at the model start hour (lead hour 0)"; }
+      }
+      basis = " once each model\u2019s offset that depends on the hour of day is removed" + cmp;
+    } else {
+      basis = " on raw errors" + (cls === "zeus" && l0.raw_gap >= d1.raw_gap ? ", no more than the " + sgn(l0.raw_gap) + U + " gap already present at lead hour 0" : "");
+    }
     $("hero-verdict").innerHTML = "<p>At lead day 1, over " + v.places + " places and the " + SETNAME[k].toLowerCase() + " (" + plural(ids.length, "run", "runs") + ", " + nw(runDate(ids[0])) + " to " + nw(runDate(ids[ids.length - 1])) + "), " + esc(lead) + basis + ".</p>";
+    var off = diurnal ? "offset removed" : "constant offset removed";
     var figs = [
-      ["Day 1, raw gap", d1.raw_gap, d1.raw_ci],
-      ["Lead hour 0, raw gap", l0.raw_gap, l0.raw_ci],
-      [diurnal ? "Day 1, offset removed" : "Day 1, constant offset removed", d1.deb_gap, d1.deb_ci]
+      ["Day 1, " + off, d1.deb_gap, d1.deb_ci],
+      ["Lead hour 0, " + off, l0.deb_gap, l0.deb_ci],
+      ["Day 1, raw gap", d1.raw_gap, d1.raw_ci]
     ];
     $("hero-figs").innerHTML = figs.map(function (f) {
       return '<li><span class="fl">' + esc(f[0]) + '</span><span class="fv">' + sgn(f[1]) + ' <small>\u00b0C</small></span><span class="fs"><span class="nw">' + ciText(f[2]) + "</span></span></li>";
     }).join("");
-    var early = l0.raw_gap >= 0.5 * d1.raw_gap ? "The raw gap is already " + sgn(l0.raw_gap) + "\u00a0\u00b0C at the model start hour (lead hour 0), so read the raw figure with that in mind. " : "";
-    var l0d = l0.deb_gap !== null && l0.deb_gap !== undefined ? "With the same offset removed, the gap at lead hour 0 is " + sgn(l0.deb_gap) + "\u00a0\u00b0C " + ciText(l0.deb_ci) + ". " : "";
-    $("hero-note").textContent = early + l0d + "Against ERA5. " + (S.sample === "all" ? "Both sets are selected: this block shows the recent set, the sections below show both." : "");
+    $("figs-raw0").textContent = " Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + ", mostly the offset between the IFS grid cell and ERA5.";
+    var other = k === "seasonal" ? "recent" : "seasonal", ov = D.ov.sets[other].verdict, oids = D.sets[other].runIds;
+    var ovar = ov.variant === "diurnal" ? "an offset that depends on the hour of day" : "a constant offset";
+    $("hero-set2").textContent = SETNAME[other] + (other === "seasonal" ? " (" + oids.length + " weekly 00 UTC runs, " : " (" + plural(oids.length, "run", "runs") + ", ") + runDate(oids[0]) + " to " + runDate(oids[oids.length - 1]) + "): day 1 gap " + sgn(ov.day1.deb_gap) + " " + ciText(ov.day1.deb_ci) + " with " + ovar + " removed.";
+    $("hero-note").textContent = "Against ERA5. " + (S.sample === "all" ? "Both sets are selected: this block shows the recent set, the sections below show both." : "");
+    var last = Object.keys(D.runs).concat(ids, oids).sort().pop(), gen = [D.sets.recent.summary.generated_at_utc, D.sets.seasonal.summary.generated_at_utc].sort().pop();
+    $("mast-scored").textContent = "Scored " + gen.slice(0, 10) + " \u00b7 data to " + runDate(last);
   }
   function renderPlaceSelect() {
     $("place-select").innerHTML = REGIONS.map(function (rg) {
@@ -417,7 +433,7 @@
       h += '<tr><th scope="row">Day ' + r.lead_day + ln + '<small class="sub">' + plural(r.runs, "run", "runs") + ", " + num(r.hours) + " h</small></th><td>" + gapCell(st) + "</td><td>" + (st.z === null ? "n/a" : pair(st.z, st.i)) + "</td><td>" + pair(r.zeus_mae_c, r.ifs_mae_c) + "</td><td>" + closerCell(r.zeus_closer_share, r.hours) + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    h += '<p class="table-note">"Partial" means some hours of that lead day have no ERA5 value yet. Lead hour 0 is one hour per run, so its percentage rests on only ' + (lz ? lz.hours : 0) + " hours and has no out-of-sample offset or interval at place level (the all-place lead-hour-0 numbers are at the top). Each row pools the runs that reach it, so rows rest on different runs and different weather; the next table uses the same runs for every day. Lead days with at least " + (s.summary.min_runs_shown_by_default || 3) + " runs are listed, up to lead day " + MAXDAY + ".</p>";
+    h += '<p class="table-note">"Partial" means some hours of that lead day have no ERA5 value yet. Lead hour 0 is one hour per run, so its percentage rests on only ' + (lz ? lz.hours : 0) + " hours and has no out-of-sample offset or interval at place level (the all-place lead-hour-0 numbers are at the top). Each row pools the runs that reach it, so rows rest on different runs and different weather; the next table uses the same runs for every day. Lead days with at least " + (s.summary.min_runs_shown_by_default || 3) + " runs are listed" + (function () { var mn = s.summary.min_runs_shown_by_default || 3, ok = rows.filter(function (r) { return r.runs >= mn; }); return ok.length ? " (here up to lead day " + ok[ok.length - 1].lead_day + ")" : ""; })() + ".</p>";
     if (hidden || S.showAll) {
       h += '<p><button type="button" data-toggle-rows="' + k + '">' + (S.showAll ? "Hide" : "Show") + " lead days with fewer than " + (s.summary.min_runs_shown_by_default || 3) + " runs</button></p>";
     }
@@ -716,12 +732,7 @@
   }
   function minerNote() {
     var rs = D.ov.reproduction_summary, bm = rs.by_miner, g = minerGroups(bm);
-    return (rs.by_set.check_only && rs.by_set.check_only.checked ? "With the " + rs.by_set.check_only.checked + " spot checks outside both sets, " : "") + rs.checked_runs + " checked runs come from " + plural(bm.length, "miner key", "miner keys") + ": " + g.all.length + " reproduced in every checked run, " + g.none.length + " in none and " + g.changes.length + " in some. " + (keyPattern(rs, g) ? "The result goes with the miner key, not with the date, and the cause" : "The cause") + " is not established.";
-  }
-  /* true only when some key reproduces somewhere, another fails somewhere, and the date does not separate them */
-  function keyPattern(rs, g) {
-    var bm = rs.by_miner;
-    return !rs.date_separates && bm.length > 1 && bm.some(function (m) { return m.reproduced > 0; }) && bm.some(function (m) { return m.reproduced < m.checked; });
+    return (rs.by_set.check_only && rs.by_set.check_only.checked ? "With the " + rs.by_set.check_only.checked + " spot checks outside both sets, " : "") + rs.checked_runs + " checked runs come from " + plural(bm.length, "miner key", "miner keys") + ": " + g.all.length + " reproduced in every checked run, " + g.none.length + " in none and " + g.changes.length + " in some. " + "The cause is not established.";
   }
   function minerGroups(bm) {
     return { all: bm.filter(function (m) { return m.pattern === "all"; }), none: bm.filter(function (m) { return m.pattern === "none"; }), changes: bm.filter(function (m) { return m.pattern === "changes"; }) };
@@ -738,16 +749,15 @@
     all.forEach(function (id) { var m = D.runs[id].commitment.minutes_after_model_start; nmin = Math.min(nmin, m); nmax = Math.max(nmax, m); });
     var rs = D.sets.recent, ss = D.sets.seasonal, d1r = rs.summary.by_lead_day[0], d1s = ss.summary.by_lead_day[0];
     var srcText = Object.keys(f.src).map(function (k) { return f.src[k] + " from the " + k; }).join(", ");
-    var tied = f.rep.length + " of " + f.n;
-    var notTied = f.not.length;
-    $("limits-sum").innerHTML = "Three main limits: ERA5 is the truth here and favours Zeus, and much of the raw gap is already there at lead hour 0; a commitment is made about " + fmt(nmin, 0) + " to " + fmt(nmax, 0) + " minutes after the model start, not before the weather; and for " + notTied + " of " + f.n + " runs the published values are not tied to the committed hash.";
+    var rsum = D.ov.reproduction_summary, tied = rsum.reproduced + " of " + rsum.checked_runs, notTied = rsum.not_reproduced;
+    $("limits-sum").innerHTML = "Three main limits: ERA5 is the truth here and favours Zeus, and much of the raw gap is already there at lead hour 0; a commitment is made about " + fmt(nmin, 0) + " to " + fmt(nmax, 0) + " minutes after the model start, not before the weather; and for " + notTied + " of " + rsum.checked_runs + " checked runs the published values are not tied to the committed hash.";
     var h = "<h3>What it shows</h3><ul>" +
       "<li>For each place, the mean absolute error of Zeus and of IFS against ERA5 by lead day, with the number of runs and hours behind every row and a 90% interval on the gap.</li>" +
       "<li>The header hash of the published file equals the miner's on-chain commitment for " + f.chain + " of " + f.n + " runs (" + srcText + "). The commitments were set between " + fmt(nmin, 1) + " and " + fmt(nmax, 1) + " minutes after the model start.</li>" +
       "<li>Across all " + rs.summary.places + " places, lead day 1 on the " + rs.runIds.length + " recent runs: lead-hour-0 error " + fmt(rs.summary.lead_hour_0.zeus_mae_c) + " °C for Zeus and " + fmt(rs.summary.lead_hour_0.ifs_mae_c) + " °C for IFS, lead day 1 error " + fmt(d1r.zeus_mae_c) + " and " + fmt(d1r.ifs_mae_c) + ", and with an offset that depends on the hour of day removed (estimated from the other runs) " + fmt(d1r.zeus_mae_debiased_diurnal_c) + " and " + fmt(d1r.ifs_mae_debiased_diurnal_c) + ". On the " + ss.runIds.length + " seasonal runs, lead hour 0 is " + fmt(ss.summary.lead_hour_0.zeus_mae_c) + " and " + fmt(ss.summary.lead_hour_0.ifs_mae_c) + ", lead day 1 is " + fmt(d1s.zeus_mae_c) + " and " + fmt(d1s.ifs_mae_c) + ", and lead day " + ss.summary.common_run_set.through_lead_day + " (the " + ss.summary.common_run_set.runs.length + " runs that reach it) is " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].zeus_mae_c) + " and " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].ifs_mae_c) + ".</li></ul>" +
       "<h3>What it does not show</h3><ul>" +
       "<li>A commitment shows when the miner fixed the hash of its own forecast bytes, about " + fmt(nmin, 0) + " to " + fmt(nmax, 0) + " minutes after the model start. It does not by itself tie the values shown here to that hash (next point), and it is not a record made before the weather happened.</li>" +
-      "<li>The published values are tied to the committed hash for " + tied + " runs and not for the other " + notTied + ". Recompressing the published values reproduced the committed hash for " + ids.seasonal.rep.length + " of " + ids.seasonal.n + " seasonal runs and for " + ids.recent.rep.length + " of " + ids.recent.n + " recent runs. " + minerNote() + " The miner hashes its own compressed bytes, which are not published (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; wider matrices of settings are in <a href=\"data/hash-matrix/\">data/hash-matrix/</a>). A header that equals the chain does not say the values are untouched.</li>" +
+      "<li>Across all " + rsum.checked_runs + " checked runs (see \u201cCan anyone check these files?\u201d), the published values are tied to the committed hash for " + tied + " and not for the other " + notTied + ". Recompressing the published values reproduced the committed hash for " + rsum.by_set.seasonal.reproduced + " of " + rsum.by_set.seasonal.checked + " seasonal runs and for " + rsum.by_set.recent.reproduced + " of " + rsum.by_set.recent.checked + " recent runs. " + minerNote() + " The miner hashes its own compressed bytes, which are not published (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; wider matrices of settings are in <a href=\"data/hash-matrix/\">data/hash-matrix/</a>). A header that equals the chain does not say the values are untouched.</li>" +
       "<li>Much of the raw gap between Zeus and IFS is already there at the model start hour (lead hour 0): for IFS that hour is its analysis, for Zeus the first hour of its output, and this page does not establish how either is made. IFS is read in its own grid cell and compared with ERA5, and Zeus is trained on ERA5, which favours Zeus when ERA5 is the truth. Compare the lead-hour-0 row with the lead-day rows and use the debiased and same-runs numbers.</li>" +
       smoothLimit() +
       "<li>ERA5 is a reanalysis, not a station measurement, and a grid cell is about 25 km wide. Only 2 m temperature is scored. Few runs and few days stand behind each place, so differences of a few tenths of a degree are within the spread of weather; the intervals show part of that spread, but they resample runs as if independent, runs six hours apart share weather, they hold each offset fixed (the uncertainty of estimating it is not in them), and a place row resamples all runs of the set, including those that do not reach that lead day.</li>" +
@@ -866,17 +876,19 @@
   }
   function keysWord(n) { return plural(n, "key", "keys"); }
   function minerClause(c) {
-    var rs = c.rs, g = minerGroups(rs.by_miner);
-    if (!keyPattern(rs, g)) { return ""; }
+    var rs = c.rs, g = minerGroups(rs.by_miner), first = rs.first_not_reproduced_run;
+    if (!first) { return ""; }
+    var before = " Every checked run before " + runLabel(first) + " reproduces.";
+    if (!rs.reproduced_after_first_failure) { return before + " From then on, no checked run does."; }
     var parts = [];
     if (g.all.length) { parts.push("every checked run of " + keysWord(g.all.length) + " reproduces"); }
-    if (g.none.length) { parts.push("no checked run of " + keysWord(g.none.length) + " reproduces"); }
+    if (g.none.length) { parts.push("no checked run of " + keysWord(g.none.length) + " does"); }
     g.changes.forEach(function (m) {
       var mine = c.rows.filter(function (r) { return r.miner_hotkey === m.miner_hotkey; }), ok = mine.filter(function (r) { return r.recipe_reproduced; }).map(function (r) { return r.run; }), no = mine.filter(function (r) { return !r.recipe_reproduced; }).map(function (r) { return r.run; });
       parts.push(m.split_by_date ? m.miner_short + " reproduces up to " + runLabel(ok.sort().pop()) + " and not from " + runLabel(no.sort()[0]) : m.miner_short + " reproduces in " + m.reproduced + " of " + plural(m.checked, "run", "runs"));
     });
     var last = parts.pop(), list = parts.length ? parts.join(", ") + (parts.length > 1 ? "," : "") + " and " + last : last;
-    return " In these runs it goes with the miner key, not the date: " + list + ".";
+    return before + " From then on, in the same weeks, runs of some miner keys reproduce and runs of others do not: " + list + ".";
   }
   function float16Text(rows) {
     var fails = rows.filter(function (r) { return !r.recipe_reproduced && r.float16_inexact_values !== null && r.float16_inexact_values !== undefined; });
@@ -894,7 +906,7 @@
   }
   function renderReproText(c) {
     var rs = c.rs, n = c.rows.length, bs = rs.by_set, read = c.rows.filter(function (r) { return r.header_equals_chain !== null; }).length, notRead = n - read;
-    var chain = (c.chain === read ? "The hash printed in every checked file that was read" : "The hash printed in the checked file") + " equals the miner\u2019s on-chain commitment" + (c.chain === read ? "" : " for " + c.chain + " of " + read + " checked runs") + (notRead ? " (" + plural(notRead, "spot check was", "spot checks were") + " not read against the chain)" : "") + ".";
+    var chain = (c.chain === read ? "For every one of the " + read + " runs read against the chain, the hash printed in the file equals the miner\u2019s on-chain commitment" : "The hash printed in the file equals the miner\u2019s on-chain commitment for " + c.chain + " of the " + read + " runs read against the chain") + (notRead ? "; the " + plural(notRead, "spot check was", "spot checks were") + " only recompressed" : "") + ".";
     var recipe = "Applying the Zeus team\u2019s published verification recipe (recompress the values, sha256 with the miner hotkey) reproduces the committed hash for " + rs.reproduced + " of " + n + " checked runs." + minerClause(c) +
       " The runs are a sample (the " + bs.seasonal.checked + " weekly seasonal runs, the " + bs.recent.checked + " recent runs" + (bs.check_only.checked ? " and " + bs.check_only.checked + " extra checks" : "") + ") and the cause is not established.";
     $("check-lead").textContent = chain + " " + recipe;

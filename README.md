@@ -209,12 +209,13 @@ only so far; one 1.5 GB file at a time, deleted after reading):
 - recomputes the file hash with the recipe of the Zeus source code
   (`compress_prediction` and `prediction_hash` in the subnet repository) and
   records every attempt. The published file holds the decompressed values,
-  not the miner's compressed bytes. Over the 46 checked runs (24 seasonal, 12 recent and
-  10 spot checks) the recompression reproduces the committed hash for 26, and
-  which runs reproduce goes with the miner key, not the date (per-key counts
-  in `reproduction_summary.by_miner` of `data/overview.json`; `summary.json` and
-  `summary-seasonal.json`, `hash_check`, hold one count per set). The runs are
-  a sample and the cause is not established. For every run
+  not the miner's compressed bytes. The recompression reproduces the committed hash
+  for some checked runs and not for others. The counts (all checked runs, per
+  set and per miner key) and the first run that does not reproduce are in
+  `reproduction_summary` of `data/overview.json`; `summary.json` and
+  `summary-seasonal.json`, `hash_check`, hold one count per set. Miner key and
+  date are confounded in these runs. The runs are a sample and the cause is not
+  established. For every run
   that does not reproduce, the published values are **not tied** to the
   commitment by this project (see "What the hash check proves" in
   `data/README.md`). Wider matrices were run on three runs (`data/hash-matrix/`): on 2026-12-04 06:00 UTC blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread (identical bytes), latitude flipped, lead 0 dropped, and 2 and 64 threads (repeated) matched none; on 2026-10-29 18 other single-thread settings (ZSTD levels 1 to 8, shuffle, no filter, typesize 4, LZ4, LZ4HC, BLOSCLZ, ZLIB and others) matched none; on 2026-06-18, a run that does reproduce, all three blosc2 versions reproduce it.

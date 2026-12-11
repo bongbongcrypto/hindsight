@@ -364,8 +364,11 @@ def reproduction_summary(rows):
             item["split_by_date"] = max(ok) < min(no)
         by_miner.append(item)
     by_miner.sort(key=lambda m: (m["first_run"], m["miner_hotkey"] or ""))
+    first_fail = min(notrep) if notrep else None
     return {"checked_runs": len(rows), "reproduced": len(rep),
             "not_reproduced": len(notrep),
+            "first_not_reproduced_run": first_fail,
+            "reproduced_after_first_failure": sum(1 for r in rep if r > first_fail) if first_fail else 0,
             "date_separates": bool(rep and notrep and max(rep) < min(notrep)),
             "by_miner": by_miner,
             "by_set": by_set}
