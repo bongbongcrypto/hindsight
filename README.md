@@ -8,9 +8,12 @@ Work in progress.
 and `site/app.js`, is a static page: pick one of the 42 places and see how SN18
 Zeus 2 m temperature forecasts held up against ERA5 and against ECMWF IFS by
 lead day, an hourly chart per run, and the on-chain commitment ledger, plus an
-overview of all places, the commitment witness and the sources. Every number
-is computed in the browser from the JSON files in `data/`; there are no
-libraries and no build step. The visual rules are in `DESIGN.md`.
+overview of all places, the commitment witness and the sources. Aggregates
+(headline, map, all-places table, checked-run counts) come from
+`data/overview.json`, which `pipeline/overview.py` builds with the standard
+library from the score, points and observed files and the workflows rebuild;
+everything else is computed in the browser from the JSON files in `data/`.
+There are no libraries and no front-end build step. The visual rules are in `DESIGN.md`.
 
 What the page shows (all numbers computed from the JSON):
 
@@ -30,8 +33,12 @@ What the page shows (all numbers computed from the JSON):
   `data/overview.json`: the hash printed in every checked file equals the
   miner's on-chain commitment, and the recipe reproduces it for 19 of 19
   checked runs up to 2026-10-22 and for 0 of 17 checked runs from 2026-10-29.
-  These are sampled runs; the cause is not established. The values in the
-  failing files are exact float16 values. A commitment to a hash of the
+  These are sampled runs; the cause is not established. The page generates
+  the float16 sentence from the per-run measurement in `data/overview.json`
+  (`float16_inexact_values`, from `grid_and_units` in `runs.json`, counted
+  over the whole stored array): every stored value is exactly a float16 value
+  in all 17 failing runs and in the 19 that reproduce; spot checks are not
+  measured. A commitment to a hash of the
   uncompressed float16 values, or publication of the committed bytes, would
   make every file checkable.
 - A sample selector: the recent set (default), the seasonal set, or both. The
@@ -206,7 +213,7 @@ only so far; one 1.5 GB file at a time, deleted after reading):
   `summary-seasonal.json`, `hash_check`, one count per set). For every run
   that does not reproduce, the published values are **not tied** to the
   commitment by this project (see "What the hash check proves" in
-  `data/README.md`). A last bounded matrix on one run (blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none (`data/hash-matrix/`).
+  `data/README.md`). Wider matrices were run on three runs (`data/hash-matrix/`): on 2026-12-04 06:00 UTC blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread (identical bytes), latitude flipped, lead 0 dropped, and 2 and 64 threads (repeated) matched none; on 2026-10-29 18 other single-thread settings (ZSTD levels 1 to 8, shuffle, no filter, typesize 4, LZ4, LZ4HC, BLOSCLZ, ZLIB and others) matched none; on 2026-06-18, a run that does reproduce, all three blosc2 versions reproduce it.
 
 A run is skipped (not downloaded again) when `data/runs.json` already holds
 it; scores are always rebuilt from the stored values and a fresh ERA5 read, so

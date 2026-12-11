@@ -205,7 +205,7 @@ def set_block(key, summary, scores, places, points, observed):
             "constant_ci": c.get("gap_debiased_c") if c else None,
         },
         "lead_hour_0": {
-            "runs": l0.get("runs"),
+            "runs": l0.get("runs") or len(run_ids),
             "zeus_mae": l0["zeus_mae_c"], "ifs_mae": l0["ifs_mae_c"],
             "raw_gap": l0["ifs_mae_c"] - l0["zeus_mae_c"], "raw_ci": l0_ci.get("gap_c"),
             "deb_gap": sub(l0.get(ki), l0.get(kz)), "deb_ci": l0_ci.get(kg),
@@ -312,7 +312,9 @@ def reproduction_rows(runs, matrix):
             "set": "seasonal" if r.get("set") == "seasonal" else "recent",
             "miner_hotkey": hk, "miner_short": (hk or "")[:8],
             "header_equals_chain": header_equals_chain(r.get("commitment")),
-            "recipe_reproduced": r.get("data_link") == "reproduced",
+            "recipe_reproduced": any(v.get("setting") == "1 thread" and v.get("equals_header")
+                                     for v in (r.get("hash_evidence") or {}).get("variants", [])),
+            "float16_inexact_values": (r.get("grid_and_units") or {}).get("values_not_exact_in_float16"),
             "matrix_recipe_reproduced": any(x["equals_header"] for x in m["recipe"]) if m["recipe"] else None,
             "blosc2_versions": sorted(versions),
             "variants_tried": variants,
@@ -326,6 +328,7 @@ def reproduction_rows(runs, matrix):
             "run": rid, "model_start_utc": run_start(rid), "set": "check_only",
             "miner_hotkey": hk, "miner_short": (hk or "")[:8],
             "header_equals_chain": None,
+            "float16_inexact_values": None,
             "recipe_reproduced": any(x["equals_header"] for x in m["recipe"]),
             "matrix_recipe_reproduced": any(x["equals_header"] for x in m["recipe"]),
             "blosc2_versions": sorted({x["blosc2"] for x in m["recipe"] if x["blosc2"]}),

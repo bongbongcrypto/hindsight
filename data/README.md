@@ -174,11 +174,15 @@ recorded separately:
   byte-identical to the miner's. **For the 12 recent runs it has not
   reproduced a single hash: 0 of 12** (`summary.json`, `hash_check`); for the
   seasonal set it reproduces 19 of 24 (below). The recipe matches the subnet
-  source; the likely reasons are that the compressed bytes depend on the
-  miner's blosc2 build and thread count (here, several threads gave
-  different bytes of equal length from call to call, one thread gave the same
-  bytes every time, and neither matched) and that the miner's compressed bytes
-  are not published. These reasons are not verified. A last bounded matrix on one run (`data/hash-matrix/`: blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread, giving identical bytes in all three; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none; with several threads the bytes differed between repeats. For a run that does not
+  source; the cause is not established. What was tried and did not match, on
+  one recent run (`data/hash-matrix/`): blosc2 4.0.0, 3.12.2 and 4.17.0 on one
+  thread (identical bytes in all three), latitude flipped, lead 0 dropped, and
+  2 and 64 threads (several threads gave different bytes of equal length from
+  call to call). On a seasonal run of 2026-10-29, 18 other single-thread
+  settings (ZSTD levels 1 to 8, shuffle, no filter, typesize 4, LZ4, LZ4HC,
+  BLOSCLZ, ZLIB and others) matched none. On a seasonal run of 2026-06-18,
+  which reproduces, all three blosc2 versions reproduce it. The miner's
+  compressed bytes are not published. For a run that does not
   reproduce, the published values are **not tied** to the commitment, and a
   match would be strong evidence while a mismatch shows nothing either way.
 
@@ -190,9 +194,7 @@ five runs from 2026-10-29 to 2026-11-26 it does not, and neither does any of
 the 12 runs of 2026-12-01 to 2026-12-04. So for those 19 runs the published
 values are byte-for-byte the committed tensor (after float16 conversion and
 compression with the subnet's recipe); for the later runs they are not tied.
-Why the later runs differ was not investigated (a change in how the file is
-written or compressed between 2026-10-22 and 2026-10-29 would fit; not
-verified). The five seasonal runs from 2026-10-29 to 2026-11-26 all come from
+Why the later runs differ is not established. The five seasonal runs from 2026-10-29 to 2026-11-26 all come from
 one miner key, which never reproduced; but another key reproduced in August
 and October and not in December, so not reproducing is not a trait of the
 miner alone.

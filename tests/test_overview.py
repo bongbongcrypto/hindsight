@@ -163,6 +163,18 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(rows[0]["blosc2_versions"], ["3.12.2", "4.17.0"])
 
 
+    def test_multi_thread_match_is_not_the_recipe(self):
+        runs = {"2026010100": {"file": {"name": "x_miner_5ABCDEFGHJKLMN_rank_1.nc"}, "set": "recent",
+                               "data_link": "reproduced", "commitment": {"status": "mismatch"},
+                               "hash_evidence": {"blosc2": "4.0.0", "variants": [
+                                   {"setting": "1 thread", "equals_header": False},
+                                   {"setting": "default threads (2)", "equals_header": True}]}}}
+        rows = OV.reproduction_rows(runs, {})
+        self.assertFalse(rows[0]["recipe_reproduced"])
+        runs["2026010100"]["hash_evidence"]["variants"][0]["equals_header"] = True
+        self.assertTrue(OV.reproduction_rows(runs, {})[0]["recipe_reproduced"])
+
+
 class ReproductionTests(unittest.TestCase):
 
     def test_rows_sorted_and_cover_runs_json(self):

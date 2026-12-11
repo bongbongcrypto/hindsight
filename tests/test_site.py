@@ -100,9 +100,18 @@ class SiteTests(unittest.TestCase):
         text = read("index.html") + read("site/app.js")
         for banned in ("most likely multi-threaded", "tampered", "altered", "fake"):
             self.assertNotIn(banned, text.lower().replace("faker", ""), banned)
+        everything = (text + read("README.md") + read("data/README.md")).lower()
+        for banned in ("multi-thread", "none since", "likely reason", "likely reasons"):
+            self.assertNotIn(banned, everything, banned)
         for link in ("https://github.com/Orpheus-AI/Zeus", "trustless_verification_tutorial.ipynb",
                      "https://huggingface.co/datasets/orpheus-zeus/Zeus-API-forecasts"):
             self.assertIn(link, text)
+
+    def test_hero_table_shows_the_offset_removed_gap(self):
+        js = read("site/app.js")
+        self.assertIn("Offset-removed gap", js)
+        self.assertIn("Raw gap (", js)
+        self.assertIn("hero-place", read("index.html"))
 
     def test_page_files_are_clean(self):
         files = ["index.html", "DESIGN.md", "README.md"] + [
