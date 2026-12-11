@@ -151,6 +151,18 @@ recorded separately:
   the published values are **not tied** to the commitment, and a match would
   be strong evidence while a mismatch shows nothing either way.
 
+**Older runs do reproduce.** In the seasonal set (24 runs, 2026-06-18 to
+2026-11-26) the recompression with blosc2 4.0.0 on one thread gives exactly
+the committed hash for the 19 runs from 2026-06-18 to 2026-10-22 (each also
+has header = chain, commitment 30 to 39 minutes after model start). For the
+five runs from 2026-10-29 to 2026-11-26 it does not, and neither does any of
+the 12 runs of 2026-12-01 to 2026-12-04. So for those 19 runs the published
+values are byte-for-byte the committed tensor (after float16 conversion and
+compression with the subnet's recipe); for the later runs they are not tied.
+Why the later runs differ was not investigated (a change in how the file is
+written or compressed between 2026-10-22 and 2026-10-29 would fit; not
+verified).
+
 A header hash that differs from the chain is the case that would show
 tampering of the header; it turns the workflow red.
 
