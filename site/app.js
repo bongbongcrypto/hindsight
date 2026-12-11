@@ -11,8 +11,9 @@
     constant: { z: "zeus_mae_debiased_c", i: "ifs_mae_debiased_c", g: "gap_debiased_c", inc: "gap_debiased_includes_zero", name: "a constant offset" },
     diurnal: { z: "zeus_mae_debiased_diurnal_c", i: "ifs_mae_debiased_diurnal_c", g: "gap_debiased_diurnal_c", inc: "gap_debiased_diurnal_includes_zero", name: "an offset that depends on the hour of day" }
   };
-  var D = { sets: {}, obsIdx: {}, points: {}, observed: {}, ready: false }; // loaded data
-  var S = { place: null, run: null, sample: "all", showAll: false, sortKey: "name", sortDir: 1, overDay: 1, query: "" };
+  var D = { sets: {}, obsIdx: {}, points: {}, observed: {}, ov: null, smoothReady: false }; // loaded data
+  var Q = {}; // requests in flight or done, by path
+  var S = { place: null, run: null, sample: "recent", showAll: false, sortKey: "name", sortDir: 1, overDay: 1, query: "" };
   var $ = function (id) { return document.getElementById(id); };
 
   function fmt(n, d) { if (n === null || n === undefined || !isFinite(n)) { return "n/a"; }
@@ -26,7 +27,11 @@
   function runDate(r) { return r.slice(0, 4) + "-" + r.slice(4, 6) + "-" + r.slice(6, 8); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function getJSON(path) {
-    return fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.json(); });
+    if (!Q[path]) {
+      Q[path] = fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.json(); });
+      Q[path].catch(function () { delete Q[path]; });
+    }
+    return Q[path];
   }
   function getText(path) {
     return fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.text(); });
@@ -59,15 +64,16 @@
     for (var j = 0; j < rows.length; j++) { if (rows[j].lead_day === day) { return rows[j]; } }
     return null;
   }
-  function placeResult(k, place) { return rowStats(dayRow(k, place, 1), k); }
-  /* one status per place for the map and the text list */
-  function placeStatus(place) {
-    var act = active();
-    var r = act.map(function (k) { return k === "all" ? null : (placeResult(k, place) || {}).cls; });
-    if (act.length === 1) { return r[0] || "unclear"; }
-    if (r[0] === r[1]) { return r[0] || "unclear"; }
-    return "differ";
+  /* aggregated numbers come from data/overview.json; the per-place score files are read only for the chosen place */
+  function ovDay(k, place, day) {
+    var pl = D.ov.sets[k].places[place], r = pl && pl.days[String(day)];
+    if (!r) { return null; }
+    return { z: r.deb_zeus, i: r.deb_ifs, gap: r.deb_gap, ci: r.deb_ci, cls: r.class, rawGap: r.raw_gap, rawCi: r.raw_ci, row: { hours: r.hours, runs: r.runs } };
   }
+  function placeResult(k, place) { return ovDay(k, place, 1); }
+  /* one status per place for the map and the text list */
+  function placeStatus(place) { return D.ov.map_status[place][S.sample] || "unclear"; }
+  function heroSet() { return S.sample === "seasonal" ? "seasonal" : "recent"; }
   function mapSets() { return S.sample === "all" ? SETS : [S.sample]; }
   var STATUS_TEXT = { zeus: "Zeus closer", ifs: "IFS closer", unclear: "undecided", differ: "sets differ" };
 
@@ -75,9 +81,9 @@
   function load() {
     return Promise.all([
       getJSON("data/places.json"), getJSON("data/summary.json"), getJSON("data/summary-seasonal.json"), getJSON("data/runs.json"),
-      getText("data/commitments/index.jsonl")
+      getText("data/commitments/index.jsonl"), getJSON("data/overview.json")
     ]).then(function (r) {
-      D.places = r[0].places; D.runs = r[3].runs;
+      D.places = r[0].places; D.runs = r[3].runs; D.ov = r[5];
       [r[1], r[2]].forEach(function (sm) {
         var k = sm.set === "seasonal" ? "seasonal" : "recent";
         D.sets[k] = { key: k, summary: sm, runIds: sm.runs.slice(), scores: {} };
@@ -88,26 +94,27 @@
       D.byId = {}; D.places.forEach(function (p) { D.byId[p.id] = p; });
     });
   }
-  function loadScores() {
+  /* the score files and the observed series of one place, both sets */
+  function ensurePlace(id) {
     var jobs = [];
     SETS.forEach(function (k) {
       var dir = k === "seasonal" ? "data/scores-seasonal/" : "data/scores/";
-      D.places.forEach(function (p) { jobs.push(getJSON(dir + p.id + ".json").then(function (j) { D.sets[k].scores[p.id] = j; })); });
+      if (!D.sets[k].scores[id]) { jobs.push(getJSON(dir + id + ".json").then(function (j) { D.sets[k].scores[id] = j; })); }
     });
+    jobs.push(ensureObserved(id));
     return Promise.all(jobs);
   }
-  function loadRest() {
-    var jobs = [];
-    D.places.forEach(function (p) {
-      jobs.push(getJSON("data/observed/" + p.id + ".json").then(function (j) {
-        D.observed[p.id] = j; var ix = {}; j.times_utc.forEach(function (t, i) { ix[t] = i; }); D.obsIdx[p.id] = ix;
-      }));
+  function ensureObserved(id) {
+    if (D.observed[id]) { return Promise.resolve(); }
+    return getJSON("data/observed/" + id + ".json").then(function (j) {
+      var ix = {}; j.times_utc.forEach(function (t, i) { ix[t] = i; }); D.obsIdx[id] = ix; D.observed[id] = j;
     });
-    SETS.forEach(function (k) {
-      D.sets[k].runIds.forEach(function (id) { jobs.push(getJSON("data/points/" + id + ".json").then(function (j) { D.points[id] = j; })); });
-    });
-    return Promise.all(jobs);
   }
+  function ensureRun(id) {
+    if (D.points[id]) { return Promise.resolve(); }
+    return getJSON("data/points/" + id + ".json").then(function (j) { D.points[id] = j; });
+  }
+  function placeLoaded(id) { return !!(D.observed[id] && D.sets.recent.scores[id] && D.sets.seasonal.scores[id] && D.points[S.run]); }
 
   /* ---------- derived numbers ---------- */
   function eraEnd() {
@@ -119,18 +126,10 @@
     var i = D.obsIdx[place][t16];
     return i === undefined ? null : D.observed[place].temperature_2m[i];
   }
-  /* lead hour 0 for a place and a set: raw error at the model start hour over every run with an observation */
+  /* lead hour 0 for a place and a set: raw error at the model start hour over every run with an observation (data/overview.json) */
   function leadZero(place, k) {
-    var z = 0, f = 0, n = 0, zc = 0;
-    D.sets[k].runIds.forEach(function (id) {
-      var pt = D.points[id], o = obsAt(place, pt.model_start_utc.slice(0, 16));
-      var zv = pt.zeus[place][0], iv = pt.ifs[place][0];
-      if (o === null || zv === null || iv === null) { return; }
-      var ze = Math.abs(zv - o), ie = Math.abs(iv - o);
-      z += ze; f += ie; n++;
-      if (ze < ie) { zc++; }
-    });
-    return n ? { runs: n, hours: n, zeus: z / n, ifs: f / n, zeusCloser: zc / n } : null;
+    var l = D.ov.sets[k].places[place].lead_hour_0;
+    return l ? { runs: l.runs, hours: l.runs, zeus: l.zeus_mae, ifs: l.ifs_mae, zeusCloser: l.zeus_closer_share } : null;
   }
   /* mean over the common run set of a set, by lead day, with the main debiased variant of that set */
   function commonSet(place, k) {
@@ -197,8 +196,7 @@
   }
   function verdictSet(k) {
     var s = D.sets[k], r = s.summary.by_lead_day[0], st = rowStats(r, k), v = VAR[s.variant], c = r.ci90, n = D.places.length;
-    var cnt = { zeus: 0, ifs: 0, unclear: 0 };
-    D.places.forEach(function (p) { var q = placeResult(k, p.id); cnt[q && q.cls ? q.cls : "unclear"]++; });
+    var cnt = D.ov.sets[k].verdict.day1_counts;
     var l0 = s.summary.lead_hour_0, l0raw = l0.ifs_mae_c - l0.zeus_mae_c, diurnal = s.variant === "diurnal";
     var gap = diurnal ? st.gap : st.rawGap, ci = diurnal ? st.ci : st.rawCi;
     var cls = diurnal ? st.cls : classify(gap, ci, c ? c.gap_includes_zero : null);
@@ -230,9 +228,51 @@
     h += '<details class="vdet"><summary>Gap under other offset choices, and at lead hour 0</summary><ul>' + parts.map(function (x) { return x.sub; }).join("") + '</ul><p class="small">The intervals resample whole runs as if independent, but runs six hours apart share weather, so they are narrower than they should be.</p></details>';
     $("verdict").innerHTML = h;
   }
+  /* the first screen: one sentence, three figures, in plain words; numbers from data/overview.json */
+  function renderHero() {
+    var k = heroSet(), v = D.ov.sets[k].verdict, d1 = v.day1, l0 = v.lead_hour_0, hl = v.headline, ids = D.sets[k].runIds;
+    var diurnal = v.variant === "diurnal", gap = hl.gap, cls = hl.class;
+    var lead = cls === "zeus" ? "Zeus was closer to the observed weather than ECMWF IFS by " + fmt(gap) + " \u00b0C"
+      : cls === "ifs" ? "ECMWF IFS was closer to the observed weather than Zeus by " + fmt(-gap) + " \u00b0C"
+      : "Zeus and ECMWF IFS could not be told apart (gap " + sgn(gap) + " \u00b0C, the 90% interval includes 0)";
+    var basis = diurnal ? " once each model\u2019s offset that depends on the hour of day is removed" : " on raw errors";
+    $("hero-verdict").innerHTML = "<p>At lead day 1, over " + v.places + " places and the " + SETNAME[k].toLowerCase() + " (" + plural(ids.length, "run", "runs") + ", " + nw(runDate(ids[0])) + " to " + nw(runDate(ids[ids.length - 1])) + "), " + esc(lead) + basis + ".</p>";
+    var figs = [
+      ["Day 1, raw gap", d1.raw_gap, d1.raw_ci],
+      ["Lead hour 0, raw gap", l0.raw_gap, l0.raw_ci],
+      [diurnal ? "Day 1, offset removed" : "Day 1, constant offset removed", d1.deb_gap, d1.deb_ci]
+    ];
+    $("hero-figs").innerHTML = figs.map(function (f) {
+      return '<li><span class="fl">' + esc(f[0]) + '</span><span class="fv">' + sgn(f[1]) + ' <small>\u00b0C</small></span><span class="fs">90%: ' + ciText(f[2]) + "</span></li>";
+    }).join("");
+    var early = l0.raw_gap >= 0.5 * d1.raw_gap ? " The raw gap is already " + sgn(l0.raw_gap) + " \u00b0C at lead hour 0, before any forecasting, so read the raw figure with that in mind." : "";
+    $("hero-note").textContent = "Gap = IFS error minus Zeus error against ERA5; plus means Zeus was closer." + early + (S.sample === "all" ? " Both sets are selected: this block shows the recent set, the sections below show both." : "");
+  }
+  function renderPlaceSelect() {
+    $("place-select").innerHTML = REGIONS.map(function (rg) {
+      var list = D.places.filter(function (p) { return p.continent === rg; });
+      return list.length ? '<optgroup label="' + esc(rg) + '">' + list.map(function (p) { return '<option value="' + p.id + '">' + esc(placeLabel(p)) + "</option>"; }).join("") + "</optgroup>" : "";
+    }).join("");
+    $("place-select").value = S.place;
+  }
+  function renderHeroChart() {
+    var k = heroSet(), p = D.byId[S.place], box = $("hero-chart");
+    if (!D.sets[k].scores[S.place]) {
+      box.innerHTML = '<p class="small">Loading the chart for ' + esc(p.name) + ".</p>"; $("hero-table").innerHTML = ""; $("hero-legend").innerHTML = ""; return;
+    }
+    var w = Math.floor(box.clientWidth || 600), lz = leadZero(S.place, k), lc = leadChart(S.place, k, lz, w, w < 520 ? 220 : 270);
+    box.innerHTML = lc.html;
+    $("hero-legend").innerHTML = Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]);
+    $("hero-cap").textContent = placeLabel(p) + ", " + setTitle(k) + ". Mean absolute error against ERA5, by lead day; lead hour 0 is drawn apart from the lead-day line.";
+    var rows = rowsFor(S.place, k);
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Values behind the chart, scrollable table"><table><caption>' + esc(placeLabel(p)) + ", " + esc(setTitle(k)) + ". Mean absolute error in degrees Celsius.</caption><thead><tr><th class=\"l\" scope=\"col\">Lead</th><th scope=\"col\" class=\"zeus\">Zeus</th><th scope=\"col\">IFS</th><th scope=\"col\">Gap</th></tr></thead><tbody>";
+    if (lz) { h += '<tr class="h0"><th scope="row">Lead hour 0</th><td class="zeus">' + fmt(lz.zeus) + "</td><td>" + fmt(lz.ifs) + "</td><td>" + sgn(lz.ifs - lz.zeus) + "</td></tr>"; }
+    rows.forEach(function (r) { h += '<tr><th scope="row">Day ' + r.lead_day + '</th><td class="zeus">' + fmt(r.zeus_mae_c) + "</td><td>" + fmt(r.ifs_mae_c) + "</td><td>" + sgn(r.ifs_mae_c - r.zeus_mae_c) + "</td></tr>"; });
+    $("hero-table").innerHTML = h + "</tbody></table></div>";
+  }
   function renderSampler() {
     var all = D.sets.recent.runIds.length + D.sets.seasonal.runIds.length;
-    var labels = { all: "Both sets (" + all + " runs)", recent: "Recent set (" + D.sets.recent.runIds.length + ")", seasonal: "Seasonal set (" + D.sets.seasonal.runIds.length + ")" };
+    var labels = { all: "Both (" + all + ")", recent: "Recent (" + D.sets.recent.runIds.length + ")", seasonal: "Seasonal (" + D.sets.seasonal.runIds.length + ")" };
     Array.prototype.forEach.call(document.querySelectorAll(".sampler button"), function (b) {
       var key = b.getAttribute("data-sample"); b.textContent = labels[key]; b.setAttribute("aria-pressed", key === S.sample ? "true" : "false");
     });
@@ -295,7 +335,7 @@
     D.places.forEach(function (p) {
       var x = +X(p.longitude).toFixed(1), y = +Y(p.latitude).toFixed(1), cur = p.id === S.place, st = placeStatus(p.id);
       g += '<a href="?place=' + p.id + '" data-place="' + p.id + '" tabindex="-1" aria-label="' + esc(placeLabel(p) + ": " + STATUS_TEXT[st]) + '"' + (cur ? ' aria-current="true"' : "") + '><title>' + esc(placeLabel(p) + ": " + STATUS_TEXT[st]) +
-        '</title><circle class="hit" cx="' + x + '" cy="' + y + '" r="10"/>' + (cur ? '<circle class="ring" cx="' + x + '" cy="' + y + '" r="8"/>' : "") + dotShape(st, x, y) + "</a>";
+        '</title><circle class="hit" cx="' + x + '" cy="' + y + '" r="13"/>' + (cur ? '<circle class="ring" cx="' + x + '" cy="' + y + '" r="8"/>' : "") + dotShape(st, x, y) + "</a>";
       if (cur) {
         var right = x < W - 90;
         sel = '<text class="lbl" x="' + (right ? x + 11 : x - 11) + '" y="' + (y + 4) + '" text-anchor="' + (right ? "start" : "end") + '">' + esc(p.name) + "</text>";
@@ -368,7 +408,7 @@
     }
     return h;
   }
-  function leadChart(place, k, lz, width) {
+  function leadChart(place, k, lz, width, height) {
     var rows = rowsFor(place, k), z = [], f = [], z0 = [], f0 = [], ticks = [], many = rows.length > 8;
     if (lz) { z0.push([0, lz.zeus]); f0.push([0, lz.ifs]); ticks.push({ v: 0, l1: "h0", l2: many ? "" : plural(lz.runs, "run", "runs") }); }
     rows.forEach(function (r) {
@@ -378,7 +418,7 @@
     var last = rows.length ? rows[rows.length - 1].lead_day : 1;
     var parts = rows.map(function (r) { return "Day " + r.lead_day + ": Zeus " + fmt(r.zeus_mae_c) + ", IFS " + fmt(r.ifs_mae_c); });
     var label = esc(SETNAME[k]) + ", " + plural(D.sets[k].runIds.length, "run", "runs") + ". Mean absolute error in degrees Celsius by lead. " + (lz ? "Lead hour 0: Zeus " + fmt(lz.zeus) + ", IFS " + fmt(lz.ifs) + ". " : "") + parts.join("; ") + ". Lead hour 0 is a single hour and is drawn apart from the lead-day line.";
-    var c = Charts.lineChart({ width: width, height: 260, twoLine: !many, xDomain: [-0.4, last + 0.4], yZero: true, xTicks: ticks,
+    var c = Charts.lineChart({ width: width, height: height || 260, twoLine: !many, xDomain: [-0.4, last + 0.4], yZero: true, xTicks: ticks,
       series: [{ cls: "ifs", pts: f, markers: !many }, { cls: "zeus", pts: z, markers: !many }, { cls: "ifs", pts: f0, markers: true, noline: true }, { cls: "zeus", pts: z0, markers: true, noline: true }], yUnit: "°C", label: label });
     return { html: c.svg, label: label };
   }
@@ -515,16 +555,6 @@
     return "<dl class=\"kv\">" + rows.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd" + (x[2] ? ' class="hash"' : "") + ">" + esc(x[1]) + "</dd>"; }).join("") + "</dl>";
   }
 
-  function renderNow() {
-    var p = D.byId[S.place];
-    var parts = active().map(function (k) {
-      var st = placeResult(k, S.place);
-      if (!st) { return ""; }
-      var w = st.cls === "zeus" ? "Zeus closer" : st.cls === "ifs" ? "IFS closer" : "undecided, the interval includes 0";
-      return SETNAME[k].toLowerCase() + ": " + w + ", gap " + sgn(st.gap) + " " + ciText(st.ci) + " °C";
-    }).filter(Boolean);
-    $("now").innerHTML = "Now showing " + esc(placeLabel(p)) + ". Lead day 1, " + esc(parts.join("; ")) + '. <a href="#panel">Jump to the results for ' + esc(p.name) + ".</a>";
-  }
   function renderPanel() {
     var p = D.byId[S.place], panel = $("place-panel"), w = Math.floor(panel.clientWidth || 720);
     var html = '<h2 id="h-panel">' + esc(placeLabel(p)) + "</h2>" +
@@ -537,7 +567,8 @@
       html += '<h4 class="setname">' + esc(setTitle(k)) + "</h4>" +
         (lz ? '<p>At the model start hour (lead hour 0) the error at this place is ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS (" + plural(lz.runs, "run", "runs") + "); " + (lz.zeus < lz.ifs ? "Zeus starts ahead" : lz.ifs < lz.zeus ? "IFS starts ahead" : "the two start level") + ". Read the lead-day rows against that starting point.</p>" : "") +
         leadTable(S.place, k, lz) +
-        '<figure><div class="chart" id="lead-chart-' + k + '">' + lc.html + "</div>" + Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) + "<figcaption>" + lc.label + "</figcaption></figure>";
+        (k === heroSet() ? '<p class="small">The chart for this set is at the top of the page.</p>' :
+          '<figure><div class="chart" id="lead-chart-' + k + '">' + lc.html + "</div>" + Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) + "<figcaption>" + lc.label + "</figcaption></figure>");
     });
     html += "<h3>The same runs for every lead day</h3>";
     active().forEach(function (k) { html += '<h4 class="setname">' + esc(setTitle(k)) + "</h4>" + commonTable(S.place, k); });
@@ -548,7 +579,7 @@
       '<div id="hourly-box"></div>' +
       "<h3>Run ledger</h3><p>Each run is one miner's forecast file. Each miner put a hash of its own forecast bytes on chain about half an hour after the model start, and the ledger shows when, whether the hash printed in the published file equals it, and whether recompressing the published values gives that hash again.</p>" +
       '<div id="ledger-sum">' + ledgerSummary() + '</div><div id="ledger-box">' + ledger(S.place) + '</div><div id="detail-box"></div>';
-    panel.innerHTML = html; renderNow();
+    panel.innerHTML = html;
     $("run-sel").addEventListener("change", function (e) { setRun(e.target.value, true); });
     $("ledger-box").addEventListener("click", function (e) { var b = e.target.closest("button[data-run]"); if (b) { setRun(b.getAttribute("data-run"), true); } });
     Array.prototype.forEach.call(panel.querySelectorAll("button[data-toggle-rows]"), function (b) {
@@ -560,6 +591,7 @@
     renderRun();
   }
   function renderRun() {
+    if (!D.points[S.run] || !D.observed[S.place]) { return; }
     var w = Math.floor($("place-panel").clientWidth || 720);
     var hr = renderHourly(S.place, S.run, w);
     $("hourly-box").innerHTML = '<p class="table-note scorenote">' + esc(hr.note) + "</p>" + '<figure><div class="chart" id="hourly-chart">' + hr.svg + "</div>" +
@@ -578,18 +610,16 @@
   /* ---------- overview ---------- */
   function overviewDays() {
     var days = {};
-    active().forEach(function (k) {
-      D.sets[k].summary.by_lead_day.forEach(function (r) { if (r.lead_day <= MAXDAY && r.runs >= (D.sets[k].summary.min_runs_shown_by_default || 3)) { days[r.lead_day] = true; } });
-    });
+    active().forEach(function (k) { D.ov.sets[k].lead_days.forEach(function (d) { if (d <= MAXDAY) { days[d] = true; } }); });
     return Object.keys(days).map(Number).sort(function (a, b) { return a - b; });
   }
   function overviewRows(k) {
     return D.places.map(function (p) {
-      var row = dayRow(k, p.id, S.overDay), lz = leadZero(p.id, k), g0 = lz ? lz.ifs - lz.zeus : null;
+      var pl = D.ov.sets[k].places[p.id], row = pl.days[String(S.overDay)], lz = pl.lead_hour_0, g0 = lz ? lz.gap : null;
       var okRow = row && row.runs >= (D.sets[k].summary.min_runs_shown_by_default || 3);
       if (!okRow) { return { p: p, name: p.name, zeus: null, ifs: null, gap: null, gapDeb: null, gap0: g0, runs: row ? row.runs : 0, st: null }; }
-      var st = rowStats(row, k);
-      return { p: p, name: p.name, zeus: row.zeus_mae_c, ifs: row.ifs_mae_c, gap: st.rawGap, gapDeb: st.gap, gap0: g0, runs: row.runs, st: st };
+      var st = ovDay(k, p.id, S.overDay);
+      return { p: p, name: p.name, zeus: row.zeus_mae, ifs: row.ifs_mae, gap: st.rawGap, gapDeb: st.gap, gap0: g0, runs: row.runs, st: st };
     });
   }
   function renderOverview() {
@@ -664,7 +694,7 @@
     return out;
   }
   function smoothLimit() {
-    if (!D.ready) { return ""; }
+    if (!D.smoothReady) { return "<li>Smoother forecasts score better on mean absolute error as the lead grows. The figures behind this statement come from the hourly values of every seasonal run at every place; they are loaded and computed when this section is opened.</li>"; }
     var f = smoothFacts();
     if (f.length < 2) { return ""; }
     var last = f[f.length - 1];
@@ -676,6 +706,11 @@
     ids.forEach(function (id) { var r = D.runs[id], k = r.miner_hotkey; m[k] = m[k] || { rep: 0, not: 0 }; m[k][r.recomputed_equals_header ? "rep" : "not"]++; });
     var keys = Object.keys(m), mixed = keys.filter(function (k) { return m[k].rep && m[k].not; }).length, never = keys.filter(function (k) { return !m[k].rep; }).length;
     return keys.length + " miner keys appear among the " + ids.length + " runs; " + mixed + " of them reproduced in some runs and not in others, so not reproducing is not a trait of the miner alone, and " + never + " never reproduced.";
+  }
+  function loadSmooth() {
+    var jobs = D.places.map(function (p) { return ensureObserved(p.id); });
+    D.sets.seasonal.runIds.forEach(function (id) { jobs.push(ensureRun(id)); });
+    return Promise.all(jobs).then(function () { D.smoothReady = true; renderLimits(); });
   }
   function renderLimits() {
     var all = Object.keys(D.runs), f = hashFacts(all), ids = {}, nmin = Infinity, nmax = -Infinity;
@@ -717,6 +752,98 @@
     $("witness-body").innerHTML = h + "</tbody></table></div>";
   }
 
+  /* ---------- can anyone check these files ---------- */
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var DAY = 86400000;
+  function reproChecks() {
+    var rows = D.ov.reproduction, rs = D.ov.reproduction_summary, last = rs.last_reproduced_run, first = rs.first_not_reproduced_after_last_reproduced;
+    var upTo = rows.filter(function (r) { return r.run <= last; }), from = first ? rows.filter(function (r) { return r.run >= first; }) : [];
+    var cnt = function (a, key) { return a.filter(function (r) { return r[key]; }).length; };
+    return { rows: rows, rs: rs, last: last, first: first, upTo: upTo, from: from,
+      upToRep: cnt(upTo, "recipe_reproduced"), fromRep: cnt(from, "recipe_reproduced"), chain: cnt(rows, "header_equals_chain") };
+  }
+  function reproWord(r) { return r.recipe_reproduced ? "reproduced" : "not reproduced"; }
+  function chainWord(r) { return r.header_equals_chain === true ? "equals the chain commitment" : r.header_equals_chain === false ? "differs from the chain commitment" : "not read"; }
+  function renderRepro() {
+    var c = reproChecks(), rows = c.rows, box = $("repro-chart");
+    if (!rows.length) { box.innerHTML = '<p class="small">No checked runs in data/overview.json.</p>'; return; }
+    var W = Math.max(300, Math.floor(box.clientWidth || 640)), narrow = W < 520;
+    var times = rows.map(function (r) { return Date.parse(r.model_start_utc); });
+    var d0 = new Date(Math.min.apply(null, times)), t0 = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
+    var recent = rows.filter(function (r) { return r.set === "recent"; });
+    var zs = recent.length ? Math.floor(Math.min.apply(null, recent.map(function (r) { return Date.parse(r.model_start_utc); })) / DAY) * DAY : null;
+    var tEnd = Math.ceil((Math.max.apply(null, times) + 1) / DAY) * DAY;
+    var xl = 8, xr = W - 8, brk = zs === null ? 0 : 14, pw = xr - xl - brk, wB = zs === null ? 0 : pw * (narrow ? 0.3 : 0.2), wA = pw - wB;
+    var endA = zs === null ? tEnd : zs;
+    if (zs === null) { var de = new Date(tEnd); endA = Date.UTC(de.getUTCFullYear(), de.getUTCMonth() + 1, 1); }
+    function X(t) { return t < endA || zs === null ? xl + (t - t0) / (endA - t0) * wA : xl + wA + brk + (t - zs) / (tEnd - zs) * wB; }
+    var lanes = [["seasonal", "Seasonal set"], ["recent", "Recent set"]];
+    if (rows.some(function (r) { return r.set === "check_only"; })) { lanes.push(["check_only", "Spot checks outside both sets"]); }
+    lanes.push(["chain", "Header hash equals the chain commitment"]);
+    var rowH = 38, top = 4, H = top + lanes.length * rowH + 26, ay = top + lanes.length * rowH;
+    var g = "";
+    // grid and ticks
+    var ticks = [];
+    for (var m = t0; m < endA; ) { ticks.push([m, MONTHS[new Date(m).getUTCMonth()]]); var dm = new Date(m); m = Date.UTC(dm.getUTCFullYear(), dm.getUTCMonth() + 1, 1); }
+    if (zs !== null) { for (var d = zs, i = 1; d < tEnd; d += DAY, i++) { ticks.push([d, i === 1 ? MONTHS[new Date(d).getUTCMonth()] + " " + new Date(d).getUTCDate() : String(new Date(d).getUTCDate())]); } }
+    ticks.forEach(function (tk) {
+      var x = X(tk[0]).toFixed(1);
+      g += '<line class="gr" x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + ay + '"/><text x="' + x + '" y="' + (ay + 16) + '" text-anchor="' + (tk[0] === t0 ? "start" : "middle") + '">' + esc(tk[1]) + "</text>";
+    });
+    g += '<path class="ax" d="M' + xl + " " + ay + "H" + (xl + wA) + '"/>';
+    if (zs !== null) {
+      var bx = xl + wA + brk / 2;
+      g += '<path class="ax" d="M' + (xl + wA + brk) + " " + ay + "H" + xr + '"/><path class="ax" d="M' + (bx - 5) + " " + (ay + 4) + "l4 -8M" + (bx + 1) + " " + (ay + 4) + 'l4 -8"/>';
+    }
+    var sz = narrow ? 5 : 8;
+    lanes.forEach(function (ln, li) {
+      var y0 = top + li * rowH, cy = y0 + 26;
+      g += '<text x="' + xl + '" y="' + (y0 + 12) + '">' + esc(ln[1]) + (ln[0] === "chain" ? "" : ", " + plural(rows.filter(function (r) { return r.set === ln[0]; }).length, "run", "runs")) + "</text>";
+      rows.forEach(function (r) {
+        var x = X(Date.parse(r.model_start_utc)), yes = r.recipe_reproduced, tip = "Run " + runLabel(r.run) + " (" + r.set.replace("_", " ") + " set), miner " + r.miner_short + ": recipe " + reproWord(r) + "; header hash " + chainWord(r);
+        if (ln[0] === "chain") {
+          var ch = r.header_equals_chain, cls = ch === true ? "h-yes" : "h-no";
+          g += "<g><title>" + esc(tip) + "</title>" + (ch === null ? '<circle class="h-no" cx="' + x.toFixed(1) + '" cy="' + cy + '" r="2"/>' : '<rect class="' + cls + '" x="' + (x - 1.5).toFixed(1) + '" y="' + (cy - 7) + '" width="3" height="14"/>') + "</g>";
+          return;
+        }
+        if (r.set !== ln[0]) { return; }
+        var cl = yes ? "m-yes" : "m-no", sh;
+        if (r.set === "seasonal") { sh = '<circle class="' + cl + '" cx="' + x.toFixed(1) + '" cy="' + cy + '" r="' + (sz / 2 + 1.5) + '"/>'; }
+        else if (r.set === "recent") { sh = '<rect class="' + cl + '" x="' + (x - sz / 2).toFixed(1) + '" y="' + (cy - sz / 2) + '" width="' + sz + '" height="' + sz + '"/>'; }
+        else { sh = '<path class="' + cl + '" d="M' + x.toFixed(1) + " " + (cy - 6) + "l6 11h-12z"+ '"/>'; }
+        g += "<g><title>" + esc(tip) + "</title>" + sh + "</g>";
+      });
+    });
+    var rs = c.rs;
+    var label = "Strip of " + rows.length + " checked runs from " + MONTHS[new Date(t0).getUTCMonth()] + " to " + MONTHS[new Date(tEnd - 1).getUTCMonth()] + ". The recipe reproduces the committed hash for " + rs.reproduced + " and does not for " + rs.not_reproduced + ". Header hash equals the chain commitment for " + c.chain + " of " + rows.length + ". The table below lists every run.";
+    box.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(label) + '">' + g + "</svg>";
+    var sw = function (inner) { return '<svg class="chart" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">' + inner + "</svg>"; };
+    $("repro-legend").innerHTML = [
+      [sw('<circle class="m-yes" cx="7" cy="7" r="5"/>'), "filled: the recipe reproduces the committed hash"],
+      [sw('<circle class="m-no" cx="7" cy="7" r="5"/>'), "hollow: it does not"],
+      [sw('<circle class="m-yes" cx="4" cy="7" r="3.5"/><rect class="m-yes" x="8" y="3.5" width="5.5" height="7"/>'), "circle: seasonal set; square: recent set" + (lanes.length > 3 ? "; triangle: spot check" : "")],
+      [sw('<rect class="h-yes" x="5.5" y="1" width="3" height="12"/>'), "tick row: header hash equals the chain commitment"]
+    ].map(function (it) { return "<li>" + it[0] + "<span>" + esc(it[1]) + "</span></li>"; }).join("");
+    var brkTxt = zs === null ? "" : " The time axis is linear from " + MONTHS[new Date(t0).getUTCMonth()] + " to " + runDate(runIdOf(zs)) + " and then broken: the right part spreads the " + plural(Math.round((tEnd - zs) / DAY), "day", "days") + " of the recent set so that each of its runs has its own mark.";
+    box.insertAdjacentHTML("beforeend", '<p class="small repro-note">' + esc(brkTxt.trim()) + "</p>");
+    renderReproText(c);
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Checked runs, scrollable table"><table><caption>Every checked run, newest first.</caption><thead><tr><th class="l" scope="col">Run start</th><th class="l" scope="col">Set</th><th class="l" scope="col">Recipe reproduces the hash</th><th class="l" scope="col">Header hash vs chain</th><th class="l" scope="col">Miner</th></tr></thead><tbody>';
+    rows.slice().reverse().forEach(function (r) {
+      h += '<tr><th scope="row">' + runLabel(r.run) + '</th><td class="l">' + esc(r.set.replace("_", " ")) + '</td><td class="l">' + (r.recipe_reproduced ? "yes" : "no") + '</td><td class="l">' + (r.header_equals_chain === true ? "equal" : r.header_equals_chain === false ? "differs" : "not read") + '</td><td class="l">' + esc(r.miner_short) + "</td></tr>";
+    });
+    $("repro-table").innerHTML = h + "</tbody></table></div>";
+  }
+  function runIdOf(t) { var d = new Date(t).toISOString(); return d.slice(0, 4) + d.slice(5, 7) + d.slice(8, 10) + d.slice(11, 13); }
+  function renderReproText(c) {
+    var rs = c.rs, n = c.rows.length, bs = rs.by_set;
+    var chain = c.chain === n ? "The hash printed in every checked file equals the miner’s on-chain commitment." : "The hash printed in the checked file equals the miner’s on-chain commitment for " + c.chain + " of " + n + " checked runs.";
+    var recipe = "Applying the Zeus team’s published verification recipe (recompress the values, sha256 with the miner hotkey) reproduces that hash for " + c.upToRep + " of " + c.upTo.length + " checked runs up to " + runDate(c.last) + (c.first ? ", and for " + c.fromRep + " of " + c.from.length + " checked runs from " + runDate(c.first) : "") + ".";
+    $("check-lead").textContent = chain + " " + recipe;
+    var sampled = "These are sampled runs, not every run: " + plural(bs.seasonal.checked, "seasonal run", "seasonal runs") + " (the weekly 00 UTC runs; " + bs.seasonal.reproduced + " reproduce, " + bs.seasonal.not_reproduced + " do not) and the " + plural(bs.recent.checked, "run", "runs") + " of the four-day recent set (" + bs.recent.reproduced + " reproduce)" + (bs.check_only.checked ? ", and " + plural(bs.check_only.checked, "spot check", "spot checks") + " outside both sets" : "") + ". The cause is not established. The values in the failing files are exact float16 values.";
+    var fix = "What would make every file checkable: a commitment to a hash of the uncompressed float16 values, or publication of the committed bytes.";
+    $("check-text").innerHTML = "<p>" + esc(sampled) + "</p><p>" + esc(fix) + '</p><p class="small">Recipe sources: <a href="https://github.com/Orpheus-AI/Zeus">github.com/Orpheus-AI/Zeus</a> (zeus/utils/compression.py) and the dataset’s trustless_verification_tutorial.ipynb on <a href="https://huggingface.co/datasets/orpheus-zeus/Zeus-API-forecasts">huggingface.co/datasets/orpheus-zeus/Zeus-API-forecasts</a>. Per-run results and the settings tried: <a href="data/overview.json">data/overview.json</a>, <a href="data/runs.json">data/runs.json</a> and <a href="data/hash-matrix/2026120406.json">data/hash-matrix/</a>.</p>';
+  }
+
   /* ---------- state and routing ---------- */
   function defaultRun() {
     var ids = D.sets[active()[0]].runIds, best = ids[ids.length - 1], bh = -1;
@@ -725,44 +852,57 @@
   }
   function setRun(run, push) {
     if (!D.runs[run] || activeRunIds().indexOf(run) < 0) { run = defaultRun(); }
-    S.run = run; renderRun(); if (push) { writeUrl(true); }
+    ensureRun(run).then(function () { S.run = run; renderRun(); if (push) { writeUrl(true); } }).catch(showError);
   }
   function writeUrl(replace) {
-    var q = "?place=" + S.place + (S.sample !== "all" ? "&sample=" + S.sample : "") + (S.run !== defaultRun() ? "&run=" + S.run : "");
+    var q = "?place=" + S.place + (S.sample !== "recent" ? "&sample=" + S.sample : "") + (S.run !== defaultRun() ? "&run=" + S.run : "");
     history[replace ? "replaceState" : "pushState"](null, "", q);
   }
+  function showError(err) {
+    $("status").innerHTML = '<span class="err">Could not load the data files: ' + esc(err.message) + ". Serve the repository root over HTTP, for example with python -m http.server.</span>";
+    $("numbers-details").open = true;
+  }
+  /* read the files of the chosen place and run, then draw the chart and the place panel */
+  function loadPlace(opts) {
+    var id = S.place, run = S.run;
+    renderHeroChart();
+    if (!placeLoaded(id)) { $("place-panel").innerHTML = '<p class="small">Loading the data for ' + esc(D.byId[id].name) + ".</p>"; }
+    return Promise.all([ensurePlace(id), ensureRun(run)]).then(function () {
+      if (S.place !== id || S.run !== run) { return; }
+      renderHeroChart(); renderPanel();
+      if (opts && opts.focus) { var h = $("h-panel"); h.setAttribute("tabindex", "-1"); h.focus(); h.scrollIntoView({ block: "start" }); }
+    }).catch(showError);
+  }
   function renderSample() {
-    renderSampler(); renderVerdict(); renderMapLegend(); renderMap();
-    if (D.ready) { renderOverview(); renderPanel(); }
+    renderSampler(); renderHero(); renderVerdict(); renderMapLegend(); renderMap(); renderOverview();
   }
   function setSample(s, opts) {
     opts = opts || {};
-    if (SETS.indexOf(s) < 0 && s !== "all") { s = "all"; }
+    if (SETS.indexOf(s) < 0 && s !== "all") { s = "recent"; }
     S.sample = s; S.showAll = false;
     if (!S.run || activeRunIds().indexOf(S.run) < 0) { S.run = defaultRun(); }
-    renderSample();
+    renderSample(); loadPlace();
     if (opts.url !== false) { writeUrl(true); }
   }
   function setPlace(id, opts) {
     opts = opts || {};
     if (!D.byId[id]) { id = DEFAULT_PLACE; }
-    S.place = id; renderGroups(); renderMap();
-    if (D.ready) { renderPanel(); } else { renderNow(); }
+    S.place = id; $("place-select").value = id; renderGroups(); renderMap();
     document.title = placeLabel(D.byId[id]) + " | Hindsight: SN18 Zeus forecasts against observed weather";
     if (opts.url !== false) { writeUrl(opts.replace); }
-    if (opts.focus && D.ready) { var h = $("h-panel"); h.setAttribute("tabindex", "-1"); h.focus(); h.scrollIntoView({ block: "start" }); }
+    return loadPlace(opts);
   }
   function fromUrl() {
     var q = new URLSearchParams(location.search), pl = q.get("place"), run = q.get("run"), sm = q.get("sample");
-    S.sample = SETS.indexOf(sm) >= 0 ? sm : "all";
+    S.sample = sm === "all" || SETS.indexOf(sm) >= 0 ? sm : "recent";
     S.run = run && D.runs[run] && activeRunIds().indexOf(run) >= 0 ? run : defaultRun();
     var known = pl && D.byId[pl];
-    renderSampler(); renderVerdict(); renderMapLegend();
-    setPlace(known ? pl : DEFAULT_PLACE, { url: false });
-    if (D.ready) { renderOverview(); }
+    renderSampler(); renderHero(); renderVerdict(); renderMapLegend(); renderOverview();
+    var done = setPlace(known ? pl : DEFAULT_PLACE, { url: false });
     if (pl && !known) {
       $("status").insertAdjacentHTML("beforeend", " The place \"" + esc(pl) + "\" is not one of the presets, so " + esc(D.byId[DEFAULT_PLACE].name) + " is shown.");
     }
+    return done;
   }
 
   function bind() {
@@ -775,6 +915,7 @@
     $("place-groups").addEventListener("click", pick);
     $("map").addEventListener("click", pick);
     $("over-table").addEventListener("click", pick);
+    $("place-select").addEventListener("change", function (e) { setPlace(e.target.value); });
     document.querySelector(".sampler").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-sample]");
       if (b) { setSample(b.getAttribute("data-sample")); var nb = document.querySelector('.sampler button[data-sample="' + b.getAttribute("data-sample") + '"]'); if (nb) { nb.focus(); } }
@@ -786,28 +927,26 @@
         if (hit) { setPlace(hit.id, { focus: true }); }
       }
     });
+    $("limits-details").addEventListener("toggle", function () {
+      if ($("limits-details").open && !D.smoothReady) { loadSmooth().catch(showError); }
+    });
     window.addEventListener("popstate", fromUrl);
-    var t = null, lastW = $("place-panel").clientWidth;
+    var t = null, lastW = $("hero-chart").clientWidth + "/" + $("place-panel").clientWidth;
     window.addEventListener("resize", function () {
       clearTimeout(t);
       t = setTimeout(function () {
-        var w = $("place-panel").clientWidth;
-        if (w !== lastW) { lastW = w; renderMap(); if (D.ready) { var pos = window.scrollY; renderPanel(); window.scrollTo(0, pos); } }
+        var w = $("hero-chart").clientWidth + "/" + $("place-panel").clientWidth;
+        if (w !== lastW) {
+          lastW = w; renderMap(); renderRepro(); renderHeroChart();
+          if (placeLoaded(S.place)) { var pos = window.scrollY; renderPanel(); window.scrollTo(0, pos); }
+        }
       }, 150);
     });
   }
 
   load().then(function () {
-    renderLimits(); renderWitness(); renderSampler(); renderStatus();
-    $("verdict").innerHTML = "<p>Loading the place scores for the verdict.</p>";
-    return loadScores();
-  }).then(function () {
-    initOverview(); bind(); fromUrl();
-    $("now").textContent = "Loading observations and forecast values.";
-    return loadRest();
-  }).then(function () {
-    D.ready = true; renderOverview(); renderPanel(); renderLimits();
-  }).catch(function (err) {
-    $("status").innerHTML = '<span class="err">Could not load the data files: ' + esc(err.message) + ". Serve the repository root over HTTP, for example with python -m http.server.</span>";
-  });
+    renderLimits(); renderWitness(); renderSampler(); renderStatus(); renderPlaceSelect(); renderRepro();
+    initOverview(); bind();
+    return fromUrl();
+  }).catch(showError);
 })();

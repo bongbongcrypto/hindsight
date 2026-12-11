@@ -76,6 +76,34 @@ class SiteTests(unittest.TestCase):
             for d in ("scores", "observed"):
                 self.assertTrue(os.path.exists(os.path.join(ROOT, "data", d, p["id"] + ".json")))
 
+    def test_page_loads_overview_json(self):
+        js = read("site/app.js")
+        self.assertIn('"data/overview.json"', js)
+        # the per-place score files are read one place at a time, never in a loop over all places
+        self.assertNotRegex(js, r"D\.places\.forEach\([^)]*\{[^}]*scores")
+
+    def test_first_section_has_the_place_picker(self):
+        html = read("index.html")
+        first = html.index('<section id="hero"')
+        end = html.index("</section>", first)
+        hero = html[first:end]
+        self.assertIn('<select id="place-select"', hero)
+        self.assertIn('for="place-select"', hero)
+        self.assertIn('id="hero-chart"', hero)
+        self.assertIn('id="hero-verdict"', hero)
+        self.assertIn('id="hero-figs"', hero)
+        # the check section follows the place panel
+        self.assertLess(html.index('id="panel"'), html.index('id="check"'))
+        self.assertIn("Can anyone check these files?", html)
+
+    def test_check_section_wording(self):
+        text = read("index.html") + read("site/app.js")
+        for banned in ("most likely multi-threaded", "tampered", "altered", "fake"):
+            self.assertNotIn(banned, text.lower().replace("faker", ""), banned)
+        for link in ("https://github.com/Orpheus-AI/Zeus", "trustless_verification_tutorial.ipynb",
+                     "https://huggingface.co/datasets/orpheus-zeus/Zeus-API-forecasts"):
+            self.assertIn(link, text)
+
     def test_page_files_are_clean(self):
         files = ["index.html", "DESIGN.md", "README.md"] + [
             os.path.relpath(f, ROOT) for f in glob.glob(os.path.join(ROOT, "site", "*"))]

@@ -11,28 +11,60 @@
 <link rel="stylesheet" href="site/style.css">
 </head>
 <body>
-<a class="skip" href="#panel">Skip to the results for the chosen place</a>
+<a class="skip" href="#hero">Skip to the headline and the place picker</a>
 <div class="page">
 <header class="mast">
   <div class="mast-bar"><b>Hindsight</b><span>SN18 Zeus, 2 m temperature, observation log</span></div>
-  <h1>How Zeus temperature forecasts held up, place by place</h1>
-  <div class="sampler" role="group" aria-labelledby="sample-l">
-    <span id="sample-l">Sample</span>
-    <button type="button" data-sample="all" aria-pressed="true">Both sets</button>
-    <button type="button" data-sample="recent" aria-pressed="false">Recent set</button>
-    <button type="button" data-sample="seasonal" aria-pressed="false">Seasonal set</button>
-  </div>
-  <p class="small" id="sample-note"></p>
-  <div class="verdict" id="verdict" aria-live="polite"><p>Loading the verdict from the JSON files.</p></div>
-  <p class="lede">Pick a place to see how Bittensor subnet 18 (Zeus) 2 m temperature forecasts compared with the weather observed afterwards (ERA5) and with the free ECMWF IFS forecast, by lead day. Each run also lists what its miner committed on chain.</p>
-  <p class="status" id="status" role="status">Loading data files.</p>
-  <p class="now" id="now"></p>
   <noscript><p class="err">This page draws its tables and charts with JavaScript from the JSON files in the data folder. The same files are in the repository.</p></noscript>
 </header>
 
 <main id="main">
+<section id="hero" class="hero" aria-labelledby="h-hero">
+  <h1 id="h-hero">How Zeus temperature forecasts held up</h1>
+  <div class="hero-grid">
+    <div class="hero-text">
+      <div class="verdict hero-verdict" id="hero-verdict" aria-live="polite"><p>Loading the headline from data/overview.json.</p></div>
+      <ul class="figs" id="hero-figs" aria-label="Headline gaps, in degrees Celsius"></ul>
+      <p class="small figs-note" id="hero-note"></p>
+      <div class="hero-tools">
+        <div class="tool-place">
+          <label for="place-select">Place</label>
+          <select id="place-select" aria-describedby="hero-cap"><option>Loading places</option></select>
+        </div>
+        <div class="sampler" role="group" aria-labelledby="sample-l">
+          <span id="sample-l">Sample</span>
+          <button type="button" data-sample="recent" aria-pressed="true">Recent</button>
+          <button type="button" data-sample="seasonal" aria-pressed="false">Seasonal</button>
+          <button type="button" data-sample="all" aria-pressed="false">Both</button>
+        </div>
+      </div>
+    </div>
+    <figure class="hero-chart">
+      <div class="chart" id="hero-chart"><p class="small">Loading the chart.</p></div>
+      <div id="hero-legend"></div>
+      <figcaption id="hero-cap" class="small"></figcaption>
+      <details id="hero-table-box"><summary>Values behind the chart</summary><div id="hero-table"></div></details>
+    </figure>
+  </div>
+</section>
+
+<section id="panel" aria-labelledby="h-panel" tabindex="-1">
+  <div id="place-panel"><p class="small">Loading the place data.</p></div>
+</section>
+
+<section id="check" aria-labelledby="h-check">
+  <h2 id="h-check">Can anyone check these files?</h2>
+  <p id="check-lead">Loading the checked runs from data/overview.json.</p>
+  <figure>
+    <div class="chart" id="repro-chart"></div>
+    <ul class="legend repro-legend" id="repro-legend"></ul>
+  </figure>
+  <div id="check-text"></div>
+  <details><summary>Every checked run as a table</summary><div id="repro-table"></div></details>
+</section>
+
 <section id="place" aria-labelledby="h-place">
-  <h2 id="h-place">Choose a place</h2>
+  <h2 id="h-place">Map and list of places</h2>
   <p><span id="place-count">The preset places</span> are spread over all continents. The values are for the nearest 0.25 degree grid cell, not for the city point.</p>
   <div class="picker">
     <div>
@@ -46,13 +78,9 @@
       <ul class="legend map-legend" id="map-legend"></ul>
       <p class="small" id="map-note"></p>
       <details id="map-text"><summary>The same result as text, by place</summary><div id="map-text-body"></div></details>
-      <p class="small">Equirectangular map, no tiles. Rules every 30 degrees of latitude and longitude. Each dot is a link to that place; the same places are listed in the picker, which is the keyboard route.</p>
+      <p class="small">Equirectangular map, no tiles. Rules every 30 degrees of latitude and longitude. Each dot is a link to that place; the place picker at the top and the list on the left give the same choices, which is the keyboard route.</p>
     </div>
   </div>
-</section>
-
-<section id="panel" aria-labelledby="h-panel" tabindex="-1">
-  <div id="place-panel"><p class="small">Loading the place data.</p></div>
 </section>
 
 <section id="overview" aria-labelledby="h-over">
@@ -62,6 +90,16 @@
     <div><label for="over-day">Lead day</label><select id="over-day"></select></div>
   </div>
   <div id="over-table"><p class="small">Loading the place tables.</p></div>
+</section>
+
+<section id="numbers" aria-labelledby="h-numbers">
+  <h2 id="h-numbers">Numbers in full</h2>
+  <details id="numbers-details"><summary>The statistical notes behind the headline figures</summary>
+    <p class="lede">Pick a place to see how Bittensor subnet 18 (Zeus) 2 m temperature forecasts compared with the weather observed afterwards (ERA5) and with the free ECMWF IFS forecast, by lead day. Each run also lists what its miner committed on chain.</p>
+    <p class="small" id="sample-note"></p>
+    <div class="verdict" id="verdict"></div>
+    <p class="status" id="status" role="status">Loading data files.</p>
+  </details>
 </section>
 
 <section id="limits" aria-labelledby="h-limits">
