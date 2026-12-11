@@ -282,8 +282,8 @@
     var sc = D.scores[place], scored = {}, hc = D.summary.hash_check, src = {};
     sc.runs.forEach(function (r) { scored[r.run] = r.scored_hours; });
     D.runIds.forEach(function (id) { var k = D.runs[id].commitment.source; src[k] = (src[k] || 0) + 1; });
-    var h = '<p class="ledger-sum">Across all ' + hc.runs + " runs: header hash equals the chain commitment for " + hc.header_matches_chain + " of " + hc.runs + " (read from the " +
-      Object.keys(src).map(function (k) { return src[k] + " " + k; }).join(", ") + "); published values reproduce the hash for " + hc.published_values_reproduce_hash + " of " + hc.runs + ".</p>";
+    var h = '<p class="ledger-sum">Across all ' + hc.runs + " runs: header hash equals the chain commitment for " + hc.header_matches_chain + " of " + hc.runs + " (" +
+      Object.keys(src).map(function (k) { return (src[k] === hc.runs ? "all read" : src[k] + " read") + " from the " + k; }).join(", ") + "); published values reproduce the hash for " + hc.published_values_reproduce_hash + " of " + hc.runs + ".</p>";
     h += '<div class="scroll" role="region" tabindex="0" aria-label="Run ledger, scrollable table"><table class="stack"><caption>One row per Zeus run, newest first. Select a run to draw it above; miner hotkey and source are in the details below.</caption><thead><tr><th class="l" scope="col">Run start</th><th scope="col">Commitment block</th><th scope="col">Minutes after model start</th>' +
       '<th scope="col">Header hash equals chain</th><th scope="col">Published values reproduce hash</th><th scope="col">Scored hours here</th></tr></thead><tbody>';
     D.runIds.slice().reverse().forEach(function (id) {
