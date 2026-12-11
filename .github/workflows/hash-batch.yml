@@ -1,0 +1,100 @@
+name: hash-batch
+
+# Manual: apply the published Zeus recipe (blosc2 4.0.0, one thread) to a
+# list of published runs and record whether the recomputed hash equals the
+# header hash. Used to tell whether the reproduction boundary follows the
+# date or the miner. One result per run: data/hash-matrix/<run>-single.json.
+# Shares the concurrency group with score-runs and hash-matrix so pushes
+# never overlap.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "comma-separated run ids YYYYMMDDHH, at most 10"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: score-runs
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    # The job pushes to main, so it only ever runs from main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      RUNS: ${{ inputs.runs }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Install blosc2 4.0.0 (the subnet pin) and h5py
+        run: |
+          set -eu
+          python3 -m venv "$RUNNER_TEMP/v400"
+          "$RUNNER_TEMP/v400/bin/python" -m pip install --quiet \
+            --require-hashes --only-binary :all: --no-deps \
+            -r pipeline/requirements.txt
+
+      - name: Recompute each run
+        timeout-minutes: 50
+        run: |
+          set -eu
+          case "${RUNS}" in ""|*[!0-9,]*) echo "bad run list"; exit 2;; esac
+          py="$RUNNER_TEMP/v400/bin/python"
+          n=0
+          failed=""
+          for run in $(printf '%s' "${RUNS}" | tr ',' ' '); do
+            case "$run" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "bad run id"; exit 2;; esac
+            n=$((n + 1))
+            if [ "$n" -gt 10 ]; then echo "more than 10 runs"; exit 2; fi
+            w="$RUNNER_TEMP/w-$run"
+            mkdir -p "$w"
+            if "$py" -I pipeline/hash_matrix.py prepare --data data --work "$w" --run "$run" \
+               && "$py" -I pipeline/hash_matrix.py compress --work "$w" \
+                    --out "$w/part-4.0.0.json" --plan single --budget-min 6 \
+               && "$py" -I pipeline/hash_matrix.py merge --work "$w" \
+                    --data-out data/hash-matrix --suffix=-single "$w/part-4.0.0.json"; then
+              echo "done $run"
+            else
+              echo "::warning::run $run did not finish"
+              failed="$failed $run"
+            fi
+            rm -rf "$w"
+          done
+          echo "runs that did not finish:${failed:- none}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git add data/hash-matrix
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: hash batch result"
+          b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$b64"
+          gitauth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $b64" "$@"; }
+          for attempt in 1 2 3 4; do
+            if gitauth push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+            gitauth pull --rebase origin main
+          done
+          echo "::error::could not push the results"
+          exit 1
