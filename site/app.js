@@ -231,13 +231,15 @@
   /* the first screen: one sentence, three figures, in plain words; numbers from data/overview.json */
   function renderHero() {
     var k = heroSet(), v = D.ov.sets[k].verdict, d1 = v.day1, l0 = v.lead_hour_0, hl = v.headline, ids = D.sets[k].runIds;
-    var diurnal = v.variant === "diurnal", gap = hl.gap, cls = hl.class;
+    /* both sets: day 1 and lead hour 0 compared on the same offset-removed measure */
+    var diurnal = v.variant === "diurnal", hasDeb = d1.deb_gap !== null && d1.deb_gap !== undefined;
+    var gap = hasDeb ? d1.deb_gap : hl.gap, cls = hasDeb && d1.deb_class ? d1.deb_class : hl.class;
     var U = "\u00a0\u00b0C";
     var lead = cls === "zeus" ? "Zeus was closer to ERA5, the reanalysis used as the observed weather, than ECMWF IFS by " + fmt(gap) + U
       : cls === "ifs" ? "ECMWF IFS was closer to ERA5, the reanalysis used as the observed weather, than Zeus by " + fmt(-gap) + U
       : "Zeus and ECMWF IFS could not be told apart against ERA5, the reanalysis used as the observed weather (gap " + sgn(gap) + U + ", the 90% interval includes 0)";
     var basis;
-    if (diurnal) {
+    if (hasDeb) {
       var l0d = l0.deb_gap, cmp = "";
       if (l0d !== null && l0d !== undefined) {
         if (cls !== "zeus" || l0d <= 0) { cmp = ", against " + sgn(l0d) + U + " at the model start hour (lead hour 0)"; }
@@ -245,13 +247,13 @@
         else if (gap < l0d) { cmp = ", no larger than the " + sgn(l0d) + U + " it already has at the model start hour (lead hour 0)"; }
         else { cmp = ", more than the " + sgn(l0d) + U + " at the model start hour (lead hour 0)"; }
       }
-      basis = " once each model\u2019s offset that depends on the hour of day is removed" + cmp;
+      basis = (diurnal ? " once each model\u2019s offset that depends on the hour of day is removed" : " once each model\u2019s constant offset is removed") + cmp;
     } else {
       basis = " on raw errors" + (cls === "zeus" && l0.raw_gap >= d1.raw_gap ? ", no more than the " + sgn(l0.raw_gap) + U + " gap already present at lead hour 0" : "");
     }
     $("hero-verdict").innerHTML = "<p>At lead day 1, over " + v.places + " places and the " + SETNAME[k].toLowerCase() + " (" + plural(ids.length, "run", "runs") + ", " + nw(runDate(ids[0])) + " to " + nw(runDate(ids[ids.length - 1])) + "), " + esc(lead) + basis + ".</p>";
     var off = diurnal ? "offset removed" : "constant offset removed";
-    var figs = diurnal ? [
+    var figs = hasDeb ? [
       ["Day 1, " + off, d1.deb_gap, d1.deb_ci],
       ["Lead hour 0, " + off, l0.deb_gap, l0.deb_ci],
       ["Day 1, raw gap", d1.raw_gap, d1.raw_ci]
@@ -264,7 +266,7 @@
       return '<li><span class="fl">' + esc(f[0]) + '</span><span class="fv">' + sgn(f[1]) + ' <small>\u00b0C</small></span><span class="fs"><span class="nw">' + ciText(f[2]) + "</span></span></li>";
     }).join("");
     var share = l0.raw_gap > 0 && l0.deb_gap !== null && l0.deb_gap !== undefined ? (l0.raw_gap - l0.deb_gap) / l0.raw_gap : null;
-    $("figs-raw0").textContent = !diurnal || share === null ? "" : " Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + (share > 0.5 ? ", mostly the offset between the IFS grid cell and ERA5." : ", of which " + sgn(l0.raw_gap - l0.deb_gap) + U + " goes when each model\u2019s offset is removed.");
+    $("figs-raw0").textContent = !hasDeb || share === null ? "" : " Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + (share > 0.5 ? ", mostly the offset between the IFS grid cell and ERA5." : ", of which " + sgn(l0.raw_gap - l0.deb_gap) + U + " goes when each model\u2019s offset is removed.");
     var other = k === "seasonal" ? "recent" : "seasonal", ov = D.ov.sets[other].verdict, oids = D.sets[other].runIds;
     var ovar = ov.variant === "diurnal" ? "an offset that depends on the hour of day" : "a constant offset";
     $("hero-set2").textContent = !oids.length ? "" : SETNAME[other] + (other === "seasonal" ? " (" + oids.length + " weekly 00 UTC runs, " : " (" + plural(oids.length, "run", "runs") + ", ") + runDate(oids[0]) + " to " + runDate(oids[oids.length - 1]) + "): day 1 gap " + sgn(ov.day1.deb_gap) + " " + ciText(ov.day1.deb_ci) + " with " + ovar + " removed" + (ov.lead_hour_0 && ov.lead_hour_0.deb_gap !== null && ov.lead_hour_0.deb_gap !== undefined ? ", " + sgn(ov.lead_hour_0.deb_gap) + " at lead hour 0 with the same offset removed" : "") + ".";
