@@ -1,0 +1,317 @@
+{
+ "any_variant_matches": false,
+ "file": "2026120406-2026121906-S1_miner_5EEhp6EEBEGesYcD92mNTpEPLYnZ2PSWDMiBTm1to9oXazBD_rank_1.nc",
+ "file_sha256": "219bf1af7243fe10175db19d5fb922f49e6b81f300558b9a20b2fa5f6ac50964",
+ "header_prediction_hash": "9ab4aa2d3a3ca985383c641bb9a9c59f72266347ae610be4edbbac8dcbf879b7",
+ "recipe_source": "Orpheus-AI/Zeus commit f4d7826a",
+ "run": "2026120406",
+ "stored": {
+  "latitude_first": -90.0,
+  "latitude_last": 90.0,
+  "stored_dtype": "float32",
+  "stored_shape": [
+   361,
+   721,
+   1440
+  ]
+ },
+ "versions": [
+  {
+   "blosc2": "3.12.2",
+   "cpu_count": 2,
+   "determinism_repeats": {},
+   "matches": [],
+   "not_run": [
+    {
+     "variant": "lat_flipped_no_lead0, 1 thread, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 2 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 4 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 8 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 16 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 32 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 64 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 2 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 4 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 8 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 16 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 32 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 64 threads, rep 2",
+     "why": "time budget"
+    }
+   ],
+   "numpy": "2.5.5",
+   "results": [
+    {
+     "array": "as_stored",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 133822770,
+     "compressed_sha256": "efbc2e26cd1d24e260594ec54dd08551d7a70495aacc1d5ded612a30b4131bc7",
+     "equals_header": false,
+     "hash": "bfda0a5924aaea6aedeabbde6f33df26cc79655111f09ef1c57acf5789c74b93",
+     "rep": 1,
+     "seconds": 129.7,
+     "threads": 1,
+     "variant": "as_stored, 1 thread, rep 1"
+    },
+    {
+     "array": "lat_flipped",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 134051483,
+     "compressed_sha256": "3ef0a23562fc01347cf1744f895e61c33b878658c0033b536e22686ec03d19c3",
+     "equals_header": false,
+     "hash": "55b2faaf3141f881e58f3d8b53df98ff21da766fde33b8948bcf6b185a21b1ed",
+     "rep": 1,
+     "seconds": 130.3,
+     "threads": 1,
+     "variant": "lat_flipped, 1 thread, rep 1"
+    },
+    {
+     "array": "no_lead0",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 133424039,
+     "compressed_sha256": "c254449c4665c33ca7a67d0ebb3dbd190abd4ecb66014c831438ceedd2dcac28",
+     "equals_header": false,
+     "hash": "ba2c81aafb1389695cdfaa962e741b3ab6b4002653b54321742fa5f7e69cf799",
+     "rep": 1,
+     "seconds": 128.3,
+     "threads": 1,
+     "variant": "no_lead0, 1 thread, rep 1"
+    }
+   ]
+  },
+  {
+   "blosc2": "4.0.0",
+   "cpu_count": 2,
+   "determinism_repeats": {},
+   "matches": [],
+   "not_run": [
+    {
+     "variant": "lat_flipped_no_lead0, 1 thread, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 2 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 4 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 8 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 16 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 32 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 64 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 2 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 4 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 8 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 16 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 32 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 64 threads, rep 2",
+     "why": "time budget"
+    }
+   ],
+   "numpy": "2.5.5",
+   "results": [
+    {
+     "array": "as_stored",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 133822770,
+     "compressed_sha256": "efbc2e26cd1d24e260594ec54dd08551d7a70495aacc1d5ded612a30b4131bc7",
+     "equals_header": false,
+     "hash": "bfda0a5924aaea6aedeabbde6f33df26cc79655111f09ef1c57acf5789c74b93",
+     "rep": 1,
+     "seconds": 130.4,
+     "threads": 1,
+     "variant": "as_stored, 1 thread, rep 1"
+    },
+    {
+     "array": "lat_flipped",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 134051483,
+     "compressed_sha256": "3ef0a23562fc01347cf1744f895e61c33b878658c0033b536e22686ec03d19c3",
+     "equals_header": false,
+     "hash": "55b2faaf3141f881e58f3d8b53df98ff21da766fde33b8948bcf6b185a21b1ed",
+     "rep": 1,
+     "seconds": 127.4,
+     "threads": 1,
+     "variant": "lat_flipped, 1 thread, rep 1"
+    },
+    {
+     "array": "no_lead0",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 133424039,
+     "compressed_sha256": "c254449c4665c33ca7a67d0ebb3dbd190abd4ecb66014c831438ceedd2dcac28",
+     "equals_header": false,
+     "hash": "ba2c81aafb1389695cdfaa962e741b3ab6b4002653b54321742fa5f7e69cf799",
+     "rep": 1,
+     "seconds": 127.6,
+     "threads": 1,
+     "variant": "no_lead0, 1 thread, rep 1"
+    }
+   ]
+  },
+  {
+   "blosc2": "4.17.0",
+   "cpu_count": 2,
+   "determinism_repeats": {},
+   "matches": [],
+   "not_run": [
+    {
+     "variant": "lat_flipped_no_lead0, 1 thread, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 2 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 4 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 8 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 16 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 32 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 64 threads, rep 1",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 2 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 4 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 8 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 16 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 32 threads, rep 2",
+     "why": "time budget"
+    },
+    {
+     "variant": "as_stored, 64 threads, rep 2",
+     "why": "time budget"
+    }
+   ],
+   "numpy": "2.5.5",
+   "results": [
+    {
+     "array": "as_stored",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 133822770,
+     "compressed_sha256": "efbc2e26cd1d24e260594ec54dd08551d7a70495aacc1d5ded612a30b4131bc7",
+     "equals_header": false,
+     "hash": "bfda0a5924aaea6aedeabbde6f33df26cc79655111f09ef1c57acf5789c74b93",
+     "rep": 1,
+     "seconds": 125.3,
+     "threads": 1,
+     "variant": "as_stored, 1 thread, rep 1"
+    },
+    {
+     "array": "lat_flipped",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 134051483,
+     "compressed_sha256": "3ef0a23562fc01347cf1744f895e61c33b878658c0033b536e22686ec03d19c3",
+     "equals_header": false,
+     "hash": "55b2faaf3141f881e58f3d8b53df98ff21da766fde33b8948bcf6b185a21b1ed",
+     "rep": 1,
+     "seconds": 124.9,
+     "threads": 1,
+     "variant": "lat_flipped, 1 thread, rep 1"
+    },
+    {
+     "array": "no_lead0",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 133424039,
+     "compressed_sha256": "c254449c4665c33ca7a67d0ebb3dbd190abd4ecb66014c831438ceedd2dcac28",
+     "equals_header": false,
+     "hash": "ba2c81aafb1389695cdfaa962e741b3ab6b4002653b54321742fa5f7e69cf799",
+     "rep": 1,
+     "seconds": 125.0,
+     "threads": 1,
+     "variant": "no_lead0, 1 thread, rep 1"
+    }
+   ]
+  }
+ ]
+}
