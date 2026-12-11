@@ -1190,6 +1190,1007 @@
    "set": "seasonal",
    "variable": "2m_temperature"
   },
+  "2026091700": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-09-17T00:30:12Z",
+    "equals_header": true,
+    "equals_recomputed": true,
+    "header_hash": "f26a2cf3d3356405556327c0399d34a714e348c14b32c47488dcbbece8638ad5",
+    "minutes_after_model_start": 30.2,
+    "on_chain_hash": "f26a2cf3d3356405556327c0399d34a714e348c14b32c47488dcbbece8638ad5",
+    "read_block": 9083800,
+    "read_block_hash": "25f9620ac34418902a251a48c8968d255d26c88f0064865f4d4aee67dd25d438",
+    "set_at_block": 9083800,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "1f3cd77fee312e2fdad3405a6a23e268fcdadc4ef2c79d5b174dbb073f618815",
+    "name": "2026091700-2026100200-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "path": "2m_temperature/2026091700/2026091700-2026100200-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "sha256": "1f3cd77fee312e2fdad3405a6a23e268fcdadc4ef2c79d5b174dbb073f618815",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 293.2, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "322ac23b1f7e5976ef67c1abb3e6eb38c42bd87b9091bff2ceafa1627098296b",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 140693382,
+      "equals_header": true,
+      "hash": "f26a2cf3d3356405556327c0399d34a714e348c14b32c47488dcbbece8638ad5",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9083800,
+    "prediction_hash": "f26a2cf3d3356405556327c0399d34a714e348c14b32c47488dcbbece8638ad5"
+   },
+   "miner_hotkey": "5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy",
+   "model_start_utc": "2026-09-17T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": true,
+   "recomputed_hash": "f26a2cf3d3356405556327c0399d34a714e348c14b32c47488dcbbece8638ad5",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026091700",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.77,
+    "median_mae_lon_plus_180_c": 4.686,
+    "median_mae_mirrored_lat_c": 11.318,
+    "median_mae_true_c": 0.799,
+    "places_in_phase_test": 29,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 26.057
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026092400": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-09-24T00:30:12Z",
+    "equals_header": true,
+    "equals_recomputed": true,
+    "header_hash": "ce6c65ddce2b46e6259b35cfa70576fc689a7e13588785aadb72953d28e9f66c",
+    "minutes_after_model_start": 30.2,
+    "on_chain_hash": "ce6c65ddce2b46e6259b35cfa70576fc689a7e13588785aadb72953d28e9f66c",
+    "read_block": 9133939,
+    "read_block_hash": "056985f0d093f0b3d856237a4d409a12e0dc14512f5acda76aee8f6a731fae26",
+    "set_at_block": 9133939,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "877c112360779188e4c279e2ac5ef9594d527db63c365192e7c45e04f8784624",
+    "name": "2026092400-2026100900-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "path": "2m_temperature/2026092400/2026092400-2026100900-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "sha256": "877c112360779188e4c279e2ac5ef9594d527db63c365192e7c45e04f8784624",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 292.2, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "1a8a00e4b5923ce2f65a1532d8935960bb2a81c1b0b441b48db8fb0d42e311f2",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 135197417,
+      "equals_header": true,
+      "hash": "ce6c65ddce2b46e6259b35cfa70576fc689a7e13588785aadb72953d28e9f66c",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9133939,
+    "prediction_hash": "ce6c65ddce2b46e6259b35cfa70576fc689a7e13588785aadb72953d28e9f66c"
+   },
+   "miner_hotkey": "5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy",
+   "model_start_utc": "2026-09-24T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": true,
+   "recomputed_hash": "ce6c65ddce2b46e6259b35cfa70576fc689a7e13588785aadb72953d28e9f66c",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026092400",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.82,
+    "median_mae_lon_plus_180_c": 4.735,
+    "median_mae_mirrored_lat_c": 9.675,
+    "median_mae_true_c": 0.908,
+    "places_in_phase_test": 28,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 28.177
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026100100": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-10-01T00:39:00Z",
+    "equals_header": true,
+    "equals_recomputed": true,
+    "header_hash": "7f66e422a8a4b9b5fd28e96c1d8dcb50126f024068e123ecc303b6db72266d45",
+    "minutes_after_model_start": 39.0,
+    "on_chain_hash": "7f66e422a8a4b9b5fd28e96c1d8dcb50126f024068e123ecc303b6db72266d45",
+    "read_block": 9184382,
+    "read_block_hash": "246363a5ccb48c77baacd6b4006b50476a31d77020c71d1213378d3edf2205bc",
+    "set_at_block": 9184382,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "982f390ef0a7fc69c4d682a6de59779fdb676d69b6624b2477b1ba47bb348982",
+    "name": "2026100100-2026101600-S1_miner_5CnqnXiLxkTWiXfYkub4CheZFZgbodFmvUjWKnNJyBxPuinx_rank_1.nc",
+    "path": "2m_temperature/2026100100/2026100100-2026101600-S1_miner_5CnqnXiLxkTWiXfYkub4CheZFZgbodFmvUjWKnNJyBxPuinx_rank_1.nc",
+    "sha256": "982f390ef0a7fc69c4d682a6de59779fdb676d69b6624b2477b1ba47bb348982",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 291.8, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "1b56050176f983b21b529c82f2973845e65339cab2cf679de83a486f8d3ea4a6",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 133164477,
+      "equals_header": true,
+      "hash": "7f66e422a8a4b9b5fd28e96c1d8dcb50126f024068e123ecc303b6db72266d45",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9184382,
+    "prediction_hash": "7f66e422a8a4b9b5fd28e96c1d8dcb50126f024068e123ecc303b6db72266d45"
+   },
+   "miner_hotkey": "5CnqnXiLxkTWiXfYkub4CheZFZgbodFmvUjWKnNJyBxPuinx",
+   "model_start_utc": "2026-10-01T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": true,
+   "recomputed_hash": "7f66e422a8a4b9b5fd28e96c1d8dcb50126f024068e123ecc303b6db72266d45",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026100100",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.72,
+    "median_mae_lon_plus_180_c": 4.335,
+    "median_mae_mirrored_lat_c": 9.168,
+    "median_mae_true_c": 0.985,
+    "places_in_phase_test": 29,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 28.021
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026100800": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-10-08T00:30:12Z",
+    "equals_header": true,
+    "equals_recomputed": true,
+    "header_hash": "337d56f81df0c7c6ae93e44659186bff470e24e12d2f1626c5fd6c5173dca181",
+    "minutes_after_model_start": 30.2,
+    "on_chain_hash": "337d56f81df0c7c6ae93e44659186bff470e24e12d2f1626c5fd6c5173dca181",
+    "read_block": 9234738,
+    "read_block_hash": "5054c1a339b78d20e1da9210b9d2dcaf4c1c2daa33d2710e628750a816ac5966",
+    "set_at_block": 9234738,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "74eaf4af98db62aeddf12b166ad54ae243c7b5f0644ed19524ec6b2b55dccedb",
+    "name": "2026100800-2026102300-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "path": "2m_temperature/2026100800/2026100800-2026102300-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "sha256": "74eaf4af98db62aeddf12b166ad54ae243c7b5f0644ed19524ec6b2b55dccedb",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 291.2, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "fdc2f496ad98eaf494801066f4d15d6488bc7b3b5971eeb3897a8c068ad2439d",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 142703207,
+      "equals_header": true,
+      "hash": "337d56f81df0c7c6ae93e44659186bff470e24e12d2f1626c5fd6c5173dca181",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9234738,
+    "prediction_hash": "337d56f81df0c7c6ae93e44659186bff470e24e12d2f1626c5fd6c5173dca181"
+   },
+   "miner_hotkey": "5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy",
+   "model_start_utc": "2026-10-08T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": true,
+   "recomputed_hash": "337d56f81df0c7c6ae93e44659186bff470e24e12d2f1626c5fd6c5173dca181",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026100800",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.9,
+    "median_mae_lon_plus_180_c": 4.258,
+    "median_mae_mirrored_lat_c": 7.679,
+    "median_mae_true_c": 0.863,
+    "places_in_phase_test": 28,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 0.976,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 36.266
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026101500": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-10-15T00:30:12Z",
+    "equals_header": true,
+    "equals_recomputed": true,
+    "header_hash": "101b0fca00e9c5bc4c6d84ef9d8186a083b8befd87fc42199272fad1a31ba97a",
+    "minutes_after_model_start": 30.2,
+    "on_chain_hash": "101b0fca00e9c5bc4c6d84ef9d8186a083b8befd87fc42199272fad1a31ba97a",
+    "read_block": 9285133,
+    "read_block_hash": "ab558a16c7e016b5dd0a437a8e89b9f6dbbca05a40ca76b29b5ca999cb79c1ba",
+    "set_at_block": 9285133,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "844666400e6e9e169d24368ee2909a48963437c9b2f466b512eca7829dfdf57e",
+    "name": "2026101500-2026103000-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "path": "2m_temperature/2026101500/2026101500-2026103000-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "sha256": "844666400e6e9e169d24368ee2909a48963437c9b2f466b512eca7829dfdf57e",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 290.5, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "b9cb8cdcc9af1bcd543ec332482dd872293f2e70ee545ee28d7d8b0b5ed316c9",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 143769547,
+      "equals_header": true,
+      "hash": "101b0fca00e9c5bc4c6d84ef9d8186a083b8befd87fc42199272fad1a31ba97a",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9285133,
+    "prediction_hash": "101b0fca00e9c5bc4c6d84ef9d8186a083b8befd87fc42199272fad1a31ba97a"
+   },
+   "miner_hotkey": "5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy",
+   "model_start_utc": "2026-10-15T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": true,
+   "recomputed_hash": "101b0fca00e9c5bc4c6d84ef9d8186a083b8befd87fc42199272fad1a31ba97a",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026101500",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.88,
+    "median_mae_lon_plus_180_c": 4.295,
+    "median_mae_mirrored_lat_c": 7.289,
+    "median_mae_true_c": 0.87,
+    "places_in_phase_test": 29,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 26.542
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026102200": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-10-22T00:30:12Z",
+    "equals_header": true,
+    "equals_recomputed": true,
+    "header_hash": "7ae167639ac5a70cbcf62198fa62acedd644c1c89fd43e3660a9faf939af9a6d",
+    "minutes_after_model_start": 30.2,
+    "on_chain_hash": "7ae167639ac5a70cbcf62198fa62acedd644c1c89fd43e3660a9faf939af9a6d",
+    "read_block": 9335452,
+    "read_block_hash": "63a009f6b21fa41cd0b2f2c902d67e19d5b421029e33e1c25b3563b848e160b9",
+    "set_at_block": 9335452,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "c92ba50533d9b6c807e29e4a0afaff23869fe09e6ddbf004370d1168acfa2127",
+    "name": "2026102200-2026110600-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "path": "2m_temperature/2026102200/2026102200-2026110600-S1_miner_5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy_rank_1.nc",
+    "sha256": "c92ba50533d9b6c807e29e4a0afaff23869fe09e6ddbf004370d1168acfa2127",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 290.2, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "ee5c919736216d0e92c8053af6041ea11adf509b464bce5effa5c60bccfe2580",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 141633331,
+      "equals_header": true,
+      "hash": "7ae167639ac5a70cbcf62198fa62acedd644c1c89fd43e3660a9faf939af9a6d",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9335452,
+    "prediction_hash": "7ae167639ac5a70cbcf62198fa62acedd644c1c89fd43e3660a9faf939af9a6d"
+   },
+   "miner_hotkey": "5FkF684znSsYy1bjsaTDYpZDYN983Z5kavsvv6bNYyuNZQHy",
+   "model_start_utc": "2026-10-22T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": true,
+   "recomputed_hash": "7ae167639ac5a70cbcf62198fa62acedd644c1c89fd43e3660a9faf939af9a6d",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026102200",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.5,
+    "median_mae_lon_plus_180_c": 5.438,
+    "median_mae_mirrored_lat_c": 5.167,
+    "median_mae_true_c": 0.891,
+    "places_in_phase_test": 29,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 27.714
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026102900": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-10-29T00:32:36Z",
+    "equals_header": true,
+    "equals_recomputed": false,
+    "header_hash": "845904fe39747d095973076b49ac4f5bad0529e55aada5114c1b5704d46c4ddb",
+    "minutes_after_model_start": 32.6,
+    "on_chain_hash": "845904fe39747d095973076b49ac4f5bad0529e55aada5114c1b5704d46c4ddb",
+    "read_block": 9385864,
+    "read_block_hash": "18e08bf7c7410bea531a893a608fde662d3be63b481e38f68ca20457b5db3cfb",
+    "set_at_block": 9385864,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "not_reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "d8aed0f3a643452067e0a566ae53f89bcb569192cb35531c642cf95a0deb7c8b",
+    "name": "2026102900-2026111300-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "path": "2m_temperature/2026102900/2026102900-2026111300-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "sha256": "d8aed0f3a643452067e0a566ae53f89bcb569192cb35531c642cf95a0deb7c8b",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 290.2, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "76664b916287198a22d9560a7562ae9c334e5fc594947fd7c48a9e1aa78cb58e",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 133217783,
+      "equals_header": false,
+      "hash": "e1bfff851f3c4eb184240b71ec5754af070aedf90db4cf977907ced7a4b4fb7d",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9385864,
+    "prediction_hash": "845904fe39747d095973076b49ac4f5bad0529e55aada5114c1b5704d46c4ddb"
+   },
+   "miner_hotkey": "5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ",
+   "model_start_utc": "2026-10-29T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": false,
+   "recomputed_hash": "e1bfff851f3c4eb184240b71ec5754af070aedf90db4cf977907ced7a4b4fb7d",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026102900",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.55,
+    "median_mae_lon_plus_180_c": 4.106,
+    "median_mae_mirrored_lat_c": 4.748,
+    "median_mae_true_c": 0.84,
+    "places_in_phase_test": 29,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 27.76
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026110500": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-11-05T00:31:48Z",
+    "equals_header": true,
+    "equals_recomputed": false,
+    "header_hash": "8e2d19eb0d86e2b4107df7c1827631dda0e29971f08c00b714bd3ab9f7280099",
+    "minutes_after_model_start": 31.8,
+    "on_chain_hash": "8e2d19eb0d86e2b4107df7c1827631dda0e29971f08c00b714bd3ab9f7280099",
+    "read_block": 9436251,
+    "read_block_hash": "3b4ef9a871589d9735d8b32a03af0a86cea4e11056ad5a6f2ab4d9e7ee71383e",
+    "set_at_block": 9436251,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "not_reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "190a6dc750df1e2f8b12dacad61a638e05ac1a12dd4dbb222b5efde050ad41f8",
+    "name": "2026110500-2026112000-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "path": "2m_temperature/2026110500/2026110500-2026112000-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "sha256": "190a6dc750df1e2f8b12dacad61a638e05ac1a12dd4dbb222b5efde050ad41f8",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 290.0, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "2407804ff92728218a68654b3df80778c872e2c3c17448a9d6d4a0ecd17ac687",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 133716745,
+      "equals_header": false,
+      "hash": "b9e7840a6b521e61c0291d14885d7c61d726a496656269135b83e4aff52b9ca4",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9436251,
+    "prediction_hash": "8e2d19eb0d86e2b4107df7c1827631dda0e29971f08c00b714bd3ab9f7280099"
+   },
+   "miner_hotkey": "5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ",
+   "model_start_utc": "2026-11-05T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": false,
+   "recomputed_hash": "b9e7840a6b521e61c0291d14885d7c61d726a496656269135b83e4aff52b9ca4",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026110500",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.72,
+    "median_mae_lon_plus_180_c": 4.456,
+    "median_mae_mirrored_lat_c": 3.897,
+    "median_mae_true_c": 0.924,
+    "places_in_phase_test": 27,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 0.97,
+    "singapore_minus_longyearbyen_c": 35.604
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026111200": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-11-12T00:32:36Z",
+    "equals_header": true,
+    "equals_recomputed": false,
+    "header_hash": "6a8a3945b441338efd10484ec37363ad951043205b6ec3cba51acb7733566376",
+    "minutes_after_model_start": 32.6,
+    "on_chain_hash": "6a8a3945b441338efd10484ec37363ad951043205b6ec3cba51acb7733566376",
+    "read_block": 9486651,
+    "read_block_hash": "3d83ed3275921b8de7c30f459045236fe5b6b10a76eb038902652010e5912680",
+    "set_at_block": 9486651,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "not_reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "3918eedb39b06319f537ef429efc00d2756e2da53a2a1b5a5c3ca9d495b8b98e",
+    "name": "2026111200-2026112700-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "path": "2m_temperature/2026111200/2026111200-2026112700-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "sha256": "3918eedb39b06319f537ef429efc00d2756e2da53a2a1b5a5c3ca9d495b8b98e",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 290.0, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "01a84f9ef28d490ffb97c49d8428f20e673914d76176bac8857a0d6be809e634",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 134275498,
+      "equals_header": false,
+      "hash": "26633f2540ad0fca4aab2128d9ba9d60a0c6de7165a9545aa026840c0acb9d65",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9486651,
+    "prediction_hash": "6a8a3945b441338efd10484ec37363ad951043205b6ec3cba51acb7733566376"
+   },
+   "miner_hotkey": "5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ",
+   "model_start_utc": "2026-11-12T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": false,
+   "recomputed_hash": "26633f2540ad0fca4aab2128d9ba9d60a0c6de7165a9545aa026840c0acb9d65",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026111200",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 1.09,
+    "median_mae_lon_plus_180_c": 4.506,
+    "median_mae_mirrored_lat_c": 4.148,
+    "median_mae_true_c": 0.93,
+    "places_in_phase_test": 28,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 0.976,
+    "share_true_better_than_mirrored": 0.97,
+    "singapore_minus_longyearbyen_c": 44.602
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026111900": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-11-19T00:34:00Z",
+    "equals_header": true,
+    "equals_recomputed": false,
+    "header_hash": "819aa75e8e825bdac8d435dc868aca2228994392d106877167aa81e5c000474e",
+    "minutes_after_model_start": 34.0,
+    "on_chain_hash": "819aa75e8e825bdac8d435dc868aca2228994392d106877167aa81e5c000474e",
+    "read_block": 9537058,
+    "read_block_hash": "62352cd029affaa44668ed6d169fdd0ef7040bbc43f5cb79715c3062db627c73",
+    "set_at_block": 9537058,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "not_reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "6704a0b555da5f9c6633edb5977cfe9ef1f1b7e99ac4d3e42c32960797368ccb",
+    "name": "2026111900-2026120400-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "path": "2m_temperature/2026111900/2026111900-2026120400-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "sha256": "6704a0b555da5f9c6633edb5977cfe9ef1f1b7e99ac4d3e42c32960797368ccb",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 289.2, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "b67fd4ec2039034902d789b15912f04a4e2ab335346fd273f4ccbdec3b9b1c42",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 134057613,
+      "equals_header": false,
+      "hash": "9f9ff45f10704f446c7d3803eac163110b82b4cd54d398327749e45a53702a54",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9537058,
+    "prediction_hash": "819aa75e8e825bdac8d435dc868aca2228994392d106877167aa81e5c000474e"
+   },
+   "miner_hotkey": "5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ",
+   "model_start_utc": "2026-11-19T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": false,
+   "recomputed_hash": "9f9ff45f10704f446c7d3803eac163110b82b4cd54d398327749e45a53702a54",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026111900",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.68,
+    "median_mae_lon_plus_180_c": 4.231,
+    "median_mae_mirrored_lat_c": 3.711,
+    "median_mae_true_c": 1.019,
+    "places_in_phase_test": 29,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 0.97,
+    "singapore_minus_longyearbyen_c": 35.333
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 361,
+    "scored_hours_min_over_places": 361
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
+  "2026112600": {
+   "commitment": {
+    "archive_host": "archive.chain.opentensor.ai",
+    "block_time_utc": "2026-11-26T00:31:48Z",
+    "equals_header": true,
+    "equals_recomputed": false,
+    "header_hash": "936f3c541a7aedb97340b1f6f10efdd07818f3c8ce270234bcae25ee4fb3ac8a",
+    "minutes_after_model_start": 31.8,
+    "on_chain_hash": "936f3c541a7aedb97340b1f6f10efdd07818f3c8ce270234bcae25ee4fb3ac8a",
+    "read_block": 9587420,
+    "read_block_hash": "a4a2db7e540318d92a59339cc8845002e977b30ebffa78a0875008fb9363baa5",
+    "set_at_block": 9587420,
+    "set_at_block_equals_header_block": true,
+    "source": "archive node",
+    "status": "header_matches_chain"
+   },
+   "data_link": "not_reproduced",
+   "file": {
+    "dataset_revision": "9052da3047c33f1a76e32876aa4a4c22df360442",
+    "listed_object_id": "0cca98a1344d8603a20a1997cc081c5dcec091701ca82aa0f76c264422c8792c",
+    "name": "2026112600-2026121100-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "path": "2m_temperature/2026112600/2026112600-2026121100-S1_miner_5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ_rank_1.nc",
+    "sha256": "0cca98a1344d8603a20a1997cc081c5dcec091701ca82aa0f76c264422c8792c",
+    "sha256_equals_listed_object_id": true,
+    "size_bytes": 1499246731
+   },
+   "grid_and_units": {
+    "dtype": "float32",
+    "fill_value_attribute": "nan",
+    "latitude_count": 721,
+    "latitude_first": -90.0,
+    "latitude_last": 90.0,
+    "longitude_count": 1440,
+    "longitude_first": -180.0,
+    "longitude_last": 179.75,
+    "non_finite_values": 0,
+    "shape": [
+     361,
+     721,
+     1440
+    ],
+    "units": "K (median 288.8, converted to degC)",
+    "values_equal_to_fill_value": 0,
+    "values_not_exact_in_float16": 0
+   },
+   "hash_evidence": {
+    "blosc2": "4.0.0",
+    "float16_sha256": "320ffce30b641ce24f56646fcd54da1ad5a50a96ad6ef34ccd806ca88f097376",
+    "h5py": "3.16.0",
+    "numpy": "2.5.5",
+    "recipe": "sha256(blosc2(float16 bytes, typesize 2, clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+    "recipe_source": "zeus/utils/compression.py compress_prediction and zeus/utils/hash.py prediction_hash, repository Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)",
+    "variants": [
+     {
+      "compressed_bytes": 134690918,
+      "equals_header": false,
+      "hash": "3a2e82d03274e13673a4f639efb57809cc5d4837c93a54d138eb60c6a5981c88",
+      "setting": "1 thread"
+     }
+    ]
+   },
+   "header": {
+    "block_hash_committed_at": 9587420,
+    "prediction_hash": "936f3c541a7aedb97340b1f6f10efdd07818f3c8ce270234bcae25ee4fb3ac8a"
+   },
+   "miner_hotkey": "5C8LDSojwZjoZQPDXEkNgpJMtGz17PjiiQgVXB432f3BfJzQ",
+   "model_start_utc": "2026-11-26T00:00:00Z",
+   "rank": "rank_1",
+   "recomputed_equals_header": false,
+   "recomputed_hash": "3a2e82d03274e13673a4f639efb57809cc5d4837c93a54d138eb60c6a5981c88",
+   "recomputed_hash_setting": "1 thread",
+   "run": "2026112600",
+   "sanity": {
+    "median_hours_from_solar_afternoon": 0.7,
+    "median_mae_lon_plus_180_c": 5.398,
+    "median_mae_mirrored_lat_c": 5.107,
+    "median_mae_true_c": 0.861,
+    "places_in_phase_test": 26,
+    "share_places_true_mae_le_6c": 1.0,
+    "share_true_better_than_lon_plus_180": 1.0,
+    "share_true_better_than_mirrored": 1.0,
+    "singapore_minus_longyearbyen_c": 31.344
+   },
+   "scoring": {
+    "last_observed_hour_utc": "2026-12-05T23:00",
+    "scored_hours_max_over_places": 240,
+    "scored_hours_min_over_places": 240
+   },
+   "set": "seasonal",
+   "variable": "2m_temperature"
+  },
   "2026120112": {
    "commitment": {
     "archive_host": "archive.chain.opentensor.ai",
