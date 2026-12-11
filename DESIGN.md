@@ -1,0 +1,70 @@
+# Design: a weather observation log
+
+Mode: Operate / Read. The page is a tool for looking up one place, not a landing page. It should read like a page from a station log book: paper, ink, ruled lines, columns of figures, and charts drawn the way a chart recorder draws them.
+
+## Principles
+
+1. Figures first. Every number is tabular, right aligned and carries its unit in the column head.
+2. One accent. The accent colour means "Zeus" and nothing else. IFS is muted ink, observed weather is plain ink. Series are also told apart by line style, not by colour alone (observed solid thin, IFS dashed, Zeus solid heavy).
+3. Rules, not boxes. Structure comes from thin rules and a double rule above each section. No cards, no shadows, no gradients, no blur, no decorative backgrounds.
+4. Plain sentences. Headings are sentences that say what is below. No slogans.
+5. Honest by layout. The lead-hour-0 error sits in the first row of the error table, above the lead-day rows; the same-runs table and the debiased columns sit next to raw MAE.
+
+## Colour tokens
+
+Contrast ratios are WCAG 2.x relative luminance, computed from the hex values.
+
+| Token | Hex | Use | On paper | On band |
+|---|---|---|---|---|
+| `--paper` | `#F4F0E6` | page background | - | - |
+| `--band` | `#EAE4D4` | table header band, selected row | - | - |
+| `--ink` | `#1C1B18` | text, observed series, selected state | 15.13 | 13.57 |
+| `--ink-muted` | `#524F46` | secondary text, IFS series | 7.19 | 6.45 |
+| `--accent` | `#A52E0E` | Zeus series and Zeus column heads only | 6.16 | 5.52 |
+| `--rule-strong` | `#857E69` | axes, chart ticks, input borders (non-text, needs 3:1) | 3.56 | 3.19 |
+| `--rule` | `#CFC7B3` | grid lines and row separators (decorative) | 1.48 | 1.33 |
+
+All text tokens are at least 4.5:1 on both backgrounds. Interactive borders use `--rule-strong` (at least 3:1). `--rule` is used only for decoration that carries no information alone.
+
+Focus: 2 px solid `--ink` outline with 2 px offset on every interactive element, never removed.
+
+## Type
+
+- Prose and headings: Newsreader (serif), fallback Georgia, serif.
+- Figures, labels, tables, chart text: IBM Plex Mono, fallback ui-monospace, Consolas, monospace. `font-variant-numeric: tabular-nums` everywhere figures appear.
+- Loaded by one stylesheet link; the page works with the fallbacks.
+
+| Role | Size | Line height | Weight |
+|---|---|---|---|
+| h1 | clamp(1.75rem, 4.2vw, 2.5rem) | 1.15 | 600 |
+| h2 | 1.5rem | 1.25 | 600 |
+| h3 | 1.1875rem | 1.3 | 600 |
+| body | 1.0625rem (17 px) | 1.55 | 400 |
+| table and chart text | 0.8125rem (13 px) | 1.4 | 400, 500 for heads |
+| small print | 0.8125rem | 1.45 | 400 |
+
+Measure for prose: at most 68 characters.
+
+## Spacing and rules
+
+Spacing scale: 4, 8, 12, 16, 24, 40, 64 px. Page column max 1080 px, side padding 16 px (mobile) / 24 px.
+
+- Section: `border-top: 3px double var(--ink)`, 40 px above the heading.
+- Table: 1 px `--ink` rule above the head and below the head, 1 px `--rule` between rows, no vertical rules, no zebra.
+- Chart: plot frame is a bottom and left axis in `--rule-strong`; grid lines are 1 px `--rule`; data lines 1.25 px (observed), 1.5 px dashed (IFS), 2 px (Zeus). Ticks at fixed steps, labelled in mono.
+- Radius: 0 everywhere, except form inputs at 2 px.
+
+## Components
+
+- Place picker: a search input, a list of place buttons grouped by region, and an equirectangular map of dots with 30 degree latitude and longitude rules. No tiles, no coastlines. The selected place is a filled ink dot with its name written next to it.
+- Tables: scroll inside a labelled region (`role="region"`, keyboard focusable) when wider than the screen; the run ledger turns into stacked rows below 640 px.
+- Charts: inline SVG with `role="img"` and a generated summary sentence, plus a data table in a `details` element.
+- Buttons: text on a 1 px `--rule-strong` border, no fill; pressed state is an ink fill with paper text.
+
+## Responsive
+
+Breakpoints: 640 px and 960 px. At 390 px nothing may widen the page: wide tables scroll inside their own region; the map scales with the container.
+
+## Not allowed
+
+Icon-title-text card triplets, a row of large stat cards, gradients, purple, glass or blurred shapes, dot or grid backgrounds, emoji, checkmark lists, testimonials, "not X but Y" copy, hero slogans, pill-shaped everything.

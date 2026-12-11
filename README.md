@@ -2,6 +2,26 @@
 
 Work in progress.
 
+## Page
+
+`index.html` at the repository root, with `site/style.css`, `site/charts.js`
+and `site/app.js`, is a static page: pick one of the 42 places and see how SN18
+Zeus 2 m temperature forecasts held up against ERA5 and against ECMWF IFS by
+lead day, an hourly chart per run, and the on-chain commitment ledger, plus an
+overview of all places, the commitment witness and the sources. Every number
+is computed in the browser from the JSON files in `data/`; there are no
+libraries and no build step. The visual rules are in `DESIGN.md`.
+
+View it locally from the repository root:
+
+```
+python -m http.server 8871
+```
+
+then open `http://127.0.0.1:8871/` (a place can be linked with
+`?place=sydney`, a run with `&run=2026120112`). Opening `index.html` as a file
+does not work because the page loads the data with `fetch()`.
+
 ## Commitment witness
 
 Miners on Bittensor subnet 18 put hash commitments for their weather
