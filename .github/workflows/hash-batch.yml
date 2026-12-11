@@ -73,12 +73,17 @@ jobs:
           done
           echo "runs that did not finish:${failed:- none}" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Aggregate the overview file
+        # Reads only files under data/ and writes data/overview.json.
+        continue-on-error: true
+        run: python3 -I pipeline/overview.py --data data
+
       - name: Commit the results
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          git add data/hash-matrix
+          git add data/hash-matrix data/overview.json
           if git diff --cached --quiet; then
             echo "nothing changed"
             exit 0

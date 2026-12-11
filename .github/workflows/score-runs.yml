@@ -90,6 +90,12 @@ jobs:
             *) exit "$rc" ;;
           esac
 
+      - name: Aggregate the overview file
+        # Reads only files under data/ and writes data/overview.json.
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python3 -I pipeline/overview.py --data data
+
       - name: Commit the data
         # Runs also after a failed scoring step, because the pipeline writes
         # every run it has read as soon as it has read it.
@@ -99,7 +105,7 @@ jobs:
         run: |
           set -eu
           git add data/places.json data/runs.json data/summary.json \
-            data/points data/observed data/scores
+            data/points data/observed data/scores data/overview.json
           for extra in data/summary-seasonal.json data/scores-seasonal; do
             if [ -e "$extra" ]; then git add "$extra"; fi
           done
