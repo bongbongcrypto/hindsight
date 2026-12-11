@@ -1,0 +1,57 @@
+{
+ "any_variant_matches": false,
+ "file": "2026120406-2026121906-S1_miner_5EEhp6EEBEGesYcD92mNTpEPLYnZ2PSWDMiBTm1to9oXazBD_rank_1.nc",
+ "file_sha256": "219bf1af7243fe10175db19d5fb922f49e6b81f300558b9a20b2fa5f6ac50964",
+ "header_prediction_hash": "9ab4aa2d3a3ca985383c641bb9a9c59f72266347ae610be4edbbac8dcbf879b7",
+ "run": "2026120406",
+ "source": "copied from the log of the thread-only job (the merge step of that job failed on an argument error, fixed afterwards)",
+ "versions": [
+  {
+   "blosc2": "4.0.0",
+   "cpu_count": 2,
+   "determinism_repeats": {
+    "as_stored, 2 threads": "differs"
+   },
+   "matches": [],
+   "numpy": "2.5.5",
+   "results": [
+    {
+     "array": "as_stored",
+     "blosc2_nthreads_after_set": 2,
+     "compressed_bytes": 133822770,
+     "compressed_sha256": "14daddeae193f51b568894d1543b2881fc622377aa8db4211846fc014b9753ee",
+     "equals_header": false,
+     "hash": "0035f06082e73f32bfdb7e49d47e87a0945f403b339801d77044c5a74cce8485",
+     "rep": 1,
+     "seconds": 124.1,
+     "threads": 2,
+     "variant": "as_stored, 2 threads, rep 1"
+    },
+    {
+     "array": "as_stored",
+     "blosc2_nthreads_after_set": 2,
+     "compressed_bytes": 133822770,
+     "compressed_sha256": "6d7e6db5a5eebc66d4765e4103ce3c71693a6ad5c2d2978fb7d0b6aa1e713438",
+     "equals_header": false,
+     "hash": "33a0f1294a0a53c30103746c65c44b4ecda755b2918db4c7d3d5390c577fcbff",
+     "rep": 2,
+     "seconds": 124.2,
+     "threads": 2,
+     "variant": "as_stored, 2 threads, rep 2"
+    },
+    {
+     "array": "as_stored",
+     "blosc2_nthreads_after_set": 64,
+     "compressed_bytes": 133822770,
+     "compressed_sha256": "9c9b0559b57c19c521e694cc5dc0320c95101676b24ecf8d4fa06cf07d3475e4",
+     "equals_header": false,
+     "hash": "c86f07325399bb157a380117ccf319bc9353198da47b87703aa0bd999c442fde",
+     "rep": 1,
+     "seconds": 142.3,
+     "threads": 64,
+     "variant": "as_stored, 64 threads, rep 1"
+    }
+   ]
+  }
+ ]
+}

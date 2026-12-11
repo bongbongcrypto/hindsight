@@ -131,7 +131,7 @@ only so far; one 1.5 GB file at a time, deleted after reading):
   reproduced a committed hash: as of the first 12 runs, 0 of 12 (see
   `summary.json`, `hash_check`). So the published values are **not yet
   tied** to the commitment by this project (see "What the hash check proves"
-  in `data/README.md`).
+  in `data/README.md`). A last bounded matrix on one run (blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none (`data/hash-matrix/`).
 
 A run is skipped (not downloaded again) when `data/runs.json` already holds
 it; scores are always rebuilt from the stored values and a fresh ERA5 read, so

@@ -100,7 +100,7 @@ jobs:
           if [ "${MODE:-full}" = "threads" ]; then suffix="-threads"; fi
           "$RUNNER_TEMP/v400/bin/python" -I pipeline/hash_matrix.py merge \
             --work "$RUNNER_TEMP/work" --data-out data/hash-matrix \
-            --suffix "$suffix" \
+            --suffix="$suffix" \
             "$RUNNER_TEMP"/work/part-*.json
           cat data/hash-matrix/*.json
 

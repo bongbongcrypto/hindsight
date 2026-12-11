@@ -109,7 +109,7 @@ recorded separately:
   miner's blosc2 build and thread count (here, several threads gave
   different bytes of equal length from call to call, one thread gave the same
   bytes every time, and neither matched) and that the miner's compressed bytes
-  are not published. These reasons are not verified. Until a run reproduces,
+  are not published. These reasons are not verified. A last bounded matrix on one run (`data/hash-matrix/`: blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread, giving identical bytes in all three; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none; with several threads the bytes differed between repeats. Until a run reproduces,
   the published values are **not tied** to the commitment, and a match would
   be strong evidence while a mismatch shows nothing either way.
 
