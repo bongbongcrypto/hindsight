@@ -9,11 +9,11 @@ value that is missing stays missing and is counted as missing.
 | Path | Content |
 |---|---|
 | `places.json` | 42 preset places on all continents: name, country, latitude and longitude of the place, and the nearest 0.25 degree grid point that is actually read. |
-| `runs.json` | One record per Zeus model run (see below). |
+| `runs.json` | One record per Zeus model run (see below), plus `failures` (runs that failed in the last job) and `last_job` (runner image version, Python version, runs not started for lack of time). |
 | `points/<run>.json` | Per run and place: the Zeus values (361 hourly values, degC) and the ECMWF IFS values for the same hours. These are the only Zeus values kept; the 1.5 GB files are deleted after reading. |
 | `observed/<place>.json` | ERA5 hourly 2 m temperature (degC) at the grid point, as served by Open-Meteo. Missing hours are `null`. |
 | `scores/<place>.json` | Per run and lead day and aggregated by lead day: Zeus mean, IFS mean, observed mean, mean absolute error of both, number of hours, and the number of hours in which each was closer. |
-| `summary.json` | The same aggregate over all places. |
+| `summary.json` | The same aggregate over all places, with the number of runs behind each lead day, the error at lead hour 0 and over lead hours 0 to 5, debiased errors, a common-run-set view and `hash_check`. |
 | `commitments/` | On-chain commitment snapshots recorded through SN19 (see the main README). |
 
 ## Method
@@ -43,13 +43,16 @@ value that is missing stays missing and is counted as missing.
    5 to 6 days (last non-missing hour for the newest data: see `runs.json`,
    field `last_observed_hour_utc`). Preliminary ERA5 values (ERA5T) can be
    revised later; re-running the job refreshes them.
-6. **Baseline.** ECMWF IFS 0.25 degree, the run issued at the same time as
-   the Zeus run, from the Open-Meteo single-runs API (`models=ecmwf_ifs025`,
+6. **Baseline.** ECMWF IFS 0.25 degree, the run with the same nominal start
+   time as the Zeus run (the IFS run is released hours after the Zeus
+   commitment, which favours IFS, not Zeus), from the Open-Meteo single-runs API (`models=ecmwf_ifs025`,
    `run=`), same grid point, same `elevation=nan`. Hours Open-Meteo does not
    deliver are `null`. IFS is stored at 1 to 6 hour steps and Open-Meteo
    serves hourly values, so later lead times may be interpolated by
-   Open-Meteo; this was not verified here. 06 and 18 UTC IFS runs end earlier
-   than 15 days.
+   Open-Meteo; this was not verified here (pooled errors for lead hours 0
+   to 107 split by lead hour modulo 3 differ by at most 0.015 degC for Zeus
+   and 0.007 for IFS, so there is no visible effect in the current window). 06
+   and 18 UTC IFS runs end earlier than 15 days.
 7. **Alignment.** All times are UTC. A forecast value is valid at
    `model start + lead hour`. Zeus, IFS and the observation are joined on the
    exact valid-time string (`YYYY-MM-DDTHH:MM`). An hour is scored only when
@@ -62,33 +65,56 @@ value that is missing stays missing and is counted as missing.
    error of a daily mean). "Zeus closer" counts hours with a strictly smaller
    absolute error than IFS; exact ties are counted separately in
    `tie_hours`.
-10. **Commitment.** `runs.json` holds, per run, the miner hotkey, the hash
+10. **Offset and lead 0.** Both models are compared with ERA5 at lead hour 0
+    and over lead hours 0 to 5 (`lead_hour_0`, `lead_hours_early` in
+    `summary.json`). The debiased errors subtract, per place and per model,
+    the mean signed error over lead hours 0 to 5 of all stored runs. This
+    is an in-sample estimate (it also covers lead day 1), removes only a
+    constant per place, and cannot remove a diurnal or surface-type
+    difference between cells.
+11. **Pooling.** Each lead day pools the runs that reach it; `runs`,
+    `place_runs` and `complete_days` are given per row, `shown_by_default`
+    is true from 3 runs, and `common_run_set` scores lead days 1 to the
+    deepest day that at least 3 runs reach over the same runs only.
+12. **Commitment.** `runs.json` holds, per run, the miner hotkey, the hash
     and block number from the file header, and the on-chain value of
     `Commitments.CommitmentOf(18, hotkey)` read at that block: either from a
     snapshot in `commitments/` (labelled `SN19 witness snapshot`, only when the
     snapshot holds a commitment with that exact set-at block) or from
     the public archive node (labelled `archive node`, never presented as
     SN19). The 2m_temperature hash is bytes 64 to 96 of the first field.
+    `commitment.status` is `header_matches_chain`, `mismatch` or
+    `not_verified`; each record also has `data_link`, `reproduced` or
+    `not_reproduced`.
 
 ## What the hash check proves, and what it does not
 
 The hash that a miner commits is `sha256(C + hotkey)`, where `C` is the
-miner's own blosc2-compressed float16 tensor. The published file holds the
+miner's own blosc2-compressed float16 tensor (`compress_prediction` and
+`prediction_hash` in the subnet repository). The published file holds the
 decompressed tensor, not `C`. Two checks are therefore separate and are
 recorded separately:
 
-- `commitment.equals_header`: the hash in the file header equals the value
-  on chain at the header's block, and the commitment was set at that block.
-  This ties the file's header to the chain.
-- `recomputed_equals_header`: recompressing the published values with the
-  recipe in the Zeus tutorial notebook gives the same hash. This ties the
-  published values to the hash, but only if the recompression is
-  byte-identical to the miner's. Measured on the Actions runner with
-  blosc2 4.0.0, the same input compressed with several threads gave different
-  bytes of equal length from call to call, and with one thread gave the same
-  bytes every time. So a mismatch does not by itself show that the data were
-  changed, and a match is strong evidence. Every attempt, with its setting,
-  is stored in `hash_evidence.variants`.
+- `commitment.equals_header` (status `header_matches_chain`): the hash in the
+  file header equals the value on chain at the header's block, and the
+  commitment was set at that block. This ties the file's **header** to the
+  chain. It does not tie the values to anything: the header is a plain
+  attribute that could be copied over altered data.
+- `recomputed_equals_header` / `data_link`: recompressing the published
+  values with the subnet's own recipe gives the same hash. This would tie the
+  published values to the commitment, but only if the recompression is
+  byte-identical to the miner's. **It has not reproduced a single hash: 0 of
+  12 runs** (`summary.json`, `hash_check`). The recipe matches the subnet
+  source; the likely reasons are that the compressed bytes depend on the
+  miner's blosc2 build and thread count (here, several threads gave
+  different bytes of equal length from call to call, one thread gave the same
+  bytes every time, and neither matched) and that the miner's compressed bytes
+  are not published. These reasons are not verified. Until a run reproduces,
+  the published values are **not tied** to the commitment, and a match would
+  be strong evidence while a mismatch shows nothing either way.
+
+A header hash that differs from the chain is the case that would show
+tampering of the header; it turns the workflow red.
 
 ## Limits
 
@@ -102,10 +128,21 @@ recorded separately:
   before the weather happened.
 - ERA5 is a reanalysis, not a station measurement. Zeus is trained and
   scored on ERA5, which favours Zeus compared with a station comparison.
+  Most of the gap to IFS exists at lead hour 0 already: for the first 12
+  runs the lead-hour-0 mean absolute error is 0.61 degC for Zeus and 1.06 for
+  IFS, and over lead day 1 it is 0.69 and 1.02. Part of that is the offset
+  between IFS's grid cell and ERA5's cell (Open-Meteo reports different cell
+  elevations for the two models at the same point), which is not forecast
+  skill. With a constant per-place offset removed the lead day 1 errors are
+  0.63 and 0.83 (see `summary.json`). Station observations are not used.
 - A grid cell is about 25 km wide and is not the city point.
   Mountain, coastal and urban places can differ from the cell mean.
 - Open-Meteo's ERA5 cell is assumed to coincide with the Zeus grid cell
   (both 0.25 degrees); not verified.
+- Lead days pool different run sets: lead day 5 rests on 2 runs (756 hours)
+  and the curves mix different weather windows per lead day, so the rows are
+  not like for like. Use `runs` and `complete_days` per row, or
+  `common_run_set`, for a like-for-like comparison.
 - Per-place numbers rest on a few runs and a few days; differences of a
   few tenths of a degree are within the spread of weather.
 - Only 2 m temperature is processed so far.
@@ -116,8 +153,14 @@ recorded separately:
   licence CC BY-SA 4.0. The values in `points/` are derived from it and are
   shared under the same licence.
 - Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). The
-  free Open-Meteo API is for non-commercial use only; this project is a
-  non-commercial hackathon entry.
+  free Open-Meteo API is for non-commercial use only. Its terms (read on
+  2026-12-11) list private and non-profit sites without advertising or
+  subscriptions as non-commercial and "commercial products or promotional
+  activities" as commercial; they do not mention prize contests. Whether a
+  cash-prize hackathon entry counts as non-commercial is **not verified**;
+  Open-Meteo has not been asked.
 - ERA5: contains modified Copernicus Climate Change Service information
-  (2026), served through Open-Meteo. ECMWF IFS open data also through
-  Open-Meteo.
+  (2026), served through Open-Meteo.
+- ECMWF IFS: ECMWF open data, licensed CC BY 4.0 and the ECMWF Terms of Use
+  (read on 2026-12-11); credited here to ECMWF, with changes (selected grid
+  points, served and possibly interpolated through Open-Meteo).

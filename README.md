@@ -78,9 +78,10 @@ that each key is 74 bytes and that the 8 hash bytes match the account.
 - Commit times in this repository are GitHub's, not a trusted timestamp. The
   recorded block hash is what ties a snapshot to the chain; anyone with an
   archive node can re-read the same block and compare.
-- It says nothing yet about whether a published forecast file matches a
-  commitment, or about forecast quality. The meaning of the payload bytes is
-  defined by the subnet, not decoded here.
+- The witness alone says nothing about whether a published forecast file
+  matches a commitment, or about forecast quality; the scoring pipeline
+  below covers both (and its hash check is limited, see there). The meaning
+  of the payload bytes is defined by the subnet, not decoded here.
 - GitHub may delay or skip scheduled runs, so the spacing is not exact.
 
 **Run it.** Python 3 standard library only.
@@ -109,34 +110,60 @@ only so far; one 1.5 GB file at a time, deleted after reading):
   file;
 - refuses the run if an orientation test fails (latitude flipped or longitude
   shifted by 180 degrees would be caught, see `data/README.md`);
-- reads the ECMWF IFS 0.25 forecast issued at the same time (Open-Meteo
-  single-runs API) and ERA5 as the observed value (Open-Meteo archive API),
+- reads the ECMWF IFS 0.25 run with the same nominal start time (Open-Meteo
+  single-runs API; ECMWF releases it hours after the Zeus commitment, so the
+  baseline is not older than the Zeus forecast) and ERA5 as the observed value (Open-Meteo archive API),
   both at the same grid point;
-- scores Zeus and IFS against ERA5 on the same valid hours only, by lead day;
+- scores Zeus and IFS against ERA5 on the same valid hours only, by lead day,
+  and also reports the error at lead hour 0 and a view with each model's
+  constant offset from ERA5 removed (most of the Zeus-IFS gap is already
+  there at lead hour 0, see `data/README.md`);
 - reads the on-chain commitment of the file's miner at the block named in the
   file header (a snapshot in `data/commitments/` when it holds that
   commitment, otherwise the public archive node, labelled as such) and
-  compares it with the header hash;
-- recomputes the file hash with the recipe of the Zeus tutorial notebook and
-  records every attempt (see "What the hash check proves" in
-  `data/README.md`: the published file holds the decompressed values, and
-  the recompression is not guaranteed to be byte-identical to the miner's).
+  compares it with the header hash. The result is `header_matches_chain`
+  (or `mismatch`, or `not_verified`). It says only that the header
+  attribute equals the chain, not that the published values do;
+- recomputes the file hash with the recipe of the Zeus source code
+  (`compress_prediction` and `prediction_hash` in the subnet repository) and
+  records every attempt. The published file holds the decompressed values,
+  not the miner's compressed bytes, and the recompression has never
+  reproduced a committed hash: as of the first 12 runs, 0 of 12 (see
+  `summary.json`, `hash_check`). So the published values are **not yet
+  tied** to the commitment by this project (see "What the hash check proves"
+  in `data/README.md`).
 
 A run is skipped (not downloaded again) when `data/runs.json` already holds
 it; scores are always rebuilt from the stored values and a fresh ERA5 read, so
-re-running the job adds lead days as the observations arrive. The job fails,
-without committing, on a download error, a size or SHA-256 mismatch, a
-failed orientation test, an unexpected file layout, or an unreadable weather
-answer. A hash recomputation that does not match is written to the data and
-reported as a warning (input `strict_hash=true` turns it into a failure after
-the data are committed). A chain read that fails is recorded as
-`not_verified` and retried by the next job without a download.
+re-running the job adds lead days as the observations arrive.
+
+**What turns the job red.** The pipeline writes each run's values and record
+as soon as the run has been read, and a run that fails (download error, size
+or SHA-256 mismatch, failed orientation test, unexpected file layout,
+unreadable weather answer) is recorded under `failures` in `data/runs.json`,
+skipped, and retried by the next job; the other runs are kept. The data that
+exist are committed first, then the last step decides:
+
+- exit 5, always red: a header hash differs from the on-chain commitment
+  (`commitment.status` is `mismatch`), whatever `strict_hash` says;
+- exit 3, red: at least one run failed;
+- exit 4, a warning: a hash recomputation did not match (input
+  `strict_hash=true` turns this into a failure);
+- a chain read that failed is recorded as `not_verified`, shown as a warning
+  and in the job summary, and retried by the next job without a download.
+
+A hard failure before any run could be processed (exit 2) writes nothing.
+The job starts no new run after 55 minutes and `max_runs` is capped at 20,
+so it ends before the 75 minute limit.
 
 Dependencies beyond the standard library (`h5py`, `numpy`, `blosc2`) are
 installed only inside Actions, from `pipeline/requirements.txt` with exact
 versions and SHA-256 hashes (`pip install --require-hashes --only-binary
-:all: --no-deps`; regenerate with `pipeline/pin_requirements.py`), on a
-pinned runner image and a pinned first-party action.
+:all: --no-deps`; regenerate with `pipeline/pin_requirements.py`), on the
+`ubuntu-24.04` runner label (the image version is logged and stored in
+`runs.json` under `last_job`, not pinned) and a first-party action pinned
+by commit SHA. The checkout does not leave the token in `.git/config`: it is
+passed only to the step that pushes, which runs no third-party code.
 
 **Tests.** `python3 -I -m unittest discover -s tests` runs offline: scoring
 math, time alignment, missing-value rules, commitment lookup against a fake
