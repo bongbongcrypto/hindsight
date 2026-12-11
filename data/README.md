@@ -54,9 +54,11 @@ value that is missing stays missing and is counted as missing.
    `run=`), same grid point, same `elevation=nan`. Hours Open-Meteo does not
    deliver are `null`. IFS is stored at 1 to 6 hour steps and Open-Meteo
    serves hourly values, so later lead times may be interpolated by
-   Open-Meteo; this was not verified here (pooled errors for lead hours 0
-   to 107 split by lead hour modulo 3 differ by at most 0.015 degC for Zeus
-   and 0.007 for IFS, so there is no visible effect in the current window). 06
+   Open-Meteo; this was not verified at the source. Checked on the stored
+   values: the IFS-minus-Zeus gap on hours where IFS has a native value
+   differs from the gap on the other hours by at most 0.034 degC before lead
+   hour 144 and at most 0.011 after it (seasonal set, lead hours up to 360),
+   so interpolation does not inflate the long lead days. 06
    and 18 UTC IFS runs end earlier than 15 days.
 7. **Alignment.** All times are UTC. A forecast value is valid at
    `model start + lead hour`. Zeus, IFS and the observation are joined on the
@@ -74,25 +76,38 @@ value that is missing stays missing and is counted as missing.
     and over lead hours 0 to 5 (`lead_hour_0`, `lead_hours_early` in
     `summary.json`). The debiased errors subtract an offset that is estimated
     from lead hours 0 to 5 (the "early" window) and applied to the whole run:
-    - `*_mae_debiased_c`: **leave one run out.** For each place, model and
-      scored run, one constant is estimated from the signed errors of all
-      OTHER runs of the set and subtracted from the scored run, so the
-      run being scored never takes part in its own correction. With one
-      run in a set there is nothing to estimate and the field is `null`.
+    - `*_mae_debiased_c`: **leave one run out, and the scored day left
+      out.** For each place, model, scored run and lead day, one constant is
+      estimated from the signed errors of all OTHER runs of the set, leaving
+      out every sample whose valid time lies in the lead day being scored,
+      and subtracted from that lead day. The other runs' lead hours 0 to 5
+      fall on valid hours that the scored run is also scored on (the same
+      ERA5 values), so keeping them in would not be out of sample for the
+      observation. With nothing left to estimate from the field is `null`.
     - `*_mae_debiased_diurnal_c`: the same, but the offset depends on the
       valid hour of day: `c0 + c1 cos(2 pi h/24) + c2 sin(2 pi h/24)` fitted
       by least squares to the other runs' early errors (h = valid UTC hour).
-      It is `null` unless the other runs' early errors cover at least 12
+      It is `null` unless the remaining early errors cover at least 12
       distinct valid hours of the day: four runs a day cover all 24, the
       seasonal set (00 UTC runs only) covers 6, so it has no diurnal variant.
+      Because of that, the seasonal "debiased" gap is a constant fitted on
+      hours 00 to 05 UTC and applied to all hours; it stays close to the raw
+      gap at lead day 1 (+0.48 against +0.48) and at some places it is wider
+      than the raw gap. The seasonal result is therefore reported as a raw
+      gap.
     - `*_mae_debiased_insample_c`: the earlier estimate, one constant per
       place and model from all runs including the scored one. Kept for
       comparison only; it is optimistic because the early hours it was
       fitted on are scored again.
-    Diurnal findings (recent set, lead days 1 to 4, offset from the other
-    runs): constant offset gives Zeus 0.692 / IFS 0.975, the diurnal offset
-    0.688 / 0.882, no offset 0.727 / 1.118. The IFS-minus-Zeus gap
-    is 0.39 raw, 0.28 with the constant and 0.19 with the diurnal offset. Zeus
+    Diurnal findings (recent set, lead days 1 to 4, offsets from the other
+    runs with the scored day left out): the constant offset gives Zeus 0.720 /
+    IFS 1.004, the diurnal offset 0.737 / 0.938, no offset 0.727 / 1.118. The
+    IFS-minus-Zeus gap is 0.39 raw, 0.28 with the constant and 0.20 with the
+    diurnal offset. The absolute debiased Zeus errors are no better than the
+    raw one: an earlier version that let samples from the scored hours into
+    the fit made Zeus look about 0.09 better at lead day 1 (0.63 against
+    0.72), which came from the shared ERA5 values, and left the gap almost
+    unchanged. Only the gap is robust to this choice. Zeus
     offsets hardly depend on the hour of day (median spread of the 24 hourly
     mean errors, 0.37 degC), IFS offsets do (0.57 degC; Sydney 2.1, Perth 1.9,
     Cape Town 1.4): at Sydney the constant offset makes IFS worse, the diurnal
@@ -102,9 +117,16 @@ value that is missing stays missing and is counted as missing.
     `place_runs` and `complete_days` are given per row, `shown_by_default`
     is true from 3 runs, and `common_run_set` scores lead days 1 to the
     deepest day (at most 15) that at least 3 runs reach over the same runs
-    only. Lead day 16 holds the single hour 360.
+    only. Lead day 16 holds the single hour 360. `common_run_set.gap_growth`
+    gives, for each lead day, the raw gap on those runs, the raw gap at lead
+    hour 0 on the same runs, their difference and a 90 % bootstrap interval
+    for the difference drawn from the same resamples for both figures. The
+    difference is the part of the gap that is not already there at the
+    model start hour; for the seasonal set the lead hour 0 figure rests on
+    00 UTC only, so it carries an hour-of-day difference that the lead days
+    do not.
 11b. **Intervals.** Every row with at least 3 runs has `ci90`: a 90 % percentile
-    bootstrap interval, 1000 resamples with a fixed seed, in which whole
+    bootstrap interval, 10,000 resamples with a fixed seed, in which whole
     runs (not hours) are drawn with replacement; the same draws are used for
     every place and lead day, so places are not independent of each other. It
     gives intervals for Zeus MAE, IFS MAE and the gap (IFS error minus Zeus
@@ -113,7 +135,15 @@ value that is missing stays missing and is counted as missing.
     `gap_debiased_diurnal_includes_zero`. Runs 6 hours apart share weather, so
     runs are not independent and the intervals are narrower than they would
     be for independent runs; for the seasonal set (one run a week) this
-    matters little. Lead days reached by fewer than 3 runs have `ci90: null`.
+    matters little. Each offset is held fixed in the resamples, so the
+    uncertainty of estimating it is not in the debiased intervals, and a
+    place row resamples all runs of the set, including runs that do not reach
+    that lead day. Lead days reached by fewer than 3 runs have `ci90: null`.
+    With 10,000 resamples the recent-set place counts at lead day 1 were
+    18 / 10 / 14 (Zeus closer / IFS closer / undecided) under two different
+    seeds; with 1000 resamples and the earlier offsets the counts moved by
+    several places between draws, and with 90 % intervals about 4 of 42
+    places would exclude 0 by chance alone.
 12. **Commitment.** `runs.json` holds, per run, the miner hotkey, the hash
     and block number from the file header, and the on-chain value of
     `Commitments.CommitmentOf(18, hotkey)` read at that block: either from a
@@ -141,15 +171,16 @@ recorded separately:
 - `recomputed_equals_header` / `data_link`: recompressing the published
   values with the subnet's own recipe gives the same hash. This would tie the
   published values to the commitment, but only if the recompression is
-  byte-identical to the miner's. **It has not reproduced a single hash: 0 of
-  12 runs** (`summary.json`, `hash_check`). The recipe matches the subnet
+  byte-identical to the miner's. **For the 12 recent runs it has not
+  reproduced a single hash: 0 of 12** (`summary.json`, `hash_check`); for the
+  seasonal set it reproduces 19 of 24 (below). The recipe matches the subnet
   source; the likely reasons are that the compressed bytes depend on the
   miner's blosc2 build and thread count (here, several threads gave
   different bytes of equal length from call to call, one thread gave the same
   bytes every time, and neither matched) and that the miner's compressed bytes
-  are not published. These reasons are not verified. A last bounded matrix on one run (`data/hash-matrix/`: blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread, giving identical bytes in all three; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none; with several threads the bytes differed between repeats. Until a run reproduces,
-  the published values are **not tied** to the commitment, and a match would
-  be strong evidence while a mismatch shows nothing either way.
+  are not published. These reasons are not verified. A last bounded matrix on one run (`data/hash-matrix/`: blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread, giving identical bytes in all three; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none; with several threads the bytes differed between repeats. For a run that does not
+  reproduce, the published values are **not tied** to the commitment, and a
+  match would be strong evidence while a mismatch shows nothing either way.
 
 **Older runs do reproduce.** In the seasonal set (24 runs, 2026-06-18 to
 2026-11-26) the recompression with blosc2 4.0.0 on one thread gives exactly
@@ -161,7 +192,10 @@ values are byte-for-byte the committed tensor (after float16 conversion and
 compression with the subnet's recipe); for the later runs they are not tied.
 Why the later runs differ was not investigated (a change in how the file is
 written or compressed between 2026-10-22 and 2026-10-29 would fit; not
-verified).
+verified). The five seasonal runs from 2026-10-29 to 2026-11-26 all come from
+one miner key, which never reproduced; but another key reproduced in August
+and October and not in December, so not reproducing is not a trait of the
+miner alone.
 
 A header hash that differs from the chain is the case that would show
 tampering of the header; it turns the workflow red.
@@ -178,13 +212,27 @@ tampering of the header; it turns the workflow red.
   before the weather happened.
 - ERA5 is a reanalysis, not a station measurement. Zeus is trained and
   scored on ERA5, which favours Zeus compared with a station comparison.
-  Most of the gap to IFS exists at lead hour 0 already: for the first 12
-  runs the lead-hour-0 mean absolute error is 0.61 degC for Zeus and 1.06 for
-  IFS, and over lead day 1 it is 0.69 and 1.02. Part of that is the offset
+  Most of the gap to IFS exists at lead hour 0 already, the model start hour
+  (for IFS its analysis, for Zeus the first hour of its output; this
+  project does not establish how either is made): for the 12 recent runs the
+  lead-hour-0 mean absolute error is 0.61 degC for Zeus and 1.06 for IFS,
+  and over lead day 1 it is 0.69 and 1.02. Part of that is the offset
   between IFS's grid cell and ERA5's cell (Open-Meteo reports different cell
   elevations for the two models at the same point), which is not forecast
-  skill. With a constant per-place offset removed the lead day 1 errors are
-  0.63 and 0.83 (see `summary.json`). Station observations are not used.
+  skill. With a constant per-place offset removed (other runs only, scored
+  day left out) the lead day 1 errors are 0.70 and 0.89, and with the
+  hour-of-day offset 0.72 and 0.81 (`summary.json`, `by_lead_day[0]`). For
+  the seasonal set the raw gap at lead hour 0 is +0.56 against +0.48 at lead
+  day 1, so its lead day 1 gap is no larger than what is there at the
+  start; the part that grows with lead time is the gap on the common 23
+  runs, from about +0.5 on days 1 to 6 to +0.82 on day 15. Station
+  observations are not used.
+- Smoother forecasts score better on mean absolute error. In the seasonal
+  runs the average standard deviation of hourly temperature in a 72-hour
+  window is 2.67 (Zeus), 2.74 (IFS) and 2.75 (ERA5) on lead days 1 to 3, 2.42,
+  2.56 and 2.76 on days 7 to 9, and 2.28, 2.56 and 2.79 on days 13 to 15;
+  the page computes the same figures. Whether this explains part of the
+  growth of the gap at long leads has not been tested.
 - A grid cell is about 25 km wide and is not the city point.
   Mountain, coastal and urban places can differ from the cell mean.
 - Open-Meteo's ERA5 cell is assumed to coincide with the Zeus grid cell

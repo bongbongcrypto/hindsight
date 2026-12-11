@@ -60,7 +60,7 @@ Spacing scale: 4, 8, 12, 16, 24, 40, 64 px. Page column max 1080 px, side paddin
 - Place picker: a search input, a list of place buttons grouped by region, and an equirectangular map of dots with 30 degree latitude and longitude rules. No tiles, no coastlines. Dots carry the lead-day-1 result: accent circle (Zeus closer), grey diamond (IFS closer, a different shape so colour is not the only cue), hollow circle (interval includes 0). The selected place has a ring and its name next to it.
 - Tables: scroll inside a labelled region (`role="region"`, keyboard focusable) when wider than the screen; the run ledger turns into stacked rows below 640 px.
 - Charts: inline SVG with `role="img"` and a generated summary sentence, plus a data table in a `details` element.
-- Zeus and IFS figures share one cell ("Zeus / IFS") so the debiased partner of a raw figure is never off screen at 390 px.
+- Zeus and IFS figures share one cell ("Zeus / IFS"), so a figure and its partner are never split. In the lead table the debiased gap and the debiased pair come first; the raw MAE and the Zeus-closer share follow and scroll inside the table region at 390 px.
 - Buttons: text on a 1 px `--rule-strong` border, no fill; pressed state is an ink fill with paper text.
 
 ## Responsive
@@ -79,3 +79,11 @@ Icon-title-text card triplets, a row of large stat cards, gradients, purple, gla
 - Sample selector: three text buttons, the pressed one an ink fill (the existing pressed state).
 - Scored window: the part of the hourly chart that has ERA5 is a `--band` tint with a plain label; the unscored part is untinted and labelled.
 - The limits sit in a `details` whose summary is the one-sentence version.
+
+## Round 3 additions
+
+- The sample selector sits above the verdict it controls. Each set gets one short serif sentence (result at lead day 1) and a mono line with the supporting numbers; the seasonal set is stated as its raw gap. A mono line of commitment counts follows.
+- Map and place list: a hollow square means the two sets disagree (Both sets view only). The word for an interval that includes 0 is "undecided" everywhere.
+- Where an offset makes a gap wider than the raw gap by more than 0.05 degC, the page says so (place verdict, overview cell, map note).
+- Disclosure summaries keep their expand marker at every width (a list-item display with padding to reach 44 px); opened definition lists wrap long hashes and file names, so no opened disclosure widens the page.
+- Chart band labels carry a paper halo.

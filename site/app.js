@@ -37,6 +37,7 @@
   function active() { return S.sample === "all" ? SETS : [S.sample]; }
   function setOf(run) { return D.runs[run].set === "seasonal" ? "seasonal" : "recent"; }
   function setRange(k) { var ids = D.sets[k].runIds; return runDate(ids[0]) + " to " + runDate(ids[ids.length - 1]); }
+  function setRangeH(k) { var ids = D.sets[k].runIds; return nw(runDate(ids[0])) + " to " + nw(runDate(ids[ids.length - 1])); }
   function setTitle(k) { return SETNAME[k] + ", " + plural(D.sets[k].runIds.length, "run", "runs"); }
   function activeRunIds() { var out = []; active().forEach(function (k) { out = out.concat(D.sets[k].runIds); }); return out; }
 
@@ -64,10 +65,11 @@
     var act = active();
     var r = act.map(function (k) { return k === "all" ? null : (placeResult(k, place) || {}).cls; });
     if (act.length === 1) { return r[0] || "unclear"; }
-    return r[0] && r[0] === r[1] && r[0] !== "unclear" ? r[0] : "unclear";
+    if (r[0] === r[1]) { return r[0] || "unclear"; }
+    return "differ";
   }
   function mapSets() { return S.sample === "all" ? SETS : [S.sample]; }
-  var STATUS_TEXT = { zeus: "Zeus closer", ifs: "IFS closer", unclear: "no result" };
+  var STATUS_TEXT = { zeus: "Zeus closer", ifs: "IFS closer", unclear: "undecided", differ: "sets differ" };
 
   /* ---------- loading ---------- */
   function load() {
@@ -169,33 +171,73 @@
   }
 
   /* ---------- masthead ---------- */
+  function nw(t) { return '<span class="nw">' + t + "</span>"; }
+  function growthFacts(k) {
+    var cs = D.sets[k].summary.common_run_set, g = cs && cs.gap_growth ? cs.gap_growth : [];
+    if (!g.length) { return null; }
+    var first = g.slice(0, 6).map(function (r) { return r.gap_c; }), last = g[g.length - 1];
+    return { runs: cs.runs.length, days: g.length, lo: Math.min.apply(null, first), hi: Math.max.apply(null, first), nfirst: first.length, last: last };
+  }
+  function growthText(k) {
+    var f = growthFacts(k);
+    if (!f) { return ""; }
+    var l = f.last, t = "On the " + f.runs + " runs that reach lead day " + l.lead_day + ", the raw gap is between " + sgn(f.lo) + " and " + sgn(f.hi) + " on days 1 to " + f.nfirst + " and " + sgn(l.gap_c) + " on day " + l.lead_day + ". ";
+    t += l.growth_includes_zero ? "That is not clearly different from the gap at lead hour 0 on the same runs (" + sgn(l.gap_lead_hour_0_c) + "; difference " + sgn(l.growth_c) + " " + ciText(l.growth_ci90) + ")."
+      : "That is " + sgn(l.growth_c) + " " + ciText(l.growth_ci90) + " above the gap at lead hour 0 on the same runs (" + sgn(l.gap_lead_hour_0_c) + "), and only this difference is growth with lead time.";
+    return t;
+  }
+  function commitLine() {
+    var parts = active().map(function (k) {
+      var f = hashFacts(D.sets[k].runIds);
+      return f.rep.length + " of " + f.n + " " + k + " runs" + (f.rep.length && f.not.length ? " (" + repRange(f.rep) + ")" : "");
+    });
+    var all = hashFacts(activeRunIds()), mn = Infinity, mx = -Infinity;
+    activeRunIds().forEach(function (id) { var m = D.runs[id].commitment.minutes_after_model_start; mn = Math.min(mn, m); mx = Math.max(mx, m); });
+    return "Commitments: the header hash equals the chain commitment for " + all.chain + " of " + all.n + " runs, set " + fmt(mn, 0) + " to " + fmt(mx, 0) + " minutes after the model start. Recompressing the published values reproduces that hash for " + parts.join(" and ") + ". A header equal to the chain does not show the values are untouched.";
+  }
   function verdictSet(k) {
     var s = D.sets[k], r = s.summary.by_lead_day[0], st = rowStats(r, k), v = VAR[s.variant], c = r.ci90, n = D.places.length;
     var cnt = { zeus: 0, ifs: 0, unclear: 0 };
     D.places.forEach(function (p) { var q = placeResult(k, p.id); cnt[q && q.cls ? q.cls : "unclear"]++; });
-    var lead = st.cls === "zeus" ? "Zeus is closer to ERA5 than IFS by " + fmt(st.gap) + " \u00b0C" : st.cls === "ifs" ? "IFS is closer to ERA5 than Zeus by " + fmt(-st.gap) + " \u00b0C" : "Zeus and IFS are not separated (gap " + sgn(st.gap) + " \u00b0C)";
-    var h = "<p><strong>" + esc(SETNAME[k]) + " (" + plural(s.runIds.length, "run", "runs") + ", " + setRange(k) + "):</strong> at lead day 1 " + lead + ", 90% interval " + ciText(st.ci) + " (" +
-      '<span class="zeus">Zeus ' + fmt(st.z) + "</span> against IFS " + fmt(st.i) + " \u00b0C, " + v.name + " removed from each model using the other runs only). Zeus is closer at " + cnt.zeus + " of " + n + " places, IFS at " + cnt.ifs + ", and " + cnt.unclear + " are undecided (interval includes 0).</p>";
+    var l0 = s.summary.lead_hour_0, l0raw = l0.ifs_mae_c - l0.zeus_mae_c, diurnal = s.variant === "diurnal";
+    var gap = diurnal ? st.gap : st.rawGap, ci = diurnal ? st.ci : st.rawCi;
+    var cls = diurnal ? st.cls : classify(gap, ci, c ? c.gap_includes_zero : null);
+    var zv = diurnal ? st.z : r.zeus_mae_c, iv = diurnal ? st.i : r.ifs_mae_c;
+    var lead = cls === "zeus" ? "Zeus is closer to ERA5 than IFS by " + fmt(gap) + " \u00b0C" : cls === "ifs" ? "IFS is closer to ERA5 than Zeus by " + fmt(-gap) + " \u00b0C" : "Zeus and IFS are undecided (gap " + sgn(gap) + " \u00b0C)";
+    var h = "<p><strong>" + esc(SETNAME[k]) + "</strong>, " + plural(s.runIds.length, "run", "runs") + ", " + nw(runDate(s.runIds[0])) + " to " + nw(runDate(s.runIds[s.runIds.length - 1])) + ". At lead day 1, " + lead + ", 90% interval " + ciText(ci) + ".</p>";
+    var sub = [];
+    if (diurnal) {
+      var l0d = l0[v.i] - l0[v.z];
+      sub.push('<span class="zeus">Zeus ' + fmt(zv) + "</span>, IFS " + fmt(iv) + " \u00b0C after removing an offset that depends on the hour of day (fitted on other runs). Raw gap " + sgn(st.rawGap) + " " + ciText(st.rawCi) + ".");
+      sub.push("At lead hour 0 the same gap is " + sgn(l0d) + " " + ciText(l0.ci90[v.g]) + ": the lead at day 1 is " + (l0d >= st.gap ? "no larger than" : "larger than") + " the lead at the model start hour.");
+    } else {
+      var cg = st.gap;
+      sub.push('<span class="zeus">Zeus ' + fmt(zv) + "</span>, IFS " + fmt(iv) + " \u00b0C, raw. A constant offset fitted on valid hours 00 to 05 UTC " + (Math.abs(cg - st.rawGap) < 0.03 ? "leaves the gap at " : "changes the gap to ") + sgn(cg) + " " + ciText(st.ci) + "; it cannot remove IFS's offset that depends on the hour of day.");
+      sub.push("At lead hour 0 the raw gap is " + sgn(l0raw) + " " + ciText(l0.ci90.gap_c) + ", " + (l0raw >= st.rawGap ? "no smaller than" : "smaller than") + " the gap at lead day 1.");
+      var gt = growthText(k); if (gt) { sub.push(gt); }
+    }
+    sub.push("At lead day 1 Zeus is closer at " + cnt.zeus + " of " + n + " places, IFS at " + cnt.ifs + ", undecided at " + cnt.unclear + (diurnal ? ". With 90% intervals, about " + Math.round(n * 0.1) + " of " + n + " places would exclude 0 by chance even with no true difference." : ". Most of that repeats the gap at the start hour."));
     var bits = ["no offset removed " + sgn(st.rawGap) + " " + ciText(st.rawCi)];
-    if (s.variant === "diurnal") { bits.push("a constant offset " + sgn(r.ifs_mae_debiased_c - r.zeus_mae_debiased_c) + " " + ciText(c.gap_debiased_c)); }
-    var l0 = s.summary.lead_hour_0, l0g = l0.ifs_mae_c - l0.zeus_mae_c;
-    return { main: h, sub: "<li><strong>" + esc(SETNAME[k]) + ":</strong> gap with " + bits.join("; ") + ". At lead hour 0, before any forecasting, the raw gap is already " + sgn(l0g) + " " + ciText(l0.ci90.gap_c) + ".</li>" };
+    if (diurnal) { bits.push("a constant offset " + sgn(r.ifs_mae_debiased_c - r.zeus_mae_debiased_c) + " " + ciText(c.gap_debiased_c)); }
+    var gf = diurnal ? growthText(k) : "";
+    return { main: h + '<p class="vsub">' + sub.join(" ") + "</p>", sub: "<li><strong>" + esc(SETNAME[k]) + ":</strong> gap with " + bits.join("; ") + ". Raw gap at lead hour 0: " + sgn(l0raw) + " " + ciText(l0.ci90.gap_c) + "." + (gf ? " " + esc(gf) : "") + "</li>" };
   }
   function renderVerdict() {
     var parts = active().map(verdictSet);
     var h = parts.map(function (x) { return x.main; }).join("");
-    h += '<p class="vnote">Gap = IFS error minus Zeus error. ERA5 is the truth here and Zeus is trained on ERA5, which favours Zeus. The two sets are never pooled.</p>';
+    h += '<p class="vsub vcommit">' + esc(commitLine()) + "</p>";
+    h += '<p class="vnote">Gap = IFS error minus Zeus error. ERA5 is the truth here and Zeus is trained on ERA5, which favours Zeus.</p>';
     h += '<details class="vdet"><summary>Gap under other offset choices, and at lead hour 0</summary><ul>' + parts.map(function (x) { return x.sub; }).join("") + '</ul><p class="small">The intervals resample whole runs as if independent, but runs six hours apart share weather, so they are narrower than they should be.</p></details>';
     $("verdict").innerHTML = h;
   }
   function renderSampler() {
     var all = D.sets.recent.runIds.length + D.sets.seasonal.runIds.length;
-    var labels = { all: "All scored runs (" + all + ")", recent: "Recent set (" + D.sets.recent.runIds.length + ")", seasonal: "Seasonal set (" + D.sets.seasonal.runIds.length + ")" };
+    var labels = { all: "Both sets (" + all + " runs)", recent: "Recent set (" + D.sets.recent.runIds.length + ")", seasonal: "Seasonal set (" + D.sets.seasonal.runIds.length + ")" };
     Array.prototype.forEach.call(document.querySelectorAll(".sampler button"), function (b) {
       var key = b.getAttribute("data-sample"); b.textContent = labels[key]; b.setAttribute("aria-pressed", key === S.sample ? "true" : "false");
     });
-    var d = { recent: "the newest runs, four a day, " + setRange("recent"), seasonal: "the 00 UTC run of every seventh day, " + setRange("seasonal") + ", reaching lead day 15" };
-    $("sample-note").textContent = "Recent set: " + d.recent + ". Seasonal set: " + d.seasonal + ". Each set has its own offsets and intervals, so all scored runs means the two sets one after the other, never pooled.";
+    var d = { recent: "the newest runs, four a day, " + setRangeH("recent"), seasonal: "the 00 UTC run of every seventh day, " + setRangeH("seasonal") + ", reaching lead day 15" };
+    $("sample-note").innerHTML = "Recent set: " + d.recent + ". Seasonal set: " + d.seasonal + ". Each set has its own offsets and intervals. The Both sets view shows them one after the other and never pools them.";
   }
   function renderStatus() {
     var sn = snapshotRuns(), due = firstDue();
@@ -232,6 +274,7 @@
   }
   function dotShape(cls, x, y) {
     if (cls === "ifs") { return '<rect class="dot i" x="' + (x - 3.5).toFixed(1) + '" y="' + (y - 3.5).toFixed(1) + '" width="7" height="7" transform="rotate(45 ' + x + " " + y + ')"/>'; }
+    if (cls === "differ") { return '<rect class="dot x" x="' + (x - 3.5).toFixed(1) + '" y="' + (y - 3.5).toFixed(1) + '" width="7" height="7"/>'; }
     return '<circle class="dot ' + (cls === "zeus" ? "z" : "u") + '" cx="' + x + '" cy="' + y + '" r="3.8"/>';
   }
   function renderMap() {
@@ -263,19 +306,22 @@
   function renderMapLegend() {
     var sw = function (inner) { return '<svg class="chart" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">' + inner + "</svg>"; };
     var multi = S.sample === "all";
-    var items = [
-      [sw('<circle class="dot z" cx="6" cy="6" r="4"/>'), "Zeus closer" + (multi ? " in both sets" : "")],
-      [sw('<rect class="dot i" x="2.5" y="2.5" width="7" height="7" transform="rotate(45 6 6)"/>'), "IFS closer" + (multi ? " in both sets" : "")],
-      [sw('<circle class="dot u" cx="6" cy="6" r="4"/>'), multi ? "no result: the interval includes 0 in a set, or the sets differ" : "no result: the 90% interval includes 0"]
-    ];
-    $("map-legend").innerHTML = items.map(function (it) { return "<li>" + it[0] + "<span>" + esc(it[1]) + "</span></li>"; }).join("");
-    var k0 = mapSets()[0], extra = "";
-    $("map-note").textContent = "Dot colour: lead day 1 gap after removing each model's offset out of sample (" + (multi ? "the recent set uses an hour-of-day offset, the seasonal set a constant" : VAR[D.sets[k0].variant].name) + "), IFS error minus Zeus error. Accent circle: Zeus closer. Grey diamond: IFS closer. Hollow circle: no result.";
-    var groups = { zeus: [], ifs: [], unclear: [] };
+    var groups = { zeus: [], ifs: [], unclear: [], differ: [] };
     D.places.forEach(function (p) { groups[placeStatus(p.id)].push(p.name); });
-    $("map-text-body").innerHTML = ["zeus", "ifs", "unclear"].map(function (c) {
+    var items = [
+      [sw('<circle class="dot z" cx="6" cy="6" r="4"/>'), "Zeus closer" + (multi ? " in both sets" : "") + " (" + groups.zeus.length + ")"],
+      [sw('<rect class="dot i" x="2.5" y="2.5" width="7" height="7" transform="rotate(45 6 6)"/>'), "IFS closer" + (multi ? " in both sets" : "") + " (" + groups.ifs.length + ")"],
+      [sw('<circle class="dot u" cx="6" cy="6" r="4"/>'), "undecided: the 90% interval includes 0" + (multi ? " in both sets" : "") + " (" + groups.unclear.length + ")"]
+    ];
+    if (multi) { items.push([sw('<rect class="dot x" x="2.5" y="2.5" width="7" height="7"/>'), "sets differ: the two sets give different results (" + groups.differ.length + ")"]); }
+    $("map-legend").innerHTML = items.map(function (it) { return "<li>" + it[0] + "<span>" + esc(it[1]) + "</span></li>"; }).join("");
+    var k0 = mapSets()[0], wide = 0;
+    mapSets().forEach(function (k) { D.places.forEach(function (p) { var q = placeResult(k, p.id); if (q && q.gap !== null && q.gap - q.rawGap > 0.05) { wide++; } }); });
+    $("map-note").textContent = "Dot shape and colour: the lead day 1 gap after removing each model's offset out of sample (" + (multi ? "the recent set uses an hour-of-day offset, the seasonal set a constant" : VAR[D.sets[k0].variant].name) + "), IFS error minus Zeus error. Accent circle: Zeus closer. Grey diamond: IFS closer. Hollow circle: undecided." + (multi ? " Hollow square: the sets differ." : "") +
+      (wide ? " At " + wide + " place" + (wide === 1 ? "" : "s") + (multi ? " in a set" : "") + " the offset makes the gap more than 0.05 \u00b0C wider than its raw value; the place tables show both." : "");
+    $("map-text-body").innerHTML = ["zeus", "ifs", "unclear", "differ"].filter(function (c) { return c !== "differ" || multi; }).map(function (c) {
       return "<p><strong>" + esc(STATUS_TEXT[c]) + " (" + groups[c].length + ")</strong>: " + (groups[c].length ? esc(groups[c].join(", ")) : "none") + ".</p>";
-    }).join("") + extra;
+    }).join("");
   }
 
   /* ---------- place panel ---------- */
@@ -298,7 +344,8 @@
     var st = placeResult(k, place), s = D.sets[k], v = VAR[s.variant];
     if (!st) { return ""; }
     var r = st.row, p = D.byId[place];
-    var verdict = st.cls === "zeus" ? "Zeus is closer, and the interval excludes 0." : st.cls === "ifs" ? "IFS is closer, and the interval excludes 0." : st.ci ? "The interval includes 0, so these runs do not show which model is closer here." : "There are too few runs for an interval.";
+    var verdict = st.cls === "zeus" ? "Zeus is closer, and the interval excludes 0." : st.cls === "ifs" ? "IFS is closer, and the interval excludes 0." : st.ci ? "Undecided: the interval includes 0, so these runs do not show which model is closer here." : "There are too few runs for an interval.";
+    if (st.gap !== null && st.gap - st.rawGap > 0.05) { verdict += " The offset makes the gap wider than the raw gap of " + sgn(st.rawGap) + " " + ciText(st.rawCi) + " here."; }
     return "<p class=\"verdict-line\"><strong>" + esc(SETNAME[k]) + ", " + plural(s.runIds.length, "run", "runs") + ".</strong> " + esc(p.name) + " at lead day 1 (" + num(r.hours) + " h), with " + v.name + " removed from each model out of sample: " +
       '<span class="zeus">Zeus ' + fmt(st.z) + "</span> °C, IFS " + fmt(st.i) + " °C, gap " + sgn(st.gap) + " " + ciText(st.ci) + " °C (IFS minus Zeus). " + verdict + "</p>";
   }
@@ -463,7 +510,7 @@
       ["Commitment set at block", String(c.set_at_block) + " (chain time " + utc(c.block_time_utc) + ")"],
       ["Read at block", c.read_block + " from " + c.source],
       ["Hash recomputed from the published values", r.recomputed_hash + " (" + (r.recomputed_equals_header ? "equals" : "does not equal") + " the header hash)", "hash"],
-      ["File", r.file.name]
+      ["File", r.file.name, "hash"]
     ];
     return "<dl class=\"kv\">" + rows.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd" + (x[2] ? ' class="hash"' : "") + ">" + esc(x[1]) + "</dd>"; }).join("") + "</dl>";
   }
@@ -473,7 +520,7 @@
     var parts = active().map(function (k) {
       var st = placeResult(k, S.place);
       if (!st) { return ""; }
-      var w = st.cls === "zeus" ? "Zeus closer" : st.cls === "ifs" ? "IFS closer" : "no result, the interval includes 0";
+      var w = st.cls === "zeus" ? "Zeus closer" : st.cls === "ifs" ? "IFS closer" : "undecided, the interval includes 0";
       return SETNAME[k].toLowerCase() + ": " + w + ", gap " + sgn(st.gap) + " " + ciText(st.ci) + " °C";
     }).filter(Boolean);
     $("now").innerHTML = "Now showing " + esc(placeLabel(p)) + ". Lead day 1, " + esc(parts.join("; ")) + '. <a href="#panel">Jump to the results for ' + esc(p.name) + ".</a>";
@@ -482,13 +529,13 @@
     var p = D.byId[S.place], panel = $("place-panel"), w = Math.floor(panel.clientWidth || 720);
     var html = '<h2 id="h-panel">' + esc(placeLabel(p)) + "</h2>" +
       '<p class="small">Latitude ' + fmt(p.latitude, 2) + ", longitude " + fmt(p.longitude, 2) + "; grid cell " + fmt(p.grid_latitude, 2) + ", " + fmt(p.grid_longitude, 2) + ". " +
-      active().map(function (k) { var off = D.sets[k].scores[S.place].offset_from_era5_early_c; return esc(SETNAME[k]) + ": offset from ERA5 over all runs, lead hours 0 to 5, Zeus " + sgn(off.zeus) + " °C, IFS " + sgn(off.ifs) + " °C (shown for reference; the debiased columns use offsets that leave the scored run out)."; }).join(" ") + "</p>" +
+      "Offset from ERA5 over all runs, lead hours 0 to 5: " + active().map(function (k) { var off = D.sets[k].scores[S.place].offset_from_era5_early_c; return esc(SETNAME[k].toLowerCase()) + ", Zeus " + sgn(off.zeus) + " °C, IFS " + sgn(off.ifs) + " °C"; }).join("; ") + ". Shown for reference; the debiased columns use offsets fitted without the scored day.</p>" +
       '<div class="verdict verdict-place">' + active().map(function (k) { return placeVerdict(S.place, k); }).join("") + "</div>" +
       "<h3>Error by lead day</h3>";
     active().forEach(function (k) {
       var lz = leadZero(S.place, k), lc = leadChart(S.place, k, lz, w);
       html += '<h4 class="setname">' + esc(setTitle(k)) + "</h4>" +
-        (lz ? '<p>At lead hour 0, the first hour of each forecast, the error at this place is already ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS (" + plural(lz.runs, "run", "runs") + "). Read the lead-day rows against that starting gap.</p>" : "") +
+        (lz ? '<p>At the model start hour (lead hour 0) the error at this place is ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS (" + plural(lz.runs, "run", "runs") + "); " + (lz.zeus < lz.ifs ? "Zeus starts ahead" : lz.ifs < lz.zeus ? "IFS starts ahead" : "the two start level") + ". Read the lead-day rows against that starting point.</p>" : "") +
         leadTable(S.place, k, lz) +
         '<figure><div class="chart" id="lead-chart-' + k + '">' + lc.html + "</div>" + Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) + "<figcaption>" + lc.label + "</figcaption></figure>";
     });
@@ -499,7 +546,7 @@
         return '<optgroup label="' + esc(setTitle(k)) + '">' + D.sets[k].runIds.slice().reverse().map(function (id) { return '<option value="' + id + '"' + (id === S.run ? " selected" : "") + ">" + runLabel(id) + "</option>"; }).join("") + "</optgroup>";
       }).join("") + "</select></div></div>" +
       '<div id="hourly-box"></div>' +
-      "<h3>Run ledger</h3><p>Each run is one miner's forecast file. In plain terms, each miner put a hash of its own forecast bytes on chain about half an hour after the model start, and the ledger shows when, whether the hash printed in the published file equals it, and whether recompressing the published values gives that hash again.</p>" +
+      "<h3>Run ledger</h3><p>Each run is one miner's forecast file. Each miner put a hash of its own forecast bytes on chain about half an hour after the model start, and the ledger shows when, whether the hash printed in the published file equals it, and whether recompressing the published values gives that hash again.</p>" +
       '<div id="ledger-sum">' + ledgerSummary() + '</div><div id="ledger-box">' + ledger(S.place) + '</div><div id="detail-box"></div>';
     panel.innerHTML = html; renderNow();
     $("run-sel").addEventListener("change", function (e) { setRun(e.target.value, true); });
@@ -568,7 +615,7 @@
       var sd = S.sortKey === kk ? (S.sortDir === 1 ? "ascending" : "descending") : "none";
       return '<th scope="col" aria-sort="' + sd + '"' + (cls ? ' class="' + cls + '"' : "") + '><button type="button" data-sort="' + kk + '">' + text + "</button></th>";
     }
-    var h = '<h3 class="setname">' + esc(setTitle(k)) + '</h3><div class="scroll" role="region" tabindex="0" aria-label="All places, ' + esc(SETNAME[k]) + ', scrollable table"><table><caption>' + esc(setTitle(k)) + ", lead day " + S.overDay + ". MAE in degrees Celsius. A gap is IFS error minus Zeus error, with its 90% interval. The debiased gap removes " + v.name + " of each model, estimated from the other runs. The lead-hour-0 gap is the raw difference at the first hour of each forecast, before any forecasting has happened.</caption><thead><tr>" +
+    var h = '<h3 class="setname">' + esc(setTitle(k)) + '</h3><div class="scroll" role="region" tabindex="0" aria-label="All places, ' + esc(SETNAME[k]) + ', scrollable table"><table><caption>' + esc(setTitle(k)) + ", lead day " + S.overDay + ". MAE in degrees Celsius. A gap is IFS error minus Zeus error, with its 90% interval. The debiased gap removes " + v.name + " of each model, estimated from the other runs without the scored day. The lead-hour-0 gap is the raw difference at the model start hour.</caption><thead><tr>" +
       th("name", "Place", "l") + th("gapDeb", "Debiased gap (°C)<span class=\"sub\">90% interval</span>") + th("gap0", "Lead hour 0 gap (°C)") + th("gap", "Raw gap (°C)<span class=\"sub\">90% interval</span>") + th("zeus", "Zeus MAE (°C)", "zeus") + th("ifs", "IFS MAE (°C)") + th("runs", "Runs", "runs") + "</tr></thead><tbody>";
     function gp(val, ci, withCi) {
       if (val === null) { return "n/a"; }
@@ -576,7 +623,7 @@
     }
     rows.forEach(function (r) {
       var tag = r.st && r.st.cls === "unclear" ? ' class="unclear"' : "";
-      h += '<tr><th scope="row"><a href="?place=' + r.p.id + '" data-place="' + r.p.id + '">' + esc(r.p.name) + "</a> <small>" + esc(r.p.country) + "</small></th><td" + tag + ">" + (r.st ? gp(r.gapDeb, r.st.ci, true) + (r.st.cls === "unclear" ? '<small class="sub">includes 0</small>' : "") : "n/a") + "</td><td>" + gp(r.gap0, null, false) + "</td><td>" + (r.st ? gp(r.gap, r.st.rawCi, true) : "n/a") + '</td><td class="zeus">' + fmt(r.zeus) + "</td><td>" + fmt(r.ifs) + '</td><td class="runs">' + r.runs + "</td></tr>";
+      h += '<tr><th scope="row"><a href="?place=' + r.p.id + '" data-place="' + r.p.id + '">' + esc(r.p.name) + "</a> <small>" + esc(r.p.country) + "</small></th><td" + tag + ">" + (r.st ? gp(r.gapDeb, r.st.ci, true) + (r.st.cls === "unclear" ? '<small class="sub">includes 0</small>' : "") + (r.gapDeb - r.gap > 0.05 ? '<small class="sub">wider than raw</small>' : "") : "n/a") + "</td><td>" + gp(r.gap0, null, false) + "</td><td>" + (r.st ? gp(r.gap, r.st.rawCi, true) : "n/a") + '</td><td class="zeus">' + fmt(r.zeus) + "</td><td>" + fmt(r.ifs) + '</td><td class="runs">' + r.runs + "</td></tr>";
     });
     return h + "</tbody></table></div>";
   }
@@ -594,6 +641,42 @@
   }
 
   /* ---------- prose computed from the data ---------- */
+  function sd(xs) { var m = 0, q = 0; xs.forEach(function (x) { m += x; }); m /= xs.length; xs.forEach(function (x) { q += (x - m) * (x - m); }); return Math.sqrt(q / xs.length); }
+  function present(x) { return x !== null && x !== undefined && isFinite(x); }
+  /* spread of hourly values in 72-hour windows, seasonal runs: smooth forecasts win on absolute error */
+  function smoothFacts() {
+    var out = [];
+    [["days 1 to 3", 0], ["days 7 to 9", 144], ["days 13 to 15", 288]].forEach(function (w) {
+      var a = { z: 0, i: 0, o: 0, n: 0 };
+      D.sets.seasonal.runIds.forEach(function (id) {
+        var pt = D.points[id], st = Date.parse(pt.model_start_utc);
+        D.places.forEach(function (p) {
+          var z = [], f = [], o = [], ok = true;
+          for (var h = w[1]; h < w[1] + 72 && ok; h++) {
+            var zv = pt.zeus[p.id][h], iv = pt.ifs[p.id][h], ov = obsAt(p.id, new Date(st + h * 3600000).toISOString().slice(0, 16));
+            if (present(zv) && present(iv) && present(ov)) { z.push(zv); f.push(iv); o.push(ov); } else { ok = false; }
+          }
+          if (ok) { a.z += sd(z); a.i += sd(f); a.o += sd(o); a.n++; }
+        });
+      });
+      if (a.n) { out.push({ name: w[0], z: a.z / a.n, i: a.i / a.n, o: a.o / a.n }); }
+    });
+    return out;
+  }
+  function smoothLimit() {
+    if (!D.ready) { return ""; }
+    var f = smoothFacts();
+    if (f.length < 2) { return ""; }
+    var last = f[f.length - 1];
+    return "<li>Smoother forecasts score better on mean absolute error as the lead grows. On the seasonal runs, the average standard deviation of hourly temperature inside a 72-hour window (Zeus, IFS, ERA5) is " + f.map(function (r) { return fmt(r.z) + ", " + fmt(r.i) + ", " + fmt(r.o) + " on " + r.name; }).join("; ") +
+      ". By " + last.name + " Zeus has lost about " + fmt((1 - last.z / last.o) * 100, 0) + "% of the observed variability and IFS about " + fmt((1 - last.i / last.o) * 100, 0) + "%. This page does not test whether that explains the growth of the gap at long leads.</li>";
+  }
+  function minerNote() {
+    var m = {}, ids = Object.keys(D.runs);
+    ids.forEach(function (id) { var r = D.runs[id], k = r.miner_hotkey; m[k] = m[k] || { rep: 0, not: 0 }; m[k][r.recomputed_equals_header ? "rep" : "not"]++; });
+    var keys = Object.keys(m), mixed = keys.filter(function (k) { return m[k].rep && m[k].not; }).length, never = keys.filter(function (k) { return !m[k].rep; }).length;
+    return keys.length + " miner keys appear among the " + ids.length + " runs; " + mixed + " of them reproduced in some runs and not in others, so not reproducing is not a trait of the miner alone, and " + never + " never reproduced.";
+  }
   function renderLimits() {
     var all = Object.keys(D.runs), f = hashFacts(all), ids = {}, nmin = Infinity, nmax = -Infinity;
     SETS.forEach(function (k) { ids[k] = hashFacts(D.sets[k].runIds); });
@@ -609,11 +692,12 @@
       "<li>Across all " + rs.summary.places + " places, lead day 1 on the " + rs.runIds.length + " recent runs: lead-hour-0 error " + fmt(rs.summary.lead_hour_0.zeus_mae_c) + " °C for Zeus and " + fmt(rs.summary.lead_hour_0.ifs_mae_c) + " °C for IFS, lead day 1 error " + fmt(d1r.zeus_mae_c) + " and " + fmt(d1r.ifs_mae_c) + ", and with an offset that depends on the hour of day removed (estimated from the other runs) " + fmt(d1r.zeus_mae_debiased_diurnal_c) + " and " + fmt(d1r.ifs_mae_debiased_diurnal_c) + ". On the " + ss.runIds.length + " seasonal runs, lead hour 0 is " + fmt(ss.summary.lead_hour_0.zeus_mae_c) + " and " + fmt(ss.summary.lead_hour_0.ifs_mae_c) + ", lead day 1 is " + fmt(d1s.zeus_mae_c) + " and " + fmt(d1s.ifs_mae_c) + ", and lead day " + ss.summary.common_run_set.through_lead_day + " (the " + ss.summary.common_run_set.runs.length + " runs that reach it) is " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].zeus_mae_c) + " and " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].ifs_mae_c) + ".</li></ul>" +
       "<h3>What it does not show</h3><ul>" +
       "<li>A commitment shows when the miner fixed the hash of its own forecast bytes, about " + fmt(nmin, 0) + " to " + fmt(nmax, 0) + " minutes after the model start. It does not by itself tie the values shown here to that hash (next point), and it is not a record made before the weather happened.</li>" +
-      "<li>The published values are tied to the committed hash for " + tied + " runs and not for the other " + notTied + ". Recompressing the published values reproduced the committed hash for " + ids.seasonal.rep.length + " of " + ids.seasonal.n + " seasonal runs (" + repRange(ids.seasonal.rep) + ") and for " + ids.recent.rep.length + " of " + ids.recent.n + " recent runs; the " + ids.seasonal.not.length + " seasonal runs from " + repRange(ids.seasonal.not) + " do not reproduce either, and why runs after about 2026-10-22 differ is not known. The miner hashes its own compressed bytes, which are not published (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; a wider matrix of settings on one recent run is in <a href=\"data/hash-matrix/2026120406.json\">this file</a> and <a href=\"data/hash-matrix/2026120406-threads.json\">the thread-count file</a>). A header that equals the chain does not say the values are untouched.</li>" +
-      "<li>Much of the raw gap between Zeus and IFS is already there at lead hour 0, where nothing has been forecast yet. IFS is read in its own grid cell and compared with ERA5, and Zeus is trained on ERA5, which favours Zeus when ERA5 is the truth. Compare the lead-hour-0 row with the lead-day rows and use the debiased and same-runs numbers.</li>" +
-      "<li>ERA5 is a reanalysis, not a station measurement, and a grid cell is about 25 km wide. Only 2 m temperature is scored. Few runs and few days stand behind each place, so differences of a few tenths of a degree are within the spread of weather; the intervals show part of that spread, but they resample runs as if independent, and runs six hours apart share weather.</li>" +
+      "<li>The published values are tied to the committed hash for " + tied + " runs and not for the other " + notTied + ". Recompressing the published values reproduced the committed hash for " + ids.seasonal.rep.length + " of " + ids.seasonal.n + " seasonal runs (" + repRange(ids.seasonal.rep) + ") and for " + ids.recent.rep.length + " of " + ids.recent.n + " recent runs; the " + ids.seasonal.not.length + " seasonal runs from " + repRange(ids.seasonal.not) + " do not reproduce either, and why runs after about 2026-10-22 differ is not known. " + minerNote() + " The miner hashes its own compressed bytes, which are not published (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; a wider matrix of settings on one recent run is in <a href=\"data/hash-matrix/2026120406.json\">this file</a> and <a href=\"data/hash-matrix/2026120406-threads.json\">the thread-count file</a>). A header that equals the chain does not say the values are untouched.</li>" +
+      "<li>Much of the raw gap between Zeus and IFS is already there at the model start hour (lead hour 0): for IFS that hour is its analysis, for Zeus the first hour of its output, and this page does not establish how either is made. IFS is read in its own grid cell and compared with ERA5, and Zeus is trained on ERA5, which favours Zeus when ERA5 is the truth. Compare the lead-hour-0 row with the lead-day rows and use the debiased and same-runs numbers.</li>" +
+      smoothLimit() +
+      "<li>ERA5 is a reanalysis, not a station measurement, and a grid cell is about 25 km wide. Only 2 m temperature is scored. Few runs and few days stand behind each place, so differences of a few tenths of a degree are within the spread of weather; the intervals show part of that spread, but they resample runs as if independent, runs six hours apart share weather, they hold each offset fixed (the uncertainty of estimating it is not in them), and a place row resamples all runs of the set, including those that do not reach that lead day.</li>" +
       "<li>The recent set covers four days of start times, so it is a few weather situations, not a season. The seasonal set has one 00 UTC run a week from June to November, so its debiased offset is fitted on valid hours 0 to 5 UTC only; at lead day 1 that constant does not help IFS (raw " + fmt(d1s.ifs_mae_c) + " °C, constant offset " + fmt(d1s.ifs_mae_debiased_c) + " °C).</li>" +
-      "<li>Zeus values in the published files are stored at reduced precision (steps of 0.125 to 0.25 K), which adds up to about 0.125 K to each hourly error.</li>" +
+      "<li>Zeus values in the published files are stored at reduced precision (steps of 0.125 to 0.25 K), so rounding changes an hourly error by at most about 0.125 K; the effect on a mean is far smaller, and that precision belongs to the committed forecast itself.</li>" +
       "<li>The Zeus team publishes its own benchmarks. This page is an independent, per-place view from open data.</li></ul>";
     $("limits-body").innerHTML = h;
   }
@@ -722,7 +806,7 @@
     $("now").textContent = "Loading observations and forecast values.";
     return loadRest();
   }).then(function () {
-    D.ready = true; renderOverview(); renderPanel();
+    D.ready = true; renderOverview(); renderPanel(); renderLimits();
   }).catch(function (err) {
     $("status").innerHTML = '<span class="err">Could not load the data files: ' + esc(err.message) + ". Serve the repository root over HTTP, for example with python -m http.server.</span>";
   });

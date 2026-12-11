@@ -337,6 +337,33 @@ class RealSnapshotTests(unittest.TestCase):
             # a different set-at block is not a match
             self.assertIsNone(pl.find_in_snapshots(t, self.HOTKEY, 9700801))
 
+    def test_lookup_over_the_real_directory(self):
+        # the real folder, not a copy of one file: an older malformed
+        # snapshot would raise here, and every file must give the same hash
+        real = os.path.dirname(self.FILE)
+        res = pl.find_in_snapshots(real, self.HOTKEY, 9700800)
+        self.assertEqual(res["on_chain_hash"],
+                         "4faa3c646443f4dd6e19f5b26a882557"
+                         "313abf4fc581bddf96a03d3269c0800b")
+
+    def test_every_real_snapshot_decodes(self):
+        real = os.path.dirname(self.FILE)
+        names = sorted(n for n in os.listdir(real)
+                       if n.startswith("block-") and n.endswith(".json"))
+        self.assertGreater(len(names), 5)
+        decoded = 0
+        for name in names:
+            with open(os.path.join(real, name), encoding="utf-8") as fh:
+                d = json.load(fh)
+            self.assertEqual(d["entry_count"], len(d["entries"]), name)
+            for e in d["entries"]:
+                if e.get("decoded"):
+                    self.assertEqual(
+                        len(pl.commitment_hash_from_decoded(e["decoded"])),
+                        64, name)
+                    decoded += 1
+        self.assertGreater(decoded, 100)
+
 
 class LabelAndExitCodeTests(unittest.TestCase):
     """Findings: the chain check must not be called "verified" for the file;

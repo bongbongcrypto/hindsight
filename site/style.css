@@ -215,3 +215,15 @@ td.muted { color: var(--ink-muted); }
 .scorenote { max-width: 72ch; }
 @media (max-width: 639px) { .sampler button { flex: 1 1 auto; } }
 .verdict details { margin-top: var(--s2); } .verdict details ul { font-size: .875rem; }
+
+/* round 3: no overflow in opened disclosures, markers kept, hollow square, labels with halo */
+.nw { white-space: nowrap; }
+.dot.x { fill: var(--paper); stroke: var(--ink); stroke-width: 1.75; }
+dl.kv dd { overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  dl.kv { grid-template-columns: minmax(0, 1fr); }
+  summary { display: list-item; padding: 12px 0; }
+  details > summary { margin-left: 1.25em; }
+  table.pairs td:first-of-type { padding-left: var(--s3); }
+}
+.chart .band-t { stroke: var(--paper); stroke-width: 3px; paint-order: stroke; }

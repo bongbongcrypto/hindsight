@@ -61,11 +61,13 @@ so an older commitment cannot be read back later through it. This repository
 therefore records them as they stand, on a schedule.
 
 **What is recorded.** Miners usually commit shortly after 00, 06, 12 and 18
-UTC, and each commitment is overwritten by the next one. Every hour
-except the commit hour (minute 17 of hours 01-05, 07-11, 13-17 and 19-23 UTC;
-GitHub skipped most runs of an earlier twice-per-cycle schedule) a GitHub
+UTC, and each commitment is overwritten by the next one. A GitHub
 Actions job
-(`.github/workflows/commitment-witness.yml`) runs `witness/witness.py`, which
+(`.github/workflows/commitment-witness.yml`) is meant to run every hour
+except the commit hour (minute 17 of hours 01-05, 07-11, 13-17 and 19-23 UTC),
+but GitHub drops most scheduled runs, so the snapshots land when an external
+task dispatches the workflow, at irregular times; a commitment cycle that no
+snapshot falls into is lost. The job runs `witness/witness.py`, which
 reads at one finalized block:
 
 - the finalized head hash and its block number,
@@ -146,10 +148,11 @@ python3 -I witness/witness.py --out some/empty/dir
 
 `pipeline/pipeline.py` turns the public Zeus (subnet 18) forecast files into
 per-place scores. The workflow `score-runs` runs it by hand
-(`workflow_dispatch`, input `max_runs`); it is not scheduled. Method, units,
+(`workflow_dispatch`, inputs `max_runs`, `runs` and `run_set`); it is not
+scheduled. Method, units,
 time alignment and limits are in [`data/README.md`](data/README.md).
 
-**What it does for each of the newest N published runs** (2 m temperature
+**What it does for each scored run** (the newest N published runs, or an explicit list of run ids) (2 m temperature
 only so far; one 1.5 GB file at a time, deleted after reading):
 
 - downloads the run's file from the Hugging Face dataset
@@ -165,9 +168,11 @@ only so far; one 1.5 GB file at a time, deleted after reading):
   baseline is not older than the Zeus forecast) and ERA5 as the observed value (Open-Meteo archive API),
   both at the same grid point;
 - scores Zeus and IFS against ERA5 on the same valid hours only, by lead day,
-  and also reports the error at lead hour 0 and a view with each model's
-  constant offset from ERA5 removed (most of the Zeus-IFS gap is already
-  there at lead hour 0, see `data/README.md`);
+  and also reports the error at lead hour 0 and views with each model's
+  offset from ERA5 removed (a constant, and for the recent set an offset
+  that depends on the hour of day), estimated from other runs without the
+  scored day; most of the Zeus-IFS gap is already there at lead hour 0, see
+  `data/README.md`;
 - reads the on-chain commitment of the file's miner at the block named in the
   file header (a snapshot in `data/commitments/` when it holds that
   commitment, otherwise the public archive node, labelled as such) and
@@ -177,11 +182,13 @@ only so far; one 1.5 GB file at a time, deleted after reading):
 - recomputes the file hash with the recipe of the Zeus source code
   (`compress_prediction` and `prediction_hash` in the subnet repository) and
   records every attempt. The published file holds the decompressed values,
-  not the miner's compressed bytes, and the recompression has never
-  reproduced a committed hash: as of the first 12 runs, 0 of 12 (see
-  `summary.json`, `hash_check`). So the published values are **not yet
-  tied** to the commitment by this project (see "What the hash check proves"
-  in `data/README.md`). A last bounded matrix on one run (blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none (`data/hash-matrix/`).
+  not the miner's compressed bytes. The recompression reproduces the committed
+  hash for 19 of the 24 seasonal runs (2026-06-18 to 2026-10-22) and for none
+  of the 12 recent runs or the 5 later seasonal runs (`summary.json` and
+  `summary-seasonal.json`, `hash_check`, one count per set). For every run
+  that does not reproduce, the published values are **not tied** to the
+  commitment by this project (see "What the hash check proves" in
+  `data/README.md`). A last bounded matrix on one run (blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread; latitude flipped; lead 0 dropped; 2 and 64 threads, repeated) matched none (`data/hash-matrix/`).
 
 A run is skipped (not downloaded again) when `data/runs.json` already holds
 it; scores are always rebuilt from the stored values and a fresh ERA5 read, so
