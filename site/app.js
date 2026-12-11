@@ -268,7 +268,7 @@
     var other = k === "seasonal" ? "recent" : "seasonal", ov = D.ov.sets[other].verdict, oids = D.sets[other].runIds;
     var ovar = ov.variant === "diurnal" ? "an offset that depends on the hour of day" : "a constant offset";
     $("hero-set2").textContent = !oids.length ? "" : SETNAME[other] + (other === "seasonal" ? " (" + oids.length + " weekly 00 UTC runs, " : " (" + plural(oids.length, "run", "runs") + ", ") + runDate(oids[0]) + " to " + runDate(oids[oids.length - 1]) + "): day 1 gap " + sgn(ov.day1.deb_gap) + " " + ciText(ov.day1.deb_ci) + " with " + ovar + " removed" + (ov.lead_hour_0 && ov.lead_hour_0.deb_gap !== null && ov.lead_hour_0.deb_gap !== undefined ? ", " + sgn(ov.lead_hour_0.deb_gap) + " at lead hour 0 with the same offset removed" : "") + ".";
-    $("hero-note").textContent = "Against ERA5. " + (S.sample === "all" ? "Both sets are selected: this block shows the recent set, the sections below show both." : "");
+    $("hero-note").textContent = (S.sample === "all" ?"Both sets are selected: this block shows the recent set, the sections below show both." : "");
     var last = Object.keys(D.runs).concat(ids, oids).sort().pop(), gen = [D.sets.recent.summary.generated_at_utc, D.sets.seasonal.summary.generated_at_utc].filter(Boolean).sort().pop();
     $("mast-scored").innerHTML = (gen ? "Scored " + esc(gen.slice(0, 10)) : "") + (last ? (gen ? '<span class="mast-data"> \u00b7 data to ' : '<span class="mast-data">Data to ') + esc(runDate(last)) + "</span>" : "");
   }
