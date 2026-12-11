@@ -339,7 +339,7 @@ class ZeusFileTests(unittest.TestCase):
         lo = lon.reshape(1, -1)
         for h in range(self.steps):
             local = (h + lo / 15.0) % 24
-            grid[h] = (301.0 - 0.6 * np.abs(la)
+            grid[h] = (301.0 - 0.4 * np.abs(la) - 0.3 * la
                        + 4 * np.cos(2 * np.pi * (local - 14) / 24)
                        ).astype(np.float32)
         with h5py.File(path, "w") as f:
