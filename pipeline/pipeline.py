@@ -178,7 +178,9 @@ def parse_run(run):
 
 
 def r3(x):
-    return None if x is None else round(x, 3)
+    # five decimals: the page rounds for display, and a three-decimal value
+    # rounded again to two can differ from the true two-decimal figure
+    return None if x is None else round(x, 5)
 
 
 def http_get_json(url, tries=5):
@@ -1095,6 +1097,8 @@ def run_outputs(data, places, records, points, era5):
                           "scored_hours_max_over_places": max(v),
                           "last_observed_hour_utc": last_obs}
     n = len(records)
+    summary["generated_at_utc"] = datetime.datetime.now(
+        datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M")
     summary["hash_check"] = {
         "runs": n,
         "header_matches_chain": sum(
@@ -1284,8 +1288,15 @@ def rescore_job(args):
         points[r] = pts
     if not points:
         raise PipelineError("no runs stored")
-    first, last = era5_window(points)
-    era5 = fetch_era5(places, first.isoformat(), last.isoformat())
+    if getattr(args, "offline", False):
+        # re-score from the stored observations, no network read
+        era5 = {}
+        for p in places:
+            o = read_json(os.path.join(data, "observed", p["id"] + ".json"))
+            era5[p["id"]] = dict(zip(o["times_utc"], o["temperature_2m"]))
+    else:
+        first, last = era5_window(points)
+        era5 = fetch_era5(places, first.isoformat(), last.isoformat())
     migrate_records(doc["runs"])
     for rec in doc["runs"].values():
         rec["data_link"] = data_link_status(rec)
@@ -1308,6 +1319,8 @@ def main(argv=None):
     p2.add_argument("--github-output")
     p3 = sub.add_parser("rescore")
     p3.add_argument("--data", required=True)
+    p3.add_argument("--offline", action="store_true",
+                    help="use the stored observed/ files, no ERA5 read")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "places":
