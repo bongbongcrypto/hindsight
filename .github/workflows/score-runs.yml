@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       max_runs:
-        description: "Process the newest N published runs (already stored runs are not downloaded again)"
+        description: "Process the newest N published runs, 1 to 20 (already stored runs are not downloaded again)"
         required: false
         default: "12"
       strict_hash:
-        description: "Fail the job (after committing the data) when a hash recomputation does not match the published hash"
+        description: "Fail the job (after committing the data) when a hash recomputation does not match the published hash. A header hash that differs from the chain always fails the job."
         required: false
         default: "false"
 
@@ -37,6 +37,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          # No token in .git/config while pinned third-party wheels run;
+          # the push step passes it explicitly.
+          persist-credentials: false
 
       - name: Install pinned dependencies (hash-checked wheels only)
         run: |
@@ -68,13 +71,20 @@ jobs:
           rc=$?
           set -e
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
-          # 4 = data written, hash recipe not reproduced for some run:
-          # commit the data, then fail in the last step.
-          if [ "$rc" -ne 0 ] && [ "$rc" -ne 4 ]; then
-            exit "$rc"
-          fi
+          # 3 = some runs failed, 4 = hash recipe not reproduced, 5 = header
+          # hash differs from the chain: the data that exist are committed
+          # in the next step and the last step fails or warns.
+          case "$rc" in
+            0|3|4|5) exit 0 ;;
+            *) exit "$rc" ;;
+          esac
 
       - name: Commit the data
+        # Runs also after a failed scoring step, because the pipeline writes
+        # every run it has read as soon as it has read it.
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           git add data/places.json data/runs.json data/summary.json \
@@ -86,22 +96,62 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "data: scores for newest Zeus runs"
+          # The token is used only here, as a one-off header.
+          b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$b64"
+          gitauth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $b64" "$@"; }
           for attempt in 1 2 3 4; do
-            if git push origin HEAD:main; then
+            if gitauth push origin HEAD:main; then
               exit 0
             fi
             sleep $((attempt * 5))
-            git pull --rebase origin main
+            gitauth pull --rebase origin main
           done
           echo "::error::could not push the data"
           exit 1
 
-      - name: Fail if a hash check did not reproduce
-        if: steps.score.outputs.rc == '4'
+      - name: Report problems
+        if: ${{ !cancelled() }}
+        env:
+          RC: ${{ steps.score.outputs.rc }}
+          STRICT: ${{ inputs.strict_hash }}
+          MISMATCH: ${{ steps.score.outputs.commitment_mismatch }}
+          UNVERIFIED: ${{ steps.score.outputs.commitment_unverified }}
+          FAILED: ${{ steps.score.outputs.failed_runs }}
+          RECIPE: ${{ steps.score.outputs.hash_problems }}
         run: |
-          msg="the hash recipe did not reproduce the published hash for at least one run; see data/runs.json"
-          if [ "${STRICT_HASH:-false}" = "true" ]; then
-            echo "::error::$msg"
-            exit 1
+          set -u
+          {
+            echo "### score-runs"
+            echo "- exit code: ${RC:-none}"
+            echo "- runs whose header hash differs from the chain: ${MISMATCH:-0}"
+            echo "- runs whose chain read failed (retried next job): ${UNVERIFIED:-0}"
+            echo "- runs that failed and were skipped: ${FAILED:-0}"
+            echo "- runs whose recomputed hash differs from the header: ${RECIPE:-0}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          bad=0
+          if [ "${UNVERIFIED:-0}" != "0" ]; then
+            echo "::warning::${UNVERIFIED} run(s) have no chain read (status not_verified); the next job retries them"
           fi
-          echo "::warning::$msg"
+          if [ -z "${RC:-}" ]; then
+            echo "::error::the scoring step did not finish"
+            bad=1
+          fi
+          if [ "${RC:-0}" = "5" ]; then
+            echo "::error::a header hash differs from the on-chain commitment; see data/runs.json (commitment.status mismatch)"
+            bad=1
+          fi
+          if [ "${RC:-0}" = "3" ]; then
+            echo "::error::${FAILED} run(s) failed and were skipped; see data/runs.json (failures)"
+            bad=1
+          fi
+          if [ "${RC:-0}" = "4" ] || [ "${RECIPE:-0}" != "0" ]; then
+            msg="the recomputed hash differs from the published hash for ${RECIPE:-some} run(s); the published values are not tied to the commitment (data/runs.json, data_link)"
+            if [ "${STRICT:-false}" = "true" ]; then
+              echo "::error::$msg"
+              bad=1
+            else
+              echo "::warning::$msg"
+            fi
+          fi
+          exit "$bad"
