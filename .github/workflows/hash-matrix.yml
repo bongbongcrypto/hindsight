@@ -13,7 +13,12 @@ on:
         required: false
         default: "full"
         type: choice
-        options: [full, threads]
+        options: [full, threads, single]
+      run:
+        description: "run id YYYYMMDDHH (default: newest run in data/runs.json)"
+        required: false
+        default: ""
+        type: string
 
 permissions: {}
 
@@ -31,6 +36,7 @@ jobs:
       contents: write
     env:
       MODE: ${{ inputs.mode }}
+      RUN_ID: ${{ inputs.run }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,13 +53,14 @@ jobs:
             --require-hashes --only-binary :all: --no-deps \
             -r pipeline/requirements.txt
 
-      - name: Download and prepare the newest run
+      - name: Download and prepare the run
         timeout-minutes: 10
         run: |
           set -eu
+          case "${RUN_ID}" in ""|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "bad run id"; exit 2;; esac
           mkdir -p "$RUNNER_TEMP/work"
           "$RUNNER_TEMP/v400/bin/python" -I pipeline/hash_matrix.py prepare \
-            --data data --work "$RUNNER_TEMP/work"
+            --data data --work "$RUNNER_TEMP/work" --run "${RUN_ID}"
 
       - name: Matrix with blosc2 4.0.0
         id: v400
@@ -77,7 +84,8 @@ jobs:
             --require-hashes --only-binary :all: --no-deps \
             -r pipeline/matrix/requirements-blosc2-3.12.2.txt
           "$RUNNER_TEMP/v3/bin/python" -I pipeline/hash_matrix.py compress \
-            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/work/part-3.12.2.json"
+            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/work/part-3.12.2.json" \
+            --plan "${MODE:-full}"
 
       - name: Matrix with blosc2 4.17.0
         id: v4
@@ -91,13 +99,15 @@ jobs:
             --require-hashes --only-binary :all: --no-deps \
             -r pipeline/matrix/requirements-blosc2-4.17.0.txt
           "$RUNNER_TEMP/v4/bin/python" -I pipeline/hash_matrix.py compress \
-            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/work/part-4.17.0.json"
+            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/work/part-4.17.0.json" \
+            --plan "${MODE:-full}"
 
       - name: Merge the results
         run: |
           set -eu
           suffix=""
           if [ "${MODE:-full}" = "threads" ]; then suffix="-threads"; fi
+          if [ "${MODE:-full}" = "single" ]; then suffix="-single"; fi
           "$RUNNER_TEMP/v400/bin/python" -I pipeline/hash_matrix.py merge \
             --work "$RUNNER_TEMP/work" --data-out data/hash-matrix \
             --suffix="$suffix" \

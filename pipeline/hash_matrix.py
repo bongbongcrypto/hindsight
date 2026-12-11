@@ -48,6 +48,9 @@ def newest_run(data_dir):
 def plan(mode="full"):
     """(label, array variant, threads, repeat) in priority order: every
     array variant on one thread first, then the thread counts."""
+    if mode == "single":
+        # independent re-check of one run: the stored array, one thread
+        return [("as_stored", "as_stored", 1, 1)]
     if mode == "threads":
         # short follow-up: the 1-thread runs of the full plan took ~130 s
         # each, so only the thread behaviour is probed
@@ -68,7 +71,7 @@ def cmd_prepare(args):
     import h5py
     import numpy as np
     pl = load_pipeline()
-    run = newest_run(args.data)
+    run = args.run or newest_run(args.data)
     item = pl.hf_run_file(run)
     revision = pl.hf_revision()
     url = pl.HF_FILE + revision + "/" + urllib.parse.quote(item["path"])
@@ -195,12 +198,13 @@ def main():
     p = sub.add_parser("prepare")
     p.add_argument("--data", default="data")
     p.add_argument("--work", required=True)
+    p.add_argument("--run", default="", help="run id YYYYMMDDHH; default: newest in runs.json")
     p.set_defaults(fn=cmd_prepare)
     p = sub.add_parser("compress")
     p.add_argument("--work", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--budget-min", type=float, default=6.0)
-    p.add_argument("--plan", choices=["full", "threads"], default="full")
+    p.add_argument("--plan", choices=["full", "threads", "single"], default="full")
     p.set_defaults(fn=cmd_compress)
     p = sub.add_parser("merge")
     p.add_argument("--work", required=True)
