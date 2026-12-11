@@ -5,8 +5,10 @@ on:
     # Miners commit about 30 to 45 minutes after 00, 06, 12 and 18 UTC and
     # each commitment is overwritten by the next one. Two samples per cycle,
     # about 2 and 4 hours after the commit, so that one dropped or late run
-    # does not lose a cycle.
-    - cron: "37 2,4,8,10,14,16,20,22 * * *"
+    # does not lose a cycle. GitHub dropped most scheduled runs in the first two
+    # days (2 of about 13), so the job now tries every hour outside the commit
+    # hour.
+    - cron: "17 1-5,7-11,13-17,19-23 * * *"
   workflow_dispatch:
 
 permissions: {}

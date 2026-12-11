@@ -57,7 +57,7 @@ class WorkflowTests(unittest.TestCase):
             self.text = fh.read()
 
     def test_two_samples_per_cycle(self):
-        self.assertIn('- cron: "37 2,4,8,10,14,16,20,22 * * *"', self.text)
+        self.assertIn('- cron: "17 1-5,7-11,13-17,19-23 * * *"', self.text)
 
     def test_only_runs_from_main(self):
         self.assertIn("if: github.ref == 'refs/heads/main'", self.text)

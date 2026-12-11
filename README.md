@@ -11,8 +11,9 @@ so an older commitment cannot be read back later through it. This repository
 therefore records them as they stand, on a schedule.
 
 **What is recorded.** Miners usually commit shortly after 00, 06, 12 and 18
-UTC, and each commitment is overwritten by the next one. Twice per 6-hour
-cycle (at minute 37 of hours 02, 04, 08, 10, 14, 16, 20 and 22 UTC) a GitHub
+UTC, and each commitment is overwritten by the next one. Every hour
+except the commit hour (minute 17 of hours 01-05, 07-11, 13-17 and 19-23 UTC;
+GitHub skipped most runs of an earlier twice-per-cycle schedule) a GitHub
 Actions job
 (`.github/workflows/commitment-witness.yml`) runs `witness/witness.py`, which
 reads at one finalized block:
