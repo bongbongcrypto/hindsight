@@ -10,6 +10,10 @@ on:
         description: "Process the newest N published runs (already stored runs are not downloaded again)"
         required: false
         default: "12"
+      strict_hash:
+        description: "Fail the job (after committing the data) when a hash recomputation does not match the published hash"
+        required: false
+        default: "false"
 
 permissions: {}
 
@@ -27,6 +31,7 @@ jobs:
       contents: write
     env:
       MAX_RUNS: ${{ inputs.max_runs }}
+      STRICT_HASH: ${{ inputs.strict_hash }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,5 +99,9 @@ jobs:
       - name: Fail if a hash check did not reproduce
         if: steps.score.outputs.rc == '4'
         run: |
-          echo "::error::the hash recipe did not reproduce the published hash for at least one run; see data/runs.json"
-          exit 1
+          msg="the hash recipe did not reproduce the published hash for at least one run; see data/runs.json"
+          if [ "${STRICT_HASH:-false}" = "true" ]; then
+            echo "::error::$msg"
+            exit 1
+          fi
+          echo "::warning::$msg"

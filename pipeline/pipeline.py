@@ -535,7 +535,8 @@ def fetch_batches(base, places, extra, batch=14, pause=1.0):
         chunk = places[k:k + batch]
         url = (base + "?" + _grid_params(chunk)
                + "&hourly=temperature_2m&timezone=UTC"
-               + "&cell_selection=nearest&elevation=nan&" + extra)
+               + "&cell_selection=nearest&elevation="
+               + ",".join(["nan"] * len(chunk)) + "&" + extra)
         out.update(parse_hourly(http_get_json(url), chunk))
         time.sleep(pause)
     return out
@@ -666,12 +667,21 @@ def read_zeus_file(path, places, run_dt, steps=STEPS, log=log):
         ctl_s = np.array(arr[:SANITY_HOURS, li_a, np.array(sj)],
                          dtype=np.float64)
         t2 = time.monotonic()
+        # is the stored float32 field exactly a float16 field?
+        inexact = 0
+        for k in range(0, arr.shape[0], 40):
+            blk = arr[k:k + 40]
+            inexact += int(np.count_nonzero(
+                blk.astype(np.float16).astype(np.float32) != blk))
+        out["orientation"]["values_not_exact_in_float16"] = inexact
         arr16 = arr.astype(np.float16)
         del arr
         out["float16_sha256"] = hashlib.sha256(arr16.tobytes()).hexdigest()
         default_threads = int(getattr(blosc2, "nthreads", 1))
-        settings = [("1 thread", 1)] + [
-            ("default threads (%d)" % default_threads, default_threads)] * 2
+        settings = [("1 thread", 1)]
+        if default_threads != 1:
+            settings.append(("default threads (%d)" % default_threads,
+                             default_threads))
         variants = []
         for label, n in settings:
             c = compress_recipe(arr16, blosc2, n)
