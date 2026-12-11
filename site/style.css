@@ -281,7 +281,8 @@ td a, th a { display: inline-block; padding: 4px 0; min-height: 24px; }
 /* reproduction strip details */
 .chart .lane { stroke: var(--paper); stroke-width: 3px; paint-order: stroke; }
 
-.chart .m-sh { fill: none; stroke: var(--ink-muted); stroke-width: 1.5; }
+/* shape-only legend items: light fill, so they read as neither "filled" nor "hollow" */
+.chart .m-sh { fill: var(--rule); stroke: var(--ink-muted); stroke-width: 1.5; }
 
 /* reading measure: about 68 characters per line in the serif face; grid, tables and charts are not narrowed */
 :root { --measure: 56ch; }
