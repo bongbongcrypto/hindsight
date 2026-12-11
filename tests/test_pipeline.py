@@ -247,7 +247,7 @@ class ChainTests(unittest.TestCase):
         pl.verify_commitment(rec, "/nonexistent", self.make_rpc(500, h, calls),
                              datetime.datetime(2026, 12, 2, 12))
         c = rec["commitment"]
-        self.assertEqual(c["status"], "verified")
+        self.assertEqual(c["status"], "header_matches_chain")
         self.assertEqual(c["source"], "archive node")
         self.assertEqual(c["block_time_utc"], "2026-12-02T12:30:24Z")
         self.assertEqual(c["minutes_after_model_start"], 30.4)
@@ -292,7 +292,323 @@ class ChainTests(unittest.TestCase):
                                  datetime.datetime(2026, 12, 11, 0))
             self.assertEqual(rec["commitment"]["source"],
                              "SN19 witness snapshot")
-            self.assertEqual(rec["commitment"]["status"], "verified")
+            self.assertEqual(rec["commitment"]["status"],
+                             "header_matches_chain")
+
+
+class LabelAndExitCodeTests(unittest.TestCase):
+    """Findings: the chain check must not be called "verified" for the file;
+    a header/chain mismatch must always fail; an unread chain must be
+    counted; the data-to-hash link is reported separately."""
+
+    def rec(self, status, recomputed_ok=False, eq_recomputed=False):
+        return {"recomputed_equals_header": recomputed_ok,
+                "commitment": {"status": status,
+                               "equals_recomputed": eq_recomputed}}
+
+    def test_no_run_is_called_verified(self):
+        self.assertNotIn("verified", (pl.CHAIN_OK, "mismatch", "not_verified"))
+        self.assertEqual(pl.LEGACY_STATUS["verified"], pl.CHAIN_OK)
+
+    def test_legacy_status_is_renamed(self):
+        recs = {"a": {"commitment": {"status": "verified"}}}
+        pl.migrate_records(recs)
+        self.assertEqual(recs["a"]["commitment"]["status"], pl.CHAIN_OK)
+
+    def test_data_link_needs_recomputed_hash(self):
+        self.assertEqual(pl.data_link_status(
+            self.rec(pl.CHAIN_OK, False, False)), "not_reproduced")
+        self.assertEqual(pl.data_link_status(
+            self.rec(pl.CHAIN_OK, True, True)), "reproduced")
+        self.assertEqual(pl.data_link_status(
+            self.rec(pl.CHAIN_OK, True, False)), "not_reproduced")
+
+    def test_exit_codes(self):
+        ok = {"a": self.rec(pl.CHAIN_OK, True, True)}
+        self.assertEqual(pl.classify(ok, {})[0], 0)
+        recipe = {"a": self.rec(pl.CHAIN_OK, False)}
+        self.assertEqual(pl.classify(recipe, {})[0], pl.RC_RECIPE)
+        mism = {"a": self.rec("mismatch", False)}
+        rc, counts, _ = pl.classify(mism, {})
+        self.assertEqual((rc, counts["commitment_mismatch"]),
+                         (pl.RC_MISMATCH, 1))
+        # a mismatch outranks failed runs and the recipe warning
+        self.assertEqual(pl.classify(mism, {"b": "x"})[0], pl.RC_MISMATCH)
+        self.assertEqual(pl.classify(recipe, {"b": "x"})[0],
+                         pl.RC_FAILED_RUNS)
+
+    def test_unverified_chain_is_counted(self):
+        recs = {"a": self.rec("not_verified", True, False),
+                "b": self.rec(pl.CHAIN_OK, True, True)}
+        rc, counts, which = pl.classify(recs, {})
+        self.assertEqual(counts["commitment_unverified"], 1)
+        self.assertEqual(which["unverified"], ["a"])
+
+
+class LeadZeroAndPoolingTests(unittest.TestCase):
+    """Findings: report the lead-0 error and a debiased view; label how many
+    runs stand behind each lead day; offer a common-run-set view."""
+
+    PL = [{"id": "a", "name": "A", "country": "X", "latitude": 0,
+           "longitude": 0, "grid_latitude": 0, "grid_longitude": 0}]
+
+    def build(self, run_specs, obs_value=0.0, zeus_fn=None, ifs_fn=None):
+        points, obs = {}, {"a": {}}
+        for run, steps in run_specs.items():
+            start = pl.parse_run(run)
+            points[run] = {
+                "zeus": {"a": [zeus_fn(i) for i in range(steps)]},
+                "ifs": {"a": [ifs_fn(i) for i in range(steps)]}}
+            for i in range(steps):
+                obs["a"][pl.fmt_time(start + datetime.timedelta(hours=i))] \
+                    = obs_value
+        return pl.build_scores(self.PL, set(points), points, obs)
+
+    def test_constant_offset_is_removed_by_debiasing(self):
+        # IFS sits 2 degrees above the observation at every hour, Zeus is
+        # exact: the plain IFS error is 2, the debiased one 0
+        _, summary, _ = self.build({"2026120400": 48},
+                                   zeus_fn=lambda i: 0.0,
+                                   ifs_fn=lambda i: 2.0)
+        d1 = summary["by_lead_day"][0]
+        self.assertEqual(d1["ifs_mae_c"], 2.0)
+        self.assertEqual(d1["ifs_mae_debiased_c"], 0.0)
+        self.assertEqual(d1["zeus_mae_debiased_c"], 0.0)
+        # the error is already there at lead hour 0, so it does not grow
+        self.assertEqual(summary["lead_hour_0"]["ifs_mae_c"], 2.0)
+        self.assertEqual(summary["by_lead_day"][1]["ifs_mae_minus_early_c"],
+                         0.0)
+
+    def test_growth_with_lead_is_not_debiased_away(self):
+        # error grows by 0.1 per hour: lead-0..5 offset is 0.25 only
+        _, summary, _ = self.build({"2026120400": 48},
+                                   zeus_fn=lambda i: 0.1 * i,
+                                   ifs_fn=lambda i: 0.0)
+        d2 = summary["by_lead_day"][1]
+        self.assertGreater(d2["zeus_mae_debiased_c"], 3.0)
+        self.assertGreater(d2["zeus_mae_minus_early_c"], 3.0)
+
+    def test_run_counts_and_display_rule(self):
+        # 4 runs reach lead day 1 and 2; only one reaches lead day 3
+        specs = {"2026120400": 72, "2026120406": 48, "2026120412": 48,
+                 "2026120418": 48}
+        scores, summary, _ = self.build(specs, zeus_fn=lambda i: 1.0,
+                                        ifs_fn=lambda i: 1.0)
+        rows = {r["lead_day"]: r for r in summary["by_lead_day"]}
+        self.assertEqual([rows[d]["runs"] for d in (1, 2, 3)], [4, 4, 1])
+        self.assertEqual([rows[d]["shown_by_default"] for d in (1, 2, 3)],
+                         [True, True, False])
+        self.assertTrue(rows[2]["complete_days"])
+        self.assertEqual(rows[3]["place_runs"], 1)
+
+    def test_partial_lead_day_is_flagged(self):
+        _, summary, _ = self.build({"2026120400": 30},
+                                   zeus_fn=lambda i: 1.0,
+                                   ifs_fn=lambda i: 1.0)
+        rows = {r["lead_day"]: r for r in summary["by_lead_day"]}
+        self.assertTrue(rows[1]["complete_days"])
+        self.assertFalse(rows[2]["complete_days"])
+        self.assertEqual(rows[2]["hours"], 6)
+
+    def test_common_run_set_uses_the_same_runs_for_every_day(self):
+        specs = {"2026120400": 72, "2026120406": 72, "2026120412": 72,
+                 "2026120418": 24}
+        # the run that stops after lead day 1 must not enter days 2 and 3
+        _, summary, _ = self.build(specs, zeus_fn=lambda i: 1.0,
+                                   ifs_fn=lambda i: 1.0)
+        common = summary["common_run_set"]
+        self.assertEqual(common["through_lead_day"], 3)
+        self.assertEqual(common["runs"],
+                         ["2026120400", "2026120406", "2026120412"])
+        self.assertEqual([r["runs"] for r in common["by_lead_day"]],
+                         [3, 3, 3])
+        self.assertEqual([r["runs"] for r in summary["by_lead_day"]],
+                         [4, 3, 3])
+
+    def test_no_common_set_when_too_few_runs(self):
+        _, summary, _ = self.build({"2026120400": 48},
+                                   zeus_fn=lambda i: 0.0,
+                                   ifs_fn=lambda i: 0.0)
+        self.assertIsNone(summary["common_run_set"])
+
+    def test_missing_observation_is_not_filled_in_bias(self):
+        # observations missing at lead hours 0..5: no offset can be
+        # estimated, the debiased fields stay missing instead of 0
+        specs = {"2026120400": 48}
+        points = {"2026120400": {"zeus": {"a": [1.0] * 48},
+                                 "ifs": {"a": [1.0] * 48}}}
+        start = pl.parse_run("2026120400")
+        obs = {"a": {pl.fmt_time(start + datetime.timedelta(hours=i)): 0.0
+                     for i in range(6, 48)}}
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        row = summary["by_lead_day"][0]
+        self.assertIsNone(row["zeus_mae_debiased_c"])
+        self.assertEqual(row["zeus_mae_c"], 1.0)
+        self.assertIsNone(summary["lead_hour_0"])
+
+
+class JobTests(unittest.TestCase):
+    """run_job with the network and the 1.5 GB files replaced by fakes."""
+
+    PL = LeadZeroAndPoolingTests.PL
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = self.tmp.name
+        os.makedirs(os.path.join(self.data, "commitments"))
+        pl.write_all({os.path.join(self.data, "places.json"):
+                      pl.dumps({"places": self.PL})})
+        self.clock_now = [0.0]
+        self.addCleanup(self.tmp.cleanup)
+
+    def fake_record(self, run):
+        n = 48
+        rec = {"run": run, "recomputed_hash": "aa", "miner_hotkey": "h",
+               "recomputed_equals_header": False,
+               "header": {"prediction_hash": "bb",
+                          "block_hash_committed_at": 1},
+               "commitment": {"status": pl.CHAIN_OK, "equals_header": True,
+                              "equals_recomputed": False}}
+        pts = {"schema": 1, "run": run,
+               "zeus": {"a": [1.0] * n}, "ifs": {"a": [1.0] * n}}
+        return rec, pts
+
+    def args(self, **kw):
+        a = type("A", (), {})()
+        a.data, a.max_runs, a.github_output = self.data, 5, None
+        a.time_budget_min = 55
+        a.__dict__.update(kw)
+        return a
+
+    def era5(self, places, first, last):
+        start = pl.parse_run("2026120400")
+        return {"a": {pl.fmt_time(start + datetime.timedelta(hours=i)): 0.0
+                      for i in range(200)}}
+
+    def run_with(self, process, runs, **kw):
+        from unittest import mock
+        with mock.patch.object(pl, "hf_list_runs", lambda: runs), \
+                mock.patch.object(pl, "hf_revision", lambda: "rev"), \
+                mock.patch.object(pl, "process_run", process), \
+                mock.patch.object(pl, "fetch_era5", self.era5):
+            out = os.path.join(self.data, "gh_output")
+            args = self.args(github_output=out, **kw)
+            rc = pl.run_job(args, clock=lambda: self.clock_now[0])
+            with open(out, encoding="utf-8") as fh:
+                text = fh.read()
+        return rc, text
+
+    def test_one_failing_run_does_not_throw_away_the_others(self):
+        runs = ["2026120400", "2026120406", "2026120412"]
+
+        def process(run, places, work, revision, data):
+            if run == "2026120406":
+                raise pl.PipelineError("boom")
+            return self.fake_record(run)
+
+        rc, text = self.run_with(process, runs)
+        self.assertEqual(rc, pl.RC_FAILED_RUNS)
+        self.assertIn("failed_runs=1", text)
+        doc = pl.read_json(os.path.join(self.data, "runs.json"))
+        self.assertEqual(sorted(doc["runs"]), ["2026120400", "2026120412"])
+        self.assertEqual(list(doc["failures"]), ["2026120406"])
+        for r in doc["runs"]:
+            self.assertTrue(os.path.exists(
+                os.path.join(self.data, "points", r + ".json")))
+        self.assertTrue(os.path.exists(os.path.join(self.data,
+                                                    "summary.json")))
+
+    def test_failed_run_is_retried_by_the_next_job(self):
+        runs = ["2026120400", "2026120406"]
+        calls = []
+
+        def flaky(run, places, work, revision, data):
+            calls.append(run)
+            if run == "2026120406" and len(calls) == 2:
+                raise pl.PipelineError("boom")
+            return self.fake_record(run)
+
+        self.run_with(flaky, runs)
+        rc, _ = self.run_with(flaky, runs)
+        self.assertEqual(rc, pl.RC_RECIPE)          # only the recipe warning
+        doc = pl.read_json(os.path.join(self.data, "runs.json"))
+        self.assertEqual(doc["failures"], {})
+        self.assertEqual(sorted(doc["runs"]), runs)
+        # the stored run was not processed a second time
+        self.assertEqual(calls.count("2026120400"), 1)
+
+    def test_data_is_written_after_each_run(self):
+        runs = ["2026120400", "2026120406"]
+        seen = []
+
+        def process(run, places, work, revision, data):
+            # what an interrupted job would have left behind
+            seen.append(sorted((pl.read_json(os.path.join(
+                data, "runs.json"), {"runs": {}}))["runs"]))
+            return self.fake_record(run)
+
+        self.run_with(process, runs)
+        self.assertEqual(seen, [[], ["2026120400"]])
+
+    def test_time_budget_stops_before_a_new_run(self):
+        runs = ["2026120400", "2026120406", "2026120412"]
+        started = []
+
+        def process(run, places, work, revision, data):
+            started.append(run)
+            self.clock_now[0] += 40 * 60      # each run takes 40 minutes
+            return self.fake_record(run)
+
+        self.run_with(process, runs)
+        self.assertEqual(started, ["2026120400", "2026120406"])
+        doc = pl.read_json(os.path.join(self.data, "runs.json"))
+        self.assertEqual(doc["last_job"]["not_started_for_time"],
+                         ["2026120412"])
+
+    def test_max_runs_is_capped(self):
+        with self.assertRaises(pl.PipelineError):
+            pl.run_job(self.args(max_runs=pl.MAX_RUNS_PER_JOB + 1))
+
+    def test_all_runs_failing_is_a_hard_error(self):
+        def process(run, places, work, revision, data):
+            raise pl.PipelineError("boom")
+        with self.assertRaises(pl.PipelineError):
+            self.run_with(process, ["2026120400"])
+
+    def test_last_observed_hour_is_the_newest_over_all_places(self):
+        places = [{"id": "a"}, {"id": "b"}]
+        era5 = {"a": {"2026-12-04T00:00": 1.0, "2026-12-04T01:00": None},
+                "b": {"2026-12-04T00:00": 1.0, "2026-12-04T05:00": 2.0}}
+        files, _, last = pl.run_outputs(
+            self.data, [dict(self.PL[0], id=i) for i in "ab"], {}, {}, era5)
+        self.assertEqual(last, "2026-12-04T05:00")
+
+    def test_rescore_writes_observed_and_runs(self):
+        from unittest import mock
+        rec, pts = self.fake_record("2026120400")
+        pl.write_all({
+            os.path.join(self.data, "runs.json"): pl.dumps(
+                {"schema": 1, "runs": {"2026120400": rec}}),
+            os.path.join(self.data, "points", "2026120400.json"):
+                pl.dumps(pts)})
+        with mock.patch.object(pl, "fetch_era5", self.era5):
+            self.assertEqual(pl.rescore_job(self.args()), 0)
+        self.assertTrue(os.path.exists(os.path.join(
+            self.data, "observed", "a.json")))
+        doc = pl.read_json(os.path.join(self.data, "runs.json"))
+        self.assertIn("scoring", doc["runs"]["2026120400"])
+        summary = pl.read_json(os.path.join(self.data, "summary.json"))
+        self.assertEqual(summary["hash_check"]["runs"], 1)
+        self.assertEqual(summary["hash_check"][
+            "published_values_reproduce_hash"], 0)
+
+    def test_rescore_with_missing_points_is_a_clean_error(self):
+        rec, _ = self.fake_record("2026120400")
+        pl.write_all({os.path.join(self.data, "runs.json"): pl.dumps(
+            {"schema": 1, "runs": {"2026120400": rec}})})
+        with self.assertRaises(pl.PipelineError):
+            pl.rescore_job(self.args())
+        self.assertEqual(pl.main(["rescore", "--data", self.data]), 2)
 
 
 class ParseTests(unittest.TestCase):

@@ -11,8 +11,9 @@ Usage:
         [--github-output "$GITHUB_OUTPUT"]
     python3 -I pipeline/pipeline.py rescore --data data
 
-Exit codes: 0 ok, 2 hard failure (nothing written), 4 data written but at
-least one run's hash recipe did not reproduce the published hash.
+Exit codes: 0 ok, 2 hard failure, 3 some runs failed (the rest is written),
+4 data written but a run's hash recipe did not reproduce the published hash,
+5 data written but a header hash differs from the chain.
 """
 
 import argparse
@@ -52,6 +53,21 @@ SCHEMA = 1
 COMMIT_VARS = ["100m_u_component_of_wind", "100m_v_component_of_wind",
                "2m_temperature", "surface_solar_radiation_downwards"]
 SANITY_HOURS = 48
+RECIPE_SOURCE = ("zeus/utils/compression.py compress_prediction and "
+                 "zeus/utils/hash.py prediction_hash, repository "
+                 "Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)")
+# Lead hours 0..EARLY_HOURS-1 are the "analysis-time" window: the error there
+# is mostly the offset between a model's grid cell and the ERA5 cell, not
+# forecast skill (see data/README.md).
+EARLY_HOURS = 6
+# A lead day is shown by default only when at least this many runs reach it.
+MIN_RUNS_SHOWN = 3
+MAX_RUNS_PER_JOB = 20
+# Stop starting new runs after this many minutes (the job limit is higher).
+DEFAULT_TIME_BUDGET_MIN = 55
+# Exit codes: 0 ok, 2 hard failure (nothing new written), 3 some runs failed
+# (the rest is written), 4 hash recipe not reproduced, 5 commitment mismatch.
+RC_FAILED_RUNS, RC_RECIPE, RC_MISMATCH = 3, 4, 5
 
 
 class PipelineError(Exception):
@@ -273,6 +289,19 @@ def archive_commitment(rpc, hotkey, block):
             "block_time_utc": when.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
+CHAIN_OK = "header_matches_chain"
+LEGACY_STATUS = {"verified": CHAIN_OK}
+
+
+def data_link_status(rec):
+    """Do the published values reproduce the committed hash? Only when the
+    recomputed hash equals the header hash AND the on-chain value."""
+    c = rec.get("commitment", {})
+    if rec.get("recomputed_equals_header") and c.get("equals_recomputed"):
+        return "reproduced"
+    return "not_reproduced"
+
+
 def verify_commitment(record, snap_dir, make_rpc, start_dt):
     """Fill record['commitment'] for one run. Never raises for a chain read
     problem: that case is recorded as not_verified so a later job retries."""
@@ -306,7 +335,10 @@ def verify_commitment(record, snap_dir, make_rpc, start_dt):
     res["equals_recomputed"] = (None if rh is None
                                 else res["on_chain_hash"] == rh)
     ok = res["equals_header"] and res["set_at_block_equals_header_block"]
-    res["status"] = "verified" if ok else "mismatch"
+    # "header_matches_chain" says only that the header attribute equals the
+    # on-chain value. It does not say the published values match it; that
+    # is data_link_status().
+    res["status"] = "header_matches_chain" if ok else "mismatch"
     if res.get("block_time_utc"):
         t = datetime.datetime.strptime(res["block_time_utc"],
                                        "%Y-%m-%dT%H:%M:%SZ")
@@ -328,10 +360,12 @@ def _finite(x):
 
 def new_acc():
     return {"n": 0, "sz": 0.0, "sf": 0.0, "so": 0.0, "az": 0.0, "af": 0.0,
-            "zc": 0, "fc": 0, "tie": 0}
+            "zc": 0, "fc": 0, "tie": 0, "dz": 0.0, "df": 0.0, "nd": 0}
 
 
-def add_acc(a, z, f, o):
+def add_acc(a, z, f, o, bias=None):
+    """Add one hour. bias = (zeus_bias, ifs_bias) in degC or None; with a bias
+    the debiased absolute errors are accumulated too."""
     az, af = abs(z - o), abs(f - o)
     a["n"] += 1
     a["sz"] += z
@@ -339,6 +373,10 @@ def add_acc(a, z, f, o):
     a["so"] += o
     a["az"] += az
     a["af"] += af
+    if bias is not None:
+        a["dz"] += abs(z - bias[0] - o)
+        a["df"] += abs(f - bias[1] - o)
+        a["nd"] += 1
     if az < af:
         a["zc"] += 1
     elif af < az:
@@ -352,27 +390,38 @@ def merge_acc(a, b):
         a[k] += b[k]
 
 
-def acc_out(day, a):
+def acc_out(day, a, runs=None, place_runs=None):
     n = a["n"]
     if n == 0:
         return None
-    return {"lead_day": day, "hours": n,
-            "zeus_mean_c": r3(a["sz"] / n), "ifs_mean_c": r3(a["sf"] / n),
-            "observed_mean_c": r3(a["so"] / n),
-            "zeus_mae_c": r3(a["az"] / n), "ifs_mae_c": r3(a["af"] / n),
-            "zeus_closer_hours": a["zc"], "ifs_closer_hours": a["fc"],
-            "tie_hours": a["tie"], "zeus_closer_share": r3(a["zc"] / n)}
+    out = {"lead_day": day, "hours": n,
+           "zeus_mean_c": r3(a["sz"] / n), "ifs_mean_c": r3(a["sf"] / n),
+           "observed_mean_c": r3(a["so"] / n),
+           "zeus_mae_c": r3(a["az"] / n), "ifs_mae_c": r3(a["af"] / n),
+           "zeus_mae_debiased_c": r3(a["dz"] / n) if a["nd"] == n else None,
+           "ifs_mae_debiased_c": r3(a["df"] / n) if a["nd"] == n else None,
+           "zeus_closer_hours": a["zc"], "ifs_closer_hours": a["fc"],
+           "tie_hours": a["tie"], "zeus_closer_share": r3(a["zc"] / n)}
+    if runs is not None:
+        out["runs"] = runs
+        out["place_runs"] = place_runs
+        out["complete_days"] = n == 24 * place_runs
+        out["shown_by_default"] = runs >= MIN_RUNS_SHOWN
+    return out
 
 
-def score_series(start_dt, zeus, ifs_map, obs_map):
+def score_series(start_dt, zeus, ifs_map, obs_map, bias=None):
     """Score one place of one run.
 
     zeus: list of values by lead hour (None = missing). ifs_map and obs_map:
     {'YYYY-MM-DDTHH:MM': value or None}, joined on the valid-time string.
     An hour counts only when Zeus, IFS and the observation are all present;
-    nothing is interpolated or filled.
+    nothing is interpolated or filled. bias: optional (zeus, ifs) constant
+    offsets in degC for the debiased errors. `early` accumulates lead hours
+    0..EARLY_HOURS-1, `lead0` lead hour 0 alone.
     """
     days = {}
+    early, lead0 = new_acc(), new_acc()
     missing = {"zeus": 0, "ifs": 0, "observed": 0}
     scored = 0
     for i, z in enumerate(zeus):
@@ -387,10 +436,29 @@ def score_series(start_dt, zeus, ifs_map, obs_map):
         if not og:
             missing["observed"] += 1
         if zg and fg and og:
-            add_acc(days.setdefault(lead_day(i), new_acc()), z, f, o)
+            add_acc(days.setdefault(lead_day(i), new_acc()), z, f, o, bias)
+            if i < EARLY_HOURS:
+                add_acc(early, z, f, o, bias)
+            if i == 0:
+                add_acc(lead0, z, f, o, bias)
             scored += 1
     return {"scored_hours": scored, "hours_total": len(zeus),
-            "missing_hours": missing, "days": days}
+            "missing_hours": missing, "days": days, "early": early,
+            "lead0": lead0}
+
+
+def early_bias(start_dt, zeus, ifs_map, obs_map):
+    """Sums of the signed errors (forecast - observed) over lead hours
+    0..EARLY_HOURS-1: (n, zeus sum, ifs sum)."""
+    n, sz, sf = 0, 0.0, 0.0
+    for i in range(min(EARLY_HOURS, len(zeus))):
+        key = fmt_time(start_dt + datetime.timedelta(hours=i))
+        z, f, o = zeus[i], ifs_map.get(key), obs_map.get(key)
+        if _finite(z) and _finite(f) and _finite(o):
+            n += 1
+            sz += z - o
+            sf += f - o
+    return n, sz, sf
 
 
 # ----------------------------------------------------------- sanity checks
@@ -793,33 +861,79 @@ def write_all(files):
         os.replace(tmp, path)
 
 
+def _ifs_map(start, ifs_list):
+    return {fmt_time(start + datetime.timedelta(hours=i)): v
+            for i, v in enumerate(ifs_list)}
+
+
+def _sum_over(per_place_run, runs_subset):
+    """Pool {(place, run): result} over a run subset into per-day
+    accumulators, run counts per day, and the early accumulators."""
+    days, day_runs, day_pr = {}, {}, {}
+    early, lead0 = new_acc(), new_acc()
+    for (pid, run), res in per_place_run.items():
+        if run not in runs_subset:
+            continue
+        merge_acc(early, res["early"])
+        merge_acc(lead0, res["lead0"])
+        for d, a in res["days"].items():
+            merge_acc(days.setdefault(d, new_acc()), a)
+            day_runs.setdefault(d, set()).add(run)
+            day_pr[d] = day_pr.get(d, 0) + 1
+    return days, day_runs, day_pr, early, lead0
+
+
+def _rows(days, day_runs, day_pr):
+    return [acc_out(d, a, len(day_runs[d]), day_pr[d])
+            for d, a in sorted(days.items())]
+
+
 def build_scores(places, runs, points, observed):
     """Per-place score documents and the all-places summary from stored
-    points (Zeus and IFS by run) and observations. Pure function."""
-    scores, total = {}, {}
-    per_run_scorable = {}
+    points (Zeus and IFS by run) and observations. Pure function.
+
+    Besides the plain errors it reports (a) the error at lead hour 0 and over
+    lead hours 0..5, (b) debiased errors, where each model's constant offset
+    from ERA5 at lead hours 0..5 is estimated per place over all runs and
+    subtracted (an in-sample estimate that also covers lead day 1), and (c) a
+    common-run-set view in which every lead day is scored over the same runs.
+    """
+    run_list = sorted(r for r in runs if points.get(r) is not None)
+    # pass 1: per-place offset from the analysis-time window
+    bias = {}
+    for p in places:
+        pid = p["id"]
+        n_t, sz_t, sf_t = 0, 0.0, 0.0
+        for run in run_list:
+            pts = points[run]
+            start = parse_run(run)
+            n, sz, sf = early_bias(start, pts["zeus"][pid],
+                                   _ifs_map(start, pts["ifs"][pid]),
+                                   observed[pid])
+            n_t, sz_t, sf_t = n_t + n, sz_t + sz, sf_t + sf
+        bias[pid] = (sz_t / n_t, sf_t / n_t) if n_t else None
+    # pass 2: scoring
+    per = {}
+    scorable = {}
+    scores = {}
     for p in places:
         pid = p["id"]
         run_docs = []
-        agg = {}
-        for run in sorted(runs):
-            pts = points.get(run)
-            if pts is None:
-                continue
+        for run in run_list:
+            pts = points[run]
             start = parse_run(run)
-            ifs_map = {fmt_time(start + datetime.timedelta(hours=i)): v
-                       for i, v in enumerate(pts["ifs"][pid])}
-            res = score_series(start, pts["zeus"][pid], ifs_map,
-                               observed[pid])
-            per_run_scorable.setdefault(run, []).append(res["scored_hours"])
-            days = [acc_out(d, a) for d, a in sorted(res["days"].items())]
+            res = score_series(start, pts["zeus"][pid],
+                               _ifs_map(start, pts["ifs"][pid]),
+                               observed[pid], bias[pid])
+            per[(pid, run)] = res
+            scorable.setdefault(run, []).append(res["scored_hours"])
             run_docs.append({
                 "run": run, "scored_hours": res["scored_hours"],
                 "missing_hours": res["missing_hours"],
-                "lead_days": days})
-            for d, a in res["days"].items():
-                merge_acc(agg.setdefault(d, new_acc()), a)
-                merge_acc(total.setdefault(d, new_acc()), a)
+                "lead_days": [acc_out(d, a) for d, a
+                              in sorted(res["days"].items())]})
+        pdays, pruns, ppr, _, _ = _sum_over(
+            {k: v for k, v in per.items() if k[0] == pid}, set(run_list))
         scores[pid] = {
             "schema": SCHEMA, "place": pid, "name": p["name"],
             "country": p["country"], "latitude": p["latitude"],
@@ -827,12 +941,42 @@ def build_scores(places, runs, points, observed):
             "grid_latitude": p["grid_latitude"],
             "grid_longitude": p["grid_longitude"],
             "unit": "degC", "variable": "temperature at 2 m",
+            "offset_from_era5_early_c": None if bias[pid] is None else {
+                "zeus": r3(bias[pid][0]), "ifs": r3(bias[pid][1])},
             "runs": run_docs,
-            "by_lead_day": [acc_out(d, a) for d, a in sorted(agg.items())]}
+            "by_lead_day": _rows(pdays, pruns, ppr)}
+    all_runs = set(run_list)
+    days, day_runs, day_pr, early, lead0 = _sum_over(per, all_runs)
+    rows = _rows(days, day_runs, day_pr)
+    early_o, lead0_o = acc_out(0, early), acc_out(0, lead0)
+    for o in (early_o, lead0_o):
+        if o is not None:
+            del o["lead_day"]
+    for row in rows:
+        for m in ("zeus", "ifs"):
+            row[m + "_mae_minus_early_c"] = (
+                None if early_o is None
+                else r3(row[m + "_mae_c"] - early_o[m + "_mae_c"]))
+    # common run set: the runs that reach the deepest lead day that at
+    # least MIN_RUNS_SHOWN runs reach, scored over lead days 1..that day
+    deep = [d for d in day_runs if len(day_runs[d]) >= MIN_RUNS_SHOWN]
+    common = None
+    if deep:
+        dmax = max(deep)
+        cset = set(day_runs[dmax])
+        cd, cr, cp, _, _ = _sum_over(per, cset)
+        common = {"through_lead_day": dmax, "runs": sorted(cset),
+                  "by_lead_day": _rows({d: a for d, a in cd.items()
+                                        if d <= dmax},
+                                       cr, cp)}
     summary = {"schema": SCHEMA, "unit": "degC", "places": len(places),
-               "runs": sorted(r for r in runs if r in points),
-               "by_lead_day": [acc_out(d, a) for d, a in sorted(total.items())]}
-    return scores, summary, per_run_scorable
+               "runs": sorted(run_list),
+               "min_runs_shown_by_default": MIN_RUNS_SHOWN,
+               "early_hours": EARLY_HOURS,
+               "lead_hour_0": lead0_o, "lead_hours_early": early_o,
+               "by_lead_day": rows,
+               "common_run_set": common}
+    return scores, summary, scorable
 
 
 # -------------------------------------------------------------------- jobs
@@ -844,6 +988,9 @@ def make_archive_rpc():
 def process_run(run, places, work, revision, data_dir, log=log):
     """Download, read, verify one run. Returns (record, points)."""
     start_dt = parse_run(run)
+    # the cheap baseline read first: a run whose IFS data cannot be read
+    # fails before a 1.5 GB download
+    ifs = fetch_ifs(places, start_dt)
     item = hf_run_file(run)
     name = item["path"].split("/")[-1]
     lfs = item.get("lfs") or {}
@@ -866,7 +1013,6 @@ def process_run(run, places, work, revision, data_dir, log=log):
     finally:
         if os.path.exists(path):
             os.remove(path)
-    ifs = fetch_ifs(places, start_dt)
     ifs_series = {}
     for p in places:
         m = ifs[p["id"]]
@@ -901,7 +1047,8 @@ def process_run(run, places, work, revision, data_dir, log=log):
         "hash_evidence": {"float16_sha256": zf["float16_sha256"],
                           **zf["recipe"],
                           "recipe": "sha256(blosc2(float16 bytes, typesize 2, "
-                                    "clevel 9, bitshuffle, zstd) + hotkey utf-8)"},
+                                    "clevel 9, bitshuffle, zstd) + hotkey utf-8)",
+                          "recipe_source": RECIPE_SOURCE},
         "grid_and_units": {**zf["orientation"], "units": zf["units_inferred"]},
         "sanity": det,
     }
@@ -911,61 +1058,25 @@ def process_run(run, places, work, revision, data_dir, log=log):
     return rec, pts
 
 
-def run_job(args):
-    data = args.data
-    places = read_json(os.path.join(data, "places.json"))["places"]
-    runs_path = os.path.join(data, "runs.json")
-    doc = read_json(runs_path, {"schema": SCHEMA, "runs": {}})
-    records = doc["runs"]
-    points = {}
-    for run in records:
-        pts = read_json(os.path.join(data, "points", run + ".json"))
-        if pts is None:
-            raise PipelineError("runs.json lists %s but its points file is "
-                                "missing" % run)
-        points[run] = pts
-    new_files = {}
-    avail = hf_list_runs()
-    wanted = avail[-args.max_runs:]
-    log("published runs: %d, newest %s; processing the newest %d"
-        % (len(avail), avail[-1], len(wanted)))
-    todo = [r for r in wanted if r not in records]
-    log("already done: %d, to process: %d" % (len(wanted) - len(todo),
-                                              len(todo)))
-    if todo:
-        revision = hf_revision()
-        with tempfile.TemporaryDirectory(prefix="zeus-") as work:
-            for run in todo:
-                t0 = time.monotonic()
-                rec, pts = process_run(run, places, work, revision, data)
-                records[run] = rec
-                points[run] = pts
-                new_files[os.path.join(data, "points", run + ".json")] = dumps(pts)
-                log("run %s done in %.0f s; hash recomputed equals header: %s"
-                    % (run, time.monotonic() - t0,
-                       rec["recomputed_equals_header"]))
-    # commitments: new runs and any earlier run still unverified
-    snap_dir = os.path.join(data, "commitments")
-    for run in sorted(records):
-        rec = records[run]
-        if rec.get("commitment", {}).get("status") in ("verified", "mismatch"):
-            continue
-        verify_commitment(rec, snap_dir, make_archive_rpc, parse_run(run))
-        c = rec["commitment"]
-        log("run %s: commitment %s (%s)" % (run, c["status"],
-                                            c.get("source", c.get("reason"))))
-    # observations for every run in the store
-    first = min(parse_run(r) for r in records).date()
-    last = min(max(parse_run(r) for r in records).date()
-               + datetime.timedelta(days=16),
-               datetime.datetime.now(datetime.timezone.utc).date())
-    era5 = fetch_era5(places, first.isoformat(), last.isoformat())
+def migrate_records(records):
+    """Rename the status values of records written by an earlier version."""
+    for rec in records.values():
+        st = rec.get("commitment", {}).get("status")
+        if st in LEGACY_STATUS:
+            rec["commitment"]["status"] = LEGACY_STATUS[st]
+
+
+def run_outputs(data, places, records, points, era5):
+    """Everything derived from the stored runs and a fresh ERA5 read:
+    observed/, scores/, summary.json and runs.json (with the scoring block
+    of every run). Pure apart from reading `era5`; returns {path: text}."""
+    files = {}
     observed = {}
     for p in places:
         series = era5[p["id"]]
         times = sorted(series)
         observed[p["id"]] = series
-        new_files[os.path.join(data, "observed", p["id"] + ".json")] = dumps({
+        files[os.path.join(data, "observed", p["id"] + ".json")] = dumps({
             "schema": SCHEMA, "place": p["id"], "unit": "degC",
             "source": "Open-Meteo archive API, models=era5, "
                       "cell_selection=nearest, elevation=nan",
@@ -973,63 +1084,213 @@ def run_job(args):
             "grid_longitude": p["grid_longitude"],
             "times_utc": times,
             "temperature_2m": [series[t] for t in times]})
-    last_obs = max((t for t, v in era5[places[0]["id"]].items()
+    # the newest hour for which any place has an observation
+    last_obs = max((t for s in era5.values() for t, v in s.items()
                     if v is not None), default=None)
-    log("observations: first %s, last non-missing hour %s"
-        % (first, last_obs))
-    scores, summary, scorable = build_scores(places, set(records), points,
+    scores, summary, scorable = build_scores(places, set(points), points,
                                              observed)
     for run, rec in records.items():
         v = scorable.get(run, [0])
         rec["scoring"] = {"scored_hours_min_over_places": min(v),
                           "scored_hours_max_over_places": max(v),
                           "last_observed_hour_utc": last_obs}
+    n = len(records)
+    summary["hash_check"] = {
+        "runs": n,
+        "header_matches_chain": sum(
+            1 for r in records.values()
+            if r.get("commitment", {}).get("status") == CHAIN_OK),
+        "published_values_reproduce_hash": sum(
+            1 for r in records.values() if data_link_status(r) == "reproduced"),
+        "note": "header_matches_chain: the hash in the file header equals the "
+                "on-chain commitment. published_values_reproduce_hash: "
+                "recompressing the published values gives that hash; where "
+                "this is below runs, the published values are not tied to "
+                "the commitment by this project."}
     for pid, sdoc in scores.items():
-        new_files[os.path.join(data, "scores", pid + ".json")] = dumps(sdoc)
-    new_files[os.path.join(data, "summary.json")] = dumps(summary)
-    new_files[runs_path] = dumps({"schema": SCHEMA, "runs": records})
-    bad = sorted(r for r, rec in records.items()
-                 if not rec["recomputed_equals_header"]
-                 or rec["commitment"].get("status") == "mismatch")
-    write_all(new_files)
+        files[os.path.join(data, "scores", pid + ".json")] = dumps(sdoc)
+    files[os.path.join(data, "summary.json")] = dumps(summary)
+    return files, summary, last_obs
+
+
+def era5_window(records):
+    first = min(parse_run(r) for r in records).date()
+    last = min(max(parse_run(r) for r in records).date()
+               + datetime.timedelta(days=16),
+               datetime.datetime.now(datetime.timezone.utc).date())
+    return first, last
+
+
+def classify(records, failures):
+    """(exit code, counters) for a finished job. 5 commitment mismatch, 3
+    failed runs, 4 hash recipe not reproduced, else 0."""
+    mismatch = sorted(r for r, rec in records.items()
+                      if rec.get("commitment", {}).get("status") == "mismatch")
+    unverified = sorted(r for r, rec in records.items()
+                        if rec.get("commitment", {}).get("status")
+                        == "not_verified")
+    recipe = sorted(r for r, rec in records.items()
+                    if not rec["recomputed_equals_header"])
+    counts = {"commitment_mismatch": len(mismatch),
+              "commitment_unverified": len(unverified),
+              "failed_runs": len(failures), "hash_problems": len(recipe)}
+    if mismatch:
+        rc = RC_MISMATCH
+    elif failures:
+        rc = RC_FAILED_RUNS
+    elif recipe:
+        rc = RC_RECIPE
+    else:
+        rc = 0
+    return rc, counts, {"mismatch": mismatch, "unverified": unverified,
+                        "recipe": recipe}
+
+
+def run_job(args, clock=time.monotonic):
+    data = args.data
+    started = clock()
+    budget_s = 60.0 * getattr(args, "time_budget_min",
+                              DEFAULT_TIME_BUDGET_MIN)
+    if not 1 <= args.max_runs <= MAX_RUNS_PER_JOB:
+        raise PipelineError("--max-runs must be 1..%d (a job that is not "
+                            "finished before the limit loses its work)"
+                            % MAX_RUNS_PER_JOB)
+    places = read_json(os.path.join(data, "places.json"))["places"]
+    runs_path = os.path.join(data, "runs.json")
+    doc = read_json(runs_path, {"schema": SCHEMA, "runs": {}})
+    records = doc["runs"]
+    failures = {}      # failures of this job only; earlier ones are retried
+    migrate_records(records)
+    points = {}
+    for run in records:
+        pts = read_json(os.path.join(data, "points", run + ".json"))
+        if pts is None:
+            raise PipelineError("runs.json lists %s but its points file is "
+                                "missing" % run)
+        points[run] = pts
+    avail = hf_list_runs()
+    wanted = avail[-args.max_runs:]
+    log("published runs: %d, newest %s; processing the newest %d"
+        % (len(avail), avail[-1], len(wanted)))
+    todo = [r for r in wanted if r not in records]
+    log("already done: %d, to process: %d" % (len(wanted) - len(todo),
+                                              len(todo)))
+    skipped_for_time = []
+    if todo:
+        revision = hf_revision()
+        with tempfile.TemporaryDirectory(prefix="zeus-") as work:
+            for k, run in enumerate(todo):
+                if clock() - started > budget_s:
+                    skipped_for_time = todo[k:]
+                    log("time budget reached; not started: "
+                        + " ".join(skipped_for_time))
+                    break
+                t0 = clock()
+                try:
+                    rec, pts = process_run(run, places, work, revision, data)
+                except (PipelineError, witness.WitnessError) as exc:
+                    failures[run] = witness.clean_text(exc, 300)
+                    log("run %s FAILED: %s" % (run, failures[run]))
+                    continue
+                records[run] = rec
+                points[run] = pts
+                # keep what has been read so far: the points file and the
+                # run record are written right away (scores follow at the
+                # end of the job and are rebuilt from these)
+                write_all({os.path.join(data, "points", run + ".json"):
+                           dumps(pts),
+                           runs_path: dumps({"schema": SCHEMA,
+                                             "runs": records})})
+                log("run %s done in %.0f s; hash recomputed equals header: "
+                    "%s" % (run, clock() - t0, rec["recomputed_equals_header"]))
+    if not records:
+        raise PipelineError("no run could be processed")
+    # commitments: new runs and any earlier run still unverified
+    snap_dir = os.path.join(data, "commitments")
+    for run in sorted(records):
+        rec = records[run]
+        if rec.get("commitment", {}).get("status") in (CHAIN_OK, "mismatch"):
+            continue
+        verify_commitment(rec, snap_dir, make_archive_rpc, parse_run(run))
+        c = rec["commitment"]
+        log("run %s: commitment %s (%s)" % (run, c["status"],
+                                            c.get("source", c.get("reason"))))
+    for rec in records.values():
+        rec["data_link"] = data_link_status(rec)
+    first, last = era5_window(records)
+    era5 = fetch_era5(places, first.isoformat(), last.isoformat())
+    files, summary, last_obs = run_outputs(data, places, records, points,
+                                           era5)
+    log("observations: first %s, last non-missing hour %s" % (first, last_obs))
+    rc, counts, which = classify(records, failures)
+    image = {"image_os": os.environ.get("ImageOS"),
+             "image_version": os.environ.get("ImageVersion"),
+             "python": sys.version.split()[0]}
+    files[runs_path] = dumps({
+        "schema": SCHEMA, "runs": records,
+        "failures": {r: {"reason": m} for r, m in sorted(failures.items())},
+        "last_job": {**image, "not_started_for_time": skipped_for_time}})
+    write_all(files)
     for r in sorted(records):
         c = records[r]["commitment"]
-        log("RESULT run %s: scored hours %s-%s, header=recomputed %s, "
-            "chain=header %s (%s)" % (
+        log("RESULT run %s: scored hours %s-%s, data link %s, header=chain "
+            "%s (%s)" % (
                 r, records[r]["scoring"]["scored_hours_min_over_places"],
                 records[r]["scoring"]["scored_hours_max_over_places"],
-                records[r]["recomputed_equals_header"],
-                c.get("equals_header"), c.get("source", c.get("status"))))
+                records[r]["data_link"], c.get("equals_header"),
+                c.get("source", c.get("status"))))
     for row in summary["by_lead_day"]:
-        log("LEADDAY %2d hours %6d zeus_mae %.3f ifs_mae %.3f closer %.3f"
-            % (row["lead_day"], row["hours"], row["zeus_mae_c"],
-               row["ifs_mae_c"], row["zeus_closer_share"]))
+        log("LEADDAY %2d runs %2d hours %6d zeus_mae %.3f ifs_mae %.3f "
+            "closer %.3f" % (row["lead_day"], row["runs"], row["hours"],
+                             row["zeus_mae_c"], row["ifs_mae_c"],
+                             row["zeus_closer_share"]))
+    if summary["lead_hour_0"]:
+        log("LEADHOUR0 hours %d zeus_mae %.3f ifs_mae %.3f" % (
+            summary["lead_hour_0"]["hours"],
+            summary["lead_hour_0"]["zeus_mae_c"],
+            summary["lead_hour_0"]["ifs_mae_c"]))
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as fh:
-            fh.write("hash_problems=%d\n" % len(bad))
-    if bad:
-        log("HASH CHECK NOT REPRODUCED for runs: " + " ".join(bad))
-        return 4
-    return 0
+            for k, v in counts.items():
+                fh.write("%s=%d\n" % (k, v))
+    if which["mismatch"]:
+        log("COMMITMENT MISMATCH for runs: " + " ".join(which["mismatch"]))
+    if which["unverified"]:
+        log("COMMITMENT NOT VERIFIED (chain read failed; retried next job) "
+            "for runs: " + " ".join(which["unverified"]))
+    if failures:
+        log("FAILED RUNS: " + " ".join(sorted(failures)))
+    if which["recipe"]:
+        log("HASH RECIPE NOT REPRODUCED for runs: " + " ".join(which["recipe"]))
+    return rc
 
 
 def rescore_job(args):
-    """Rebuild scores from stored points and a fresh ERA5 read."""
+    """Rebuild observed/, scores/, summary.json and runs.json from the stored
+    points and a fresh ERA5 read (the same outputs as `run`, so committed
+    scores always match the committed observations)."""
     data = args.data
     places = read_json(os.path.join(data, "places.json"))["places"]
     runs_path = os.path.join(data, "runs.json")
     doc = read_json(runs_path)
-    points = {r: read_json(os.path.join(data, "points", r + ".json"))
-              for r in doc["runs"]}
-    first = min(parse_run(r) for r in points).date()
-    last = min(max(parse_run(r) for r in points).date()
-               + datetime.timedelta(days=16),
-               datetime.datetime.now(datetime.timezone.utc).date())
+    if doc is None:
+        raise PipelineError("no runs.json under " + data)
+    points = {}
+    for r in doc["runs"]:
+        pts = read_json(os.path.join(data, "points", r + ".json"))
+        if pts is None:
+            raise PipelineError("runs.json lists %s but its points file is "
+                                "missing" % r)
+        points[r] = pts
+    if not points:
+        raise PipelineError("no runs stored")
+    first, last = era5_window(points)
     era5 = fetch_era5(places, first.isoformat(), last.isoformat())
-    scores, summary, _ = build_scores(places, set(points), points, era5)
-    files = {os.path.join(data, "scores", k + ".json"): dumps(v)
-             for k, v in scores.items()}
-    files[os.path.join(data, "summary.json")] = dumps(summary)
+    migrate_records(doc["runs"])
+    for rec in doc["runs"].values():
+        rec["data_link"] = data_link_status(rec)
+    files, _, _ = run_outputs(data, places, doc["runs"], points, era5)
+    files[runs_path] = dumps(doc)
     write_all(files)
     return 0
 
@@ -1042,6 +1303,8 @@ def main(argv=None):
     p2 = sub.add_parser("run")
     p2.add_argument("--data", required=True)
     p2.add_argument("--max-runs", type=int, default=12)
+    p2.add_argument("--time-budget-min", type=float,
+                    default=DEFAULT_TIME_BUDGET_MIN)
     p2.add_argument("--github-output")
     p3 = sub.add_parser("rescore")
     p3.add_argument("--data", required=True)
