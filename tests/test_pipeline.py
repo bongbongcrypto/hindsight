@@ -409,7 +409,7 @@ class LeadZeroAndPoolingTests(unittest.TestCase):
     def test_constant_offset_is_removed_by_debiasing(self):
         # IFS sits 2 degrees above the observation at every hour, Zeus is
         # exact: the plain IFS error is 2, the debiased one 0
-        _, summary, _ = self.build({"2026120400": 48, "2026120406": 48},
+        _, summary, _ = self.build({"2026120400": 48, "2026120500": 48},
                                    zeus_fn=lambda i: 0.0,
                                    ifs_fn=lambda i: 2.0)
         d1 = summary["by_lead_day"][0]
@@ -423,7 +423,7 @@ class LeadZeroAndPoolingTests(unittest.TestCase):
 
     def test_growth_with_lead_is_not_debiased_away(self):
         # error grows by 0.1 per hour: lead-0..5 offset is 0.25 only
-        _, summary, _ = self.build({"2026120400": 48, "2026120406": 48},
+        _, summary, _ = self.build({"2026120400": 48, "2026120600": 48},
                                    zeus_fn=lambda i: 0.1 * i,
                                    ifs_fn=lambda i: 0.0)
         d2 = summary["by_lead_day"][1]
@@ -510,7 +510,7 @@ class OutOfSampleAndBootstrapTests(unittest.TestCase):
         # run A is 1 degree too warm, run B 3: scored on A the offset is
         # B's 3, on B it is A's 1 (in-sample would be 2 for both)
         points, obs = self.make({"2026120400": (lambda h: 1.0, lambda h: 0.0),
-                                 "2026120406": (lambda h: 3.0, lambda h: 0.0)})
+                                 "2026120600": (lambda h: 3.0, lambda h: 0.0)})
         scores, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
         d1 = summary["by_lead_day"][0]
         self.assertEqual(d1["zeus_mae_debiased_c"], 2.0)    # (|1-3| + |3-1|)/2
@@ -522,7 +522,8 @@ class OutOfSampleAndBootstrapTests(unittest.TestCase):
         import math
         diurnal = lambda h: 2.0 * math.cos(2 * math.pi * h / 24.0)
         four = {r: (lambda h: 0.0, diurnal) for r in
-                ("2026120400", "2026120406", "2026120412", "2026120418")}
+                ("2026120400", "2026120406", "2026120412", "2026120418",
+                 "2026120500", "2026120506", "2026120512", "2026120518")}
         points, obs = self.make(four)
         _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
         d1 = summary["by_lead_day"][0]
@@ -550,7 +551,7 @@ class OutOfSampleAndBootstrapTests(unittest.TestCase):
         _, s2, _ = pl.build_scores(self.PL, set(points), points, obs)
         ci = s1["by_lead_day"][0]["ci90"]
         self.assertEqual(ci, s2["by_lead_day"][0]["ci90"])
-        self.assertEqual(ci["resamples"], 1000)
+        self.assertEqual(ci["resamples"], pl.BOOTSTRAP_RESAMPLES)
         lo, hi = ci["gap_c"]
         self.assertLessEqual(lo, hi)
         row = s1["by_lead_day"][0]
@@ -558,6 +559,35 @@ class OutOfSampleAndBootstrapTests(unittest.TestCase):
         self.assertGreaterEqual(hi, row["ifs_mae_c"] - row["zeus_mae_c"] - 1e-9)
         self.assertFalse(ci["gap_includes_zero"])
         self.assertIsNotNone(s1["lead_hour_0"]["ci90"])
+
+    def test_samples_on_the_scored_days_hours_are_left_out(self):
+        # B starts six hours after A, so B's lead hours 0..5 fall on hours
+        # A is scored on at lead day 1: they share ERA5 values and must not
+        # fit A's offset. With only each other to learn from, neither run
+        # has an offset at lead day 1.
+        points, obs = self.make({"2026120400": (lambda h: 1.0, lambda h: 0.0),
+                                 "2026120406": (lambda h: 3.0, lambda h: 0.0)})
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        d1 = summary["by_lead_day"][0]
+        self.assertIsNone(d1["zeus_mae_debiased_c"])
+        self.assertEqual(d1["zeus_mae_c"], 2.0)
+
+    def test_growth_of_the_gap_from_lead_hour_0(self):
+        # IFS error equals the Zeus error plus 1 at lead hour 0 and plus 2
+        # from then on: the raw gap grows by 1 in every resample
+        specs = {}
+        for k, run in enumerate(("2026120400", "2026120500", "2026120600",
+                                 "2026120700", "2026120800")):
+            specs[run] = (lambda h: 0.0,
+                          lambda h, s=run: 1.0 if h % 24 == 0 else 2.0)
+        points, obs = self.make(specs)
+        _, summary, _ = pl.build_scores(self.PL, set(points), points, obs)
+        g = summary["common_run_set"]["gap_growth"]
+        self.assertEqual([r["lead_day"] for r in g], [1, 2, 3, 4, 5])
+        self.assertAlmostEqual(g[1]["gap_lead_hour_0_c"], 1.0, 3)
+        self.assertAlmostEqual(g[1]["gap_c"], 1.9583, 3)
+        self.assertAlmostEqual(g[1]["growth_c"], 0.9583, 3)
+        self.assertFalse(g[1]["growth_includes_zero"])
 
     def test_gap_interval_includes_zero_when_models_are_equal(self):
         # alternating sign of the gap from run to run, mean 0

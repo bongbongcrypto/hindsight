@@ -53,7 +53,7 @@ USER_AGENT = "hindsight-pipeline/1 (python-urllib)"
 SCHEMA = 1
 # scores/ and summary files: 2 = out-of-sample debiasing, bootstrap intervals
 SCORES_SCHEMA = 2
-BOOTSTRAP_RESAMPLES = 1000
+BOOTSTRAP_RESAMPLES = 10000
 BOOTSTRAP_SEED = 20261212
 CI_LEVEL = 0.90
 # the diurnal offset needs lead-hour-0..5 errors at this many distinct valid
@@ -70,9 +70,10 @@ SANITY_HOURS = 48
 RECIPE_SOURCE = ("zeus/utils/compression.py compress_prediction and "
                  "zeus/utils/hash.py prediction_hash, repository "
                  "Orpheus-AI/Zeus, commit f4d7826a (read 2026-12-11)")
-# Lead hours 0..EARLY_HOURS-1 are the "analysis-time" window: the error there
-# is mostly the offset between a model's grid cell and the ERA5 cell, not
-# forecast skill (see data/README.md).
+# Lead hours 0..EARLY_HOURS-1 are the start window: the error there is made
+# of the offset between a model's grid cell and the ERA5 cell and of however
+# each model produces its first hours; it is not the error of a forecast of
+# weather yet to come (see data/README.md).
 EARLY_HOURS = 6
 # A lead day is shown by default only when at least this many runs reach it.
 MIN_RUNS_SHOWN = 3
@@ -455,9 +456,10 @@ def score_series(start_dt, zeus, ifs_map, obs_map, bias=None):
     zeus: list of values by lead hour (None = missing). ifs_map and obs_map:
     {'YYYY-MM-DDTHH:MM': value or None}, joined on the valid-time string.
     An hour counts only when Zeus, IFS and the observation are all present;
-    nothing is interpolated or filled. bias: optional dict with
-    "c" and "i" = (zeus, ifs) constant offsets in degC and "d" = a pair of
-    harmonic coefficient triples (see offset_at) for the debiased errors.
+    nothing is interpolated or filled. bias: optional function lead_day ->
+    dict with "c" and "i" = (zeus, ifs) constant offsets in degC and "d" = a
+    pair of harmonic coefficient triples (see offset_at), or None, for the
+    debiased errors (the offsets differ by lead day: see build_scores).
     `early` accumulates lead hours 0..EARLY_HOURS-1, `lead0` lead hour 0
     alone.
     """
@@ -479,9 +481,10 @@ def score_series(start_dt, zeus, ifs_map, obs_map, bias=None):
             missing["observed"] += 1
         if zg and fg and og:
             hb = None
-            if bias:
-                hb = {k: bias.get(k) for k in ("c", "i")}
-                d = bias.get("d")
+            b = bias(lead_day(i)) if bias else None
+            if b:
+                hb = {k: b.get(k) for k in ("c", "i")}
+                d = b.get("d")
                 hb["d"] = None if d is None else (
                     offset_at(d[0], t.hour), offset_at(d[1], t.hour))
             add_acc(days.setdefault(lead_day(i), new_acc()), z, f, o, hb)
@@ -497,15 +500,15 @@ def score_series(start_dt, zeus, ifs_map, obs_map, bias=None):
 
 def early_samples(start_dt, zeus, ifs_map, obs_map):
     """Signed errors (forecast - observed) over lead hours 0..EARLY_HOURS-1
-    as (valid UTC hour, zeus error, ifs error) for the hours where all three
-    values exist."""
+    as (valid UTC hour, zeus error, ifs error, valid time) for the hours
+    where all three values exist."""
     out = []
     for i in range(min(EARLY_HOURS, len(zeus))):
         t = start_dt + datetime.timedelta(hours=i)
         key = fmt_time(t)
         z, f, o = zeus[i], ifs_map.get(key), obs_map.get(key)
         if _finite(z) and _finite(f) and _finite(o):
-            out.append((t.hour, z - o, f - o))
+            out.append((t.hour, z - o, f - o, t))
     return out
 
 
@@ -665,6 +668,58 @@ def bootstrap_row(run_list, accs):
         ci = out[name]
         out[name.replace("_c", "") + "_includes_zero"] = (
             None if ci is None else ci[0] <= 0.0 <= ci[1])
+    return out
+
+
+def growth_rows(run_list, by_run, max_day):
+    """How much the raw gap (IFS error minus Zeus error) has grown from lead
+    hour 0 to each lead day, over the same runs, with a 90 % bootstrap
+    interval on the difference drawn from the same resamples for both
+    figures. by_run: the output of _by_run for the runs in run_list."""
+    lead0 = by_run.get("lead0", {})
+    if len(lead0) < MIN_RUNS_SHOWN:
+        return []
+    mul = operator.mul
+    draws = run_draws(len(run_list))
+
+    def vec(accs, field):
+        return [accs[r][field] if r in accs else 0 for r in run_list]
+
+    def gap(accs, mult):
+        n = sum(map(mul, mult, vec(accs, "n")))
+        if not n:
+            return None
+        return (sum(map(mul, mult, vec(accs, "af")))
+                - sum(map(mul, mult, vec(accs, "az")))) / n
+    base = {f: vec(lead0, f) for f in ("n", "az", "af")}
+    n0 = sum(base["n"])
+    point0 = (sum(base["af"]) - sum(base["az"])) / n0 if n0 else None
+    out = []
+    for d in range(1, max_day + 1):
+        accs = by_run.get(d, {})
+        if len(accs) < MIN_RUNS_SHOWN or point0 is None:
+            continue
+        v = {f: vec(accs, f) for f in ("n", "az", "af")}
+        nd = sum(v["n"])
+        if not nd:
+            continue
+        point = (sum(v["af"]) - sum(v["az"])) / nd
+        diffs = []
+        for mult in draws:
+            n = sum(map(mul, mult, v["n"]))
+            m = sum(map(mul, mult, base["n"]))
+            if not n or not m:
+                continue
+            g = (sum(map(mul, mult, v["af"])) - sum(map(mul, mult, v["az"]))) / n
+            g0 = (sum(map(mul, mult, base["af"]))
+                  - sum(map(mul, mult, base["az"]))) / m
+            diffs.append(g - g0)
+        ci = percentile_ci(diffs) if diffs else None
+        out.append({"lead_day": d, "gap_c": r3(point),
+                    "gap_lead_hour_0_c": r3(point0),
+                    "growth_c": r3(point - point0), "growth_ci90": ci,
+                    "growth_includes_zero": None if ci is None
+                    else ci[0] <= 0.0 <= ci[1]})
     return out
 
 
@@ -1115,9 +1170,24 @@ def _rows(days, day_runs, day_pr, by_run=None, run_list=None):
     return rows
 
 
-def _deb_offsets(samples_by_run):
-    loo, ins = leave_one_out_offsets(samples_by_run)
-    return loo, ins
+def _day_bias(run, samples, ins):
+    """Function lead day -> offsets for scoring `run` at one place: fitted
+    on the other runs' samples outside that lead day's valid-time window
+    (cached per day). ins = the in-sample offsets, kept for comparison."""
+    start = parse_run(run)
+    cache = {}
+
+    def at(day):
+        if day not in cache:
+            lo = start + datetime.timedelta(hours=24 * (day - 1))
+            hi = lo + datetime.timedelta(hours=24)
+            o = fit_offsets([e for r, v in samples.items() if r != run
+                             for e in v if not lo <= e[3] < hi])
+            cache[day] = {"c": None if o is None else o["c"],
+                          "i": None if ins is None else ins["c"],
+                          "d": None if o is None else o["d"]}
+        return cache[day]
+    return at
 
 
 def build_scores(places, runs, points, observed, set_name="recent"):
@@ -1127,7 +1197,8 @@ def build_scores(places, runs, points, observed, set_name="recent"):
     Besides the plain errors it reports (a) the error at lead hour 0 and over
     lead hours 0..5, (b) debiased errors, where each model's offset from ERA5
     at lead hours 0..5 is estimated per place from the OTHER runs only
-    (leave one run out) and subtracted from the scored run: as one constant
+    (leave one run out), leaving out the samples whose valid time lies in the
+    lead day being scored, and subtracted from the scored run: as one constant
     ("debiased"), as a function of the valid hour of day ("debiased_diurnal",
     only when the other runs cover at least HARMONIC_MIN_HOURS hours of the
     day), and, for comparison, the earlier in-sample constant
@@ -1136,7 +1207,11 @@ def build_scores(places, runs, points, observed, set_name="recent"):
     over whole runs for the errors and the gap.
     """
     run_list = sorted(r for r in runs if points.get(r) is not None)
-    # pass 1: offsets per place and run, from the other runs only
+    # pass 1: offsets per place, run and lead day. Each is estimated from the
+    # lead hour 0..5 errors of the OTHER runs, leaving out every sample whose
+    # valid time lies in the lead day being scored: those hours have the same
+    # ERA5 value as the scored hours, so using them would not be out of sample
+    # for the observation.
     biases = {}
     insample = {}
     for p in places:
@@ -1148,14 +1223,10 @@ def build_scores(places, runs, points, observed, set_name="recent"):
             samples[run] = early_samples(start, pts["zeus"][pid],
                                          _ifs_map(start, pts["ifs"][pid]),
                                          observed[pid])
-        loo, ins = leave_one_out_offsets(samples)
+        ins = fit_offsets([e for v in samples.values() for e in v])
         insample[pid] = ins
         for run in run_list:
-            o = loo[run]
-            biases[(pid, run)] = {
-                "c": None if o is None else o["c"],
-                "i": None if ins is None else ins["c"],
-                "d": None if o is None else o["d"]}
+            biases[(pid, run)] = _day_bias(run, samples, ins)
     # pass 2: scoring
     per = {}
     scorable = {}
@@ -1223,10 +1294,14 @@ def build_scores(places, runs, points, observed, set_name="recent"):
         cset = set(day_runs[dmax])
         clist = sorted(cset)
         cd, cr, cp, _, _ = _sum_over(per, cset)
+        cby = _by_run(per, cset)
         common = {"through_lead_day": dmax, "runs": clist,
                   "by_lead_day": _rows({d: a for d, a in cd.items()
                                         if d <= dmax},
-                                       cr, cp, _by_run(per, cset), clist)}
+                                       cr, cp, cby, clist),
+                  # raw gap at each lead day minus the raw gap at lead hour 0
+                  # on the same runs, with a paired bootstrap interval
+                  "gap_growth": growth_rows(clist, cby, dmax)}
     summary = {"schema": SCORES_SCHEMA, "set": set_name, "unit": "degC",
                "places": len(places),
                "runs": sorted(run_list),
@@ -1374,9 +1449,11 @@ def hash_check(records):
             1 for r in records.values() if data_link_status(r) == "reproduced"),
         "note": "header_matches_chain: the hash in the file header equals the "
                 "on-chain commitment. published_values_reproduce_hash: "
-                "recompressing the published values gives that hash; where "
-                "this is below runs, the published values are not tied to "
-                "the commitment by this project."}
+                "recompressing the published values gives that hash. Both "
+                "counts cover the runs of this set only and the second is "
+                "decided run by run: each run it is false for has published "
+                "values this project cannot tie to its commitment (runs.json "
+                "names them)."}
 
 
 def run_outputs(data, places, records, points, era5):
