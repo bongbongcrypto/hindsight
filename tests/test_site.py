@@ -128,7 +128,7 @@ class NoHardCodedCountsTests(unittest.TestCase):
     """Reproduction counts live in data/overview.json, not in the READMEs."""
 
     PATTERNS = (r"Over the\s+\d+\s+checked\s+runs", r"\b\d+\s+spot\s+checks\b",
-                r"goes\s+with\s+the\s+miner\s+key", r"\b\d+\s+of\s+\d+\s+(?:seasonal\s+)?runs\b")
+                r"goes\s+with\s+the\s+miner\s+key", r"\b\d+\s+of\s+\d+\b(?!\s+places)")
 
     def test_readmes_have_no_reproduction_counts(self):
         for rel in ("README.md", "data/README.md"):
@@ -139,7 +139,7 @@ class NoHardCodedCountsTests(unittest.TestCase):
 
 
 class NoDateBoundaryFramingTests(unittest.TestCase):
-    """The hash result goes with the miner key; it must not be framed as a date boundary."""
+    """Reproduction is not framed as a single date boundary."""
 
     BANNED = ("up to 2026-10-22", "from 2026-10-29", "after about 2026-10-22", "brk-mark",
               "last_reproduced_run", "first_not_reproduced_after", "older seasonal runs",

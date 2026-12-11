@@ -18,9 +18,11 @@ There are no libraries and no front-end build step. The visual rules are in `DES
 What the page shows (all numbers computed from the JSON):
 
 - The first screen holds the title, one plain sentence with the lead-day-1
-  result over all 42 places for the chosen sample, three figures (the raw
-  day-1 gap, the lead-hour-0 gap, and the day-1 gap after removing each
-  model's offset, with its 90% bootstrap interval), a place picker (a labelled
+  result over all 42 places for the chosen sample, three figures (for the
+  recent set the day-1 gap and the lead-hour-0 gap after removing each
+  model's hour-of-day offset, then the raw day-1 gap; for the seasonal set the
+  raw day-1 and lead-hour-0 gaps, then the day-1 gap with a constant offset
+  removed; each with its 90% bootstrap interval), a place picker (a labelled
   select grouped by continent) and the chosen place's error by lead day for
   Zeus and ECMWF IFS. The default sample is the recent set. The longer
   statistical notes sit in "Numbers in full" further down.
@@ -31,10 +33,10 @@ What the page shows (all numbers computed from the JSON):
   team's published verification recipe reproduces the committed hash and
   hollow where it does not, with a last row for whether the header hash
   equals the chain commitment. The sentence above it is generated from
-  `data/overview.json` and states the per-miner result: the recipe reproduces
-  the committed hash for some checked runs and not for others, and the
-  result is stated per miner key (counts, and the date split inside a key,
-  are in `reproduction_summary.by_miner` of `data/overview.json`). These are
+  `data/overview.json` and the per-run rows: it names the first run that does
+  not reproduce, then says which miner keys reproduce every checked run from
+  there, which none, and where a key changes (per-key counts are in
+  `reproduction_summary.by_miner` of `data/overview.json`). These are
   sampled runs; the cause is not established. The page generates
   the float16 sentence from the per-run measurement in `data/overview.json`
   (`float16_inexact_values`, from `grid_and_units` in `runs.json`, counted

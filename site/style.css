@@ -298,6 +298,7 @@ footer p { max-width: var(--measure); }
 @media (max-width: 639px) {
   .mast-bar .mast-scored { order: 2; margin-left: auto; }
   .mast-bar > span:nth-of-type(1) { order: 3; }
+  .mast-bar .mast-data { display: none; }
   .hero-verdict p { font-size: 1rem; line-height: 1.35; }
   .hero-verdict { padding: var(--s1) 0; }
   .hero-tools { margin-top: var(--s2); gap: var(--s2); }

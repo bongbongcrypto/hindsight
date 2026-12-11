@@ -242,7 +242,7 @@
       if (l0d !== null && l0d !== undefined) {
         if (cls !== "zeus" || l0d <= 0) { cmp = ", against " + sgn(l0d) + U + " at the model start hour (lead hour 0)"; }
         else if (Math.abs(gap - l0d) <= 0.01) { cmp = ", about the same as at the model start hour (lead hour 0)"; }
-        else if (gap < l0d) { cmp = ", less than the " + sgn(l0d) + U + " it already has at the model start hour (lead hour 0)"; }
+        else if (gap < l0d) { cmp = ", no larger than the " + sgn(l0d) + U + " it already has at the model start hour (lead hour 0)"; }
         else { cmp = ", more than the " + sgn(l0d) + U + " at the model start hour (lead hour 0)"; }
       }
       basis = " once each model\u2019s offset that depends on the hour of day is removed" + cmp;
@@ -251,21 +251,26 @@
     }
     $("hero-verdict").innerHTML = "<p>At lead day 1, over " + v.places + " places and the " + SETNAME[k].toLowerCase() + " (" + plural(ids.length, "run", "runs") + ", " + nw(runDate(ids[0])) + " to " + nw(runDate(ids[ids.length - 1])) + "), " + esc(lead) + basis + ".</p>";
     var off = diurnal ? "offset removed" : "constant offset removed";
-    var figs = [
+    var figs = diurnal ? [
       ["Day 1, " + off, d1.deb_gap, d1.deb_ci],
       ["Lead hour 0, " + off, l0.deb_gap, l0.deb_ci],
       ["Day 1, raw gap", d1.raw_gap, d1.raw_ci]
+    ] : [
+      ["Day 1, raw gap", d1.raw_gap, d1.raw_ci],
+      ["Lead hour 0, raw gap", l0.raw_gap, l0.raw_ci],
+      ["Day 1, " + off, d1.deb_gap, d1.deb_ci]
     ];
     $("hero-figs").innerHTML = figs.map(function (f) {
       return '<li><span class="fl">' + esc(f[0]) + '</span><span class="fv">' + sgn(f[1]) + ' <small>\u00b0C</small></span><span class="fs"><span class="nw">' + ciText(f[2]) + "</span></span></li>";
     }).join("");
-    $("figs-raw0").textContent = " Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + ", mostly the offset between the IFS grid cell and ERA5.";
+    var share = l0.raw_gap > 0 && l0.deb_gap !== null && l0.deb_gap !== undefined ? (l0.raw_gap - l0.deb_gap) / l0.raw_gap : null;
+    $("figs-raw0").textContent = !diurnal || share === null ? "" : " Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + (share > 0.5 ? ", mostly the offset between the IFS grid cell and ERA5." : ", of which " + sgn(l0.raw_gap - l0.deb_gap) + U + " goes when each model\u2019s offset is removed.");
     var other = k === "seasonal" ? "recent" : "seasonal", ov = D.ov.sets[other].verdict, oids = D.sets[other].runIds;
     var ovar = ov.variant === "diurnal" ? "an offset that depends on the hour of day" : "a constant offset";
-    $("hero-set2").textContent = SETNAME[other] + (other === "seasonal" ? " (" + oids.length + " weekly 00 UTC runs, " : " (" + plural(oids.length, "run", "runs") + ", ") + runDate(oids[0]) + " to " + runDate(oids[oids.length - 1]) + "): day 1 gap " + sgn(ov.day1.deb_gap) + " " + ciText(ov.day1.deb_ci) + " with " + ovar + " removed.";
+    $("hero-set2").textContent = !oids.length ? "" : SETNAME[other] + (other === "seasonal" ? " (" + oids.length + " weekly 00 UTC runs, " : " (" + plural(oids.length, "run", "runs") + ", ") + runDate(oids[0]) + " to " + runDate(oids[oids.length - 1]) + "): day 1 gap " + sgn(ov.day1.deb_gap) + " " + ciText(ov.day1.deb_ci) + " with " + ovar + " removed" + (ov.lead_hour_0 && ov.lead_hour_0.deb_gap !== null && ov.lead_hour_0.deb_gap !== undefined ? ", " + sgn(ov.lead_hour_0.deb_gap) + " at lead hour 0 with the same offset removed" : "") + ".";
     $("hero-note").textContent = "Against ERA5. " + (S.sample === "all" ? "Both sets are selected: this block shows the recent set, the sections below show both." : "");
-    var last = Object.keys(D.runs).concat(ids, oids).sort().pop(), gen = [D.sets.recent.summary.generated_at_utc, D.sets.seasonal.summary.generated_at_utc].sort().pop();
-    $("mast-scored").textContent = "Scored " + gen.slice(0, 10) + " \u00b7 data to " + runDate(last);
+    var last = Object.keys(D.runs).concat(ids, oids).sort().pop(), gen = [D.sets.recent.summary.generated_at_utc, D.sets.seasonal.summary.generated_at_utc].filter(Boolean).sort().pop();
+    $("mast-scored").innerHTML = (gen ? "Scored " + esc(gen.slice(0, 10)) : "") + (last ? (gen ? '<span class="mast-data"> \u00b7 data to ' : '<span class="mast-data">Data to ') + esc(runDate(last)) + "</span>" : "");
   }
   function renderPlaceSelect() {
     $("place-select").innerHTML = REGIONS.map(function (rg) {
@@ -876,19 +881,32 @@
   }
   function keysWord(n) { return plural(n, "key", "keys"); }
   function minerClause(c) {
-    var rs = c.rs, g = minerGroups(rs.by_miner), first = rs.first_not_reproduced_run;
+    var rs = c.rs, rows = c.rows, first = rs.first_not_reproduced_run;
     if (!first) { return ""; }
-    var before = " Every checked run before " + runLabel(first) + " reproduces.";
-    if (!rs.reproduced_after_first_failure) { return before + " From then on, no checked run does."; }
-    var parts = [];
-    if (g.all.length) { parts.push("every checked run of " + keysWord(g.all.length) + " reproduces"); }
-    if (g.none.length) { parts.push("no checked run of " + keysWord(g.none.length) + " does"); }
-    g.changes.forEach(function (m) {
-      var mine = c.rows.filter(function (r) { return r.miner_hotkey === m.miner_hotkey; }), ok = mine.filter(function (r) { return r.recipe_reproduced; }).map(function (r) { return r.run; }), no = mine.filter(function (r) { return !r.recipe_reproduced; }).map(function (r) { return r.run; });
-      parts.push(m.split_by_date ? m.miner_short + " reproduces up to " + runLabel(ok.sort().pop()) + " and not from " + runLabel(no.sort()[0]) : m.miner_short + " reproduces in " + m.reproduced + " of " + plural(m.checked, "run", "runs"));
+    var okRuns = rows.filter(function (r) { return r.recipe_reproduced; }).map(function (r) { return r.run; }).sort();
+    if (!okRuns.length) { return " No checked run reproduces."; }
+    var hasBefore = rows.some(function (r) { return r.run < first; });
+    var win = rows.filter(function (r) { return r.run >= first; }), lastRep = okRuns[okRuns.length - 1];
+    var after = rows.filter(function (r) { return r.run > lastRep; });
+    var lead = hasBefore ? " Every checked run before " + runLabel(first) + " reproduces. From then on," : " From " + runLabel(first) + ",";
+    if (!win.some(function (r) { return r.recipe_reproduced; })) { return lead + " no checked run does."; }
+    var keys = {}, order = [];
+    win.forEach(function (r) { if (!keys[r.miner_hotkey]) { keys[r.miner_hotkey] = { short: r.miner_short, ok: [], no: [] }; order.push(r.miner_hotkey); } keys[r.miner_hotkey][r.recipe_reproduced ? "ok" : "no"].push(r.run); });
+    var all = [], none = [], parts = [];
+    order.forEach(function (h) {
+      var m = keys[h]; m.ok.sort(); m.no.sort();
+      if (!m.no.length) { all.push(h); } else if (!m.ok.length) { none.push(h); }
+    });
+    if (all.length) { parts.push("every checked run of " + keysWord(all.length) + " reproduces"); }
+    if (none.length) { parts.push("no checked run of " + keysWord(none.length) + " does"); }
+    order.forEach(function (h) {
+      var m = keys[h]; if (all.indexOf(h) >= 0 || none.indexOf(h) >= 0) { return; }
+      var lastOk = m.ok[m.ok.length - 1], nextNo = m.no.filter(function (x) { return x > lastOk; })[0];
+      parts.push(nextNo && m.no.every(function (x) { return x < m.ok[0] || x > lastOk; }) ? m.short + " reproduces up to " + runLabel(lastOk) + " and not from " + runLabel(nextNo) : m.short + " reproduces in " + m.ok.length + " of " + plural(m.ok.length + m.no.length, "run", "runs"));
     });
     var last = parts.pop(), list = parts.length ? parts.join(", ") + (parts.length > 1 ? "," : "") + " and " + last : last;
-    return before + " From then on, in the same weeks, runs of some miner keys reproduce and runs of others do not: " + list + ".";
+    var rec = after.filter(function (r) { return r.set === "recent"; }).length;
+    return lead + " runs of some miner keys reproduce and runs of others do not: " + list + "." + (after.length ? " No checked run after " + runLabel(lastRep) + " reproduces (" + plural(after.length, "run", "runs") + (rec ? ", " + rec + " of them in the recent set" : "") + ")." : "");
   }
   function float16Text(rows) {
     var fails = rows.filter(function (r) { return !r.recipe_reproduced && r.float16_inexact_values !== null && r.float16_inexact_values !== undefined; });

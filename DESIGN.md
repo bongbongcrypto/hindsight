@@ -90,7 +90,7 @@ Icon-title-text card triplets, a row of large stat cards, gradients, purple, gla
 
 ## Round 4 additions
 
-- First screen: title, a one-sentence verdict between two thin rules, three figures (raw day-1 gap, lead-hour-0 gap, offset-removed day-1 gap with its interval) as a ruled row of mono figures, a labelled place select and the sample buttons, and the chosen place's lead-day chart. At 960 px and wider the text and controls sit left and the chart right; below that they stack, and the first screen at 390 x 844 still ends with the chart.
+- First screen: title, a one-sentence verdict between two thin rules, three figures (day 1 and lead hour 0 on the same measure, then the other day-1 gap, each with its interval) as a ruled row of mono figures, a labelled place select and the sample buttons, and the chosen place's lead-day chart. At 960 px and wider the text and controls sit left and the chart right; below that they stack, and the first screen at 390 x 844 still ends with the chart.
 - Longer statistical prose lives under "Numbers in full" (a disclosure) and in the limits.
 - Reproduction strip: one row per miner key (marker shape: circle seasonal, square recent, triangle spot check) plus a tick row for "header hash equals chain". Filled ink is "recipe reproduces the hash", hollow ink outline is "does not"; shape and fill carry the state, not colour. The time axis is broken where the recent set starts so that its runs do not overlap.
 - Touch targets: every control is at least 24 x 24 CSS px, primary controls 44 px high below 640 px; map hit circles are 26 px across.
