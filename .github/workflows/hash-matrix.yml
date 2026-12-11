@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "full = all array variants on one thread, three blosc2 versions; threads = 4.0.0 only, thread counts 2 and 64"
+        description: "full = all array variants on one thread, three blosc2 versions; threads = 4.0.0 only, thread counts 2 and 64; single = the recipe once; params = 4.0.0 only, other single-thread settings"
         required: false
         default: "full"
         type: choice
-        options: [full, threads, single]
+        options: [full, threads, single, params]
       run:
         description: "run id YYYYMMDDHH (default: newest run in data/runs.json)"
         required: false
@@ -31,7 +31,7 @@ jobs:
     # The job pushes to main, so it only ever runs from main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 28
+    timeout-minutes: 35
     permissions:
       contents: write
     env:
@@ -65,16 +65,18 @@ jobs:
       - name: Matrix with blosc2 4.0.0
         id: v400
         continue-on-error: true
-        timeout-minutes: 9
+        timeout-minutes: 18
         run: |
           set -eu
+          budget=6
+          if [ "${MODE:-full}" = "params" ]; then budget=16; fi
           "$RUNNER_TEMP/v400/bin/python" -I pipeline/hash_matrix.py compress \
             --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/work/part-4.0.0.json" \
-            --plan "${MODE:-full}"
+            --plan "${MODE:-full}" --budget-min "$budget"
 
       - name: Matrix with blosc2 3.12.2
         id: v3
-        if: ${{ inputs.mode != 'threads' }}
+        if: ${{ inputs.mode != 'threads' && inputs.mode != 'params' }}
         continue-on-error: true
         timeout-minutes: 9
         run: |
@@ -89,7 +91,7 @@ jobs:
 
       - name: Matrix with blosc2 4.17.0
         id: v4
-        if: ${{ inputs.mode != 'threads' }}
+        if: ${{ inputs.mode != 'threads' && inputs.mode != 'params' }}
         continue-on-error: true
         timeout-minutes: 9
         run: |
@@ -108,6 +110,7 @@ jobs:
           suffix=""
           if [ "${MODE:-full}" = "threads" ]; then suffix="-threads"; fi
           if [ "${MODE:-full}" = "single" ]; then suffix="-single"; fi
+          if [ "${MODE:-full}" = "params" ]; then suffix="-params"; fi
           "$RUNNER_TEMP/v400/bin/python" -I pipeline/hash_matrix.py merge \
             --work "$RUNNER_TEMP/work" --data-out data/hash-matrix \
             --suffix="$suffix" \

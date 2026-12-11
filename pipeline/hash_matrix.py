@@ -28,6 +28,22 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 THREADS = [2, 4, 8, 16, 32, 64]
+# (codec, filter, clevel, typesize): the Zeus recipe, then the "params" plan.
+# The validator hashes the bytes a miner sends and never recompresses, so a
+# miner may use any blosc2 settings; these are the cheap single-thread ones.
+CANON = ("ZSTD", "BITSHUFFLE", 9, 2)
+PARAMS = ([("ZSTD", "BITSHUFFLE", c, 2) for c in range(1, 9)] + [
+    ("ZSTD", "SHUFFLE", 9, 2),
+    ("ZSTD", "SHUFFLE", 1, 2),
+    ("ZSTD", "SHUFFLE", 1, 8),      # blosc2.compress() defaults in 4.0.0
+    ("ZSTD", "NOFILTER", 9, 2),
+    ("ZSTD", "BITSHUFFLE", 9, 4),
+    ("LZ4", "BITSHUFFLE", 9, 2),
+    ("LZ4", "SHUFFLE", 5, 2),
+    ("LZ4HC", "BITSHUFFLE", 9, 2),
+    ("BLOSCLZ", "SHUFFLE", 9, 2),
+    ("ZLIB", "BITSHUFFLE", 9, 2),
+])
 
 
 def load_pipeline():
@@ -46,25 +62,33 @@ def newest_run(data_dir):
 
 
 def plan(mode="full"):
-    """(label, array variant, threads, repeat) in priority order: every
-    array variant on one thread first, then the thread counts."""
+    """(label, array variant, threads, repeat, settings) in priority order:
+    every array variant on one thread first, then the thread counts."""
     if mode == "single":
         # independent re-check of one run: the stored array, one thread
-        return [("as_stored", "as_stored", 1, 1)]
+        return [("as_stored", "as_stored", 1, 1, CANON)]
     if mode == "threads":
         # short follow-up: the 1-thread runs of the full plan took ~130 s
         # each, so only the thread behaviour is probed
-        return [("as_stored", "as_stored", 2, 1),
-                ("as_stored", "as_stored", 2, 2),
-                ("as_stored", "as_stored", 64, 1)]
-    out = [("as_stored", "as_stored", 1, 1),
-           ("lat_flipped", "lat_flipped", 1, 1),
-           ("no_lead0", "no_lead0", 1, 1),
-           ("lat_flipped_no_lead0", "lat_flipped_no_lead0", 1, 1)]
+        return [("as_stored", "as_stored", 2, 1, CANON),
+                ("as_stored", "as_stored", 2, 2, CANON),
+                ("as_stored", "as_stored", 64, 1, CANON)]
+    if mode == "params":
+        # other single-thread settings a miner could have used
+        return [("as_stored", "as_stored", 1, 1, s) for s in PARAMS]
+    out = [("as_stored", "as_stored", 1, 1, CANON),
+           ("lat_flipped", "lat_flipped", 1, 1, CANON),
+           ("no_lead0", "no_lead0", 1, 1, CANON),
+           ("lat_flipped_no_lead0", "lat_flipped_no_lead0", 1, 1, CANON)]
     for rep in (1, 2):
         for n in THREADS:
-            out.append(("as_stored", "as_stored", n, rep))
+            out.append(("as_stored", "as_stored", n, rep, CANON))
     return out
+
+
+def settings_name(s):
+    codec, filt, clevel, typesize = s
+    return "%s %s clevel %d typesize %d" % (codec, filt.lower(), clevel, typesize)
 
 
 def cmd_prepare(args):
@@ -123,8 +147,10 @@ def cmd_compress(args):
     started = time.monotonic()
     results, skipped = [], []
     matched = False
-    for label, view, n, rep in plan(args.plan):
+    for label, view, n, rep, setting in plan(args.plan):
         name = "%s, %d thread%s, rep %d" % (label, n, "" if n == 1 else "s", rep)
+        if setting != CANON:
+            name += ", " + settings_name(setting)
         if matched:
             skipped.append({"variant": name, "why": "an earlier variant matched"})
             continue
@@ -134,12 +160,14 @@ def cmd_compress(args):
         data = np.ascontiguousarray(views[view]()).tobytes()
         t0 = time.monotonic()
         blosc2.set_nthreads(n)
-        comp = blosc2.compress(data, typesize=2, clevel=9,
-                               filter=blosc2.Filter.BITSHUFFLE,
-                               codec=blosc2.Codec.ZSTD)
+        codec, filt, clevel, typesize = setting
+        comp = blosc2.compress(data, typesize=typesize, clevel=clevel,
+                               filter=getattr(blosc2.Filter, filt),
+                               codec=getattr(blosc2.Codec, codec))
         sec = time.monotonic() - t0
         h = hashlib.sha256(comp + hotkey.encode("utf-8")).hexdigest()
         rec = {"variant": name, "array": label, "threads": n, "rep": rep,
+               "settings": settings_name(setting),
                "blosc2_nthreads_after_set": int(getattr(blosc2, "nthreads", -1)),
                "compressed_bytes": len(comp),
                "compressed_sha256": hashlib.sha256(comp).hexdigest(),
@@ -204,7 +232,8 @@ def main():
     p.add_argument("--work", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--budget-min", type=float, default=6.0)
-    p.add_argument("--plan", choices=["full", "threads", "single"], default="full")
+    p.add_argument("--plan", choices=["full", "threads", "single", "params"],
+                   default="full")
     p.set_defaults(fn=cmd_compress)
     p = sub.add_parser("merge")
     p.add_argument("--work", required=True)
