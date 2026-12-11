@@ -14,18 +14,35 @@ libraries and no build step. The visual rules are in `DESIGN.md`.
 
 What the page shows (all numbers computed from the JSON):
 
-- A verdict at the top: for each set of runs, the lead-day-1 error of Zeus and
-  IFS after removing each model's offset out of sample, their gap with its 90%
-  bootstrap interval, and how many of the 42 places each model is closer at,
-  with places whose interval includes 0 counted as undecided. Each place panel
-  starts with the same kind of sentence.
-- A sample selector: all scored runs (default), the recent set, or the
-  seasonal set. The two sets are never pooled; "all" shows them one after the
-  other, each with its own run count, offsets and intervals.
+- The first screen holds the title, one plain sentence with the lead-day-1
+  result over all 42 places for the chosen sample, three figures (the raw
+  day-1 gap, the lead-hour-0 gap, and the day-1 gap after removing each
+  model's offset, with its 90% bootstrap interval), a place picker (a labelled
+  select grouped by continent) and the chosen place's error by lead day for
+  Zeus and ECMWF IFS. The default sample is the recent set. The longer
+  statistical notes sit in "Numbers in full" further down.
+- The place panel follows, then "Can anyone check these files?": one mark per
+  checked run on a time axis from June to December (broken at the start of the
+  recent set so each of its runs has its own mark), filled where the Zeus
+  team's published verification recipe reproduces the committed hash and
+  hollow where it does not, with a second row for whether the header hash
+  equals the chain commitment. The sentence under it is generated from
+  `data/overview.json`: the hash printed in every checked file equals the
+  miner's on-chain commitment, and the recipe reproduces it for 19 of 19
+  checked runs up to 2026-10-22 and for 0 of 17 checked runs from 2026-10-29.
+  These are sampled runs; the cause is not established. The values in the
+  failing files are exact float16 values. A commitment to a hash of the
+  uncompressed float16 values, or publication of the committed bytes, would
+  make every file checkable.
+- A sample selector: the recent set (default), the seasonal set, or both. The
+  two sets are never pooled; "both" shows them one after the other, each with
+  its own run count, offsets and intervals.
 - Map dots coloured by the lead-day-1 result (accent circle: Zeus closer; grey
-  diamond: IFS closer; hollow circle: interval includes 0). With "all", a dot
-  is filled only when both sets agree and neither interval includes 0. A text
-  list of the same result sits under the map.
+  diamond: IFS closer; hollow circle: interval includes 0; hollow square: the
+  two sets differ). A text list of the same result sits under the map.
+- The map and the all-places table read `data/overview.json` (built by
+  `pipeline/overview.py`); the per-place score files are read only for the
+  chosen place, so the first load makes about ten JSON requests.
 - Lead-day tables for every lead day reached by at least 3 runs (up to 15),
   with the debiased gap and its interval, raw and debiased MAE, and "Zeus
   closer" shares stated with their hours. The debiased view is the hour-of-day
@@ -34,11 +51,12 @@ What the page shows (all numbers computed from the JSON):
   place; it has no out-of-sample offset or interval at place level.
 - The hourly chart shades the scored window (hours with ERA5) and says why
   scoring stops before day 15: ERA5 reaches Open-Meteo about 5 to 6 days late.
-- The header states how many scored runs had their commitment read through a
-  subnet 19 snapshot and how many from the archive node (currently none from a
-  snapshot). The hash sentences are computed per set from `runs.json`: the
-  recompression reproduces the committed hash for the older seasonal runs and
-  not for the recent ones, so no single "0 of N" is claimed.
+- "Numbers in full" states how many scored runs had their commitment read
+  through a subnet 19 snapshot and how many from the archive node (currently
+  none from a snapshot). The hash sentences are computed per set from
+  `runs.json` and `data/overview.json`: the recompression reproduces the
+  committed hash for the older seasonal runs and not for the recent ones, so
+  no single "0 of N" is claimed.
 - The limits are a disclosure whose summary states the three main limits.
 
 View it locally from the repository root:
