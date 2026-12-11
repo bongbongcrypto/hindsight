@@ -601,7 +601,7 @@
   "through_lead_day": 4
  },
  "early_hours": 6,
- "generated_at_utc": "2026-12-11T19:15",
+ "generated_at_utc": "2026-12-11T19:23",
  "hash_check": {
   "header_matches_chain": 12,
   "note": "header_matches_chain: the hash in the file header equals the on-chain commitment. published_values_reproduce_hash: recompressing the published values gives that hash; where this is below runs, the published values are not tied to the commitment by this project.",
