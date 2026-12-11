@@ -1,0 +1,45 @@
+{
+ "any_variant_matches": true,
+ "file": "2026110406-2026111906-S1_miner_5CnqnXiLxkTWiXfYkub4CheZFZgbodFmvUjWKnNJyBxPuinx_rank_1.nc",
+ "file_sha256": "5c834a0d19b5f1917e74f32cac8178555a6d95db5965ec28cb90ed898c5ca9f9",
+ "header_prediction_hash": "205584d6505713210174ddf45e9c2595405d32147c33d6f89672e868e01f8751",
+ "recipe_source": "Orpheus-AI/Zeus commit f4d7826a",
+ "run": "2026110406",
+ "stored": {
+  "latitude_first": -90.0,
+  "latitude_last": 90.0,
+  "stored_dtype": "float32",
+  "stored_shape": [
+   361,
+   721,
+   1440
+  ]
+ },
+ "versions": [
+  {
+   "blosc2": "4.0.0",
+   "cpu_count": 2,
+   "determinism_repeats": {},
+   "matches": [
+    "as_stored, 1 thread, rep 1"
+   ],
+   "not_run": [],
+   "numpy": "2.5.5",
+   "results": [
+    {
+     "array": "as_stored",
+     "blosc2_nthreads_after_set": 1,
+     "compressed_bytes": 132048941,
+     "compressed_sha256": "e9914dedb4675d0c7b3e521ae06e0154a8d55ef7ec76defedca4fb9000f02f85",
+     "equals_header": true,
+     "hash": "205584d6505713210174ddf45e9c2595405d32147c33d6f89672e868e01f8751",
+     "rep": 1,
+     "seconds": 149.5,
+     "settings": "ZSTD bitshuffle clevel 9 typesize 2",
+     "threads": 1,
+     "variant": "as_stored, 1 thread, rep 1"
+    }
+   ]
+  }
+ ]
+}
