@@ -392,9 +392,12 @@ class ZeusFileTests(unittest.TestCase):
                                    log=lambda m: None, steps=self.steps)
             ob = pl.read_zeus_file(b, places, pl.parse_run(self.run_id),
                                    log=lambda m: None, steps=self.steps)
-        # same data row order but flipped axis: values must differ at
-        # non-equatorial places, proving the axis is used, not assumed
-        self.assertNotEqual(oa["series"]["berlin"], ob["series"]["berlin"])
+        # the same physical field stored with a descending latitude axis
+        # must give the same values: the axis is read, not assumed
+        self.assertEqual(oa["series"]["berlin"], ob["series"]["berlin"])
+        self.assertEqual(oa["series"]["sydney"], ob["series"]["sydney"])
+        # ... but a different hash, because the bytes are in another order
+        self.assertNotEqual(oa["recomputed_hash"], ob["recomputed_hash"])
 
     def test_wrong_start_time_fails(self):
         places = pl.build_places()["places"]
@@ -404,6 +407,17 @@ class ZeusFileTests(unittest.TestCase):
             with self.assertRaises(pl.PipelineError):
                 pl.read_zeus_file(path, places, pl.parse_run("2026120406"),
                                   log=lambda m: None, steps=self.steps)
+
+    def test_big_compression_is_deterministic(self):
+        with tempfile.TemporaryDirectory() as d:
+            grid = self.make(os.path.join(d, "z.nc"))
+        arr16 = grid.astype(np.float16)
+        digs = []
+        for n in (1, 2, 4, 4, 1):
+            blosc2.set_nthreads(n)
+            c = pl.compress_recipe(arr16, blosc2)
+            digs.append((n, len(c), hashlib.sha256(c).hexdigest()[:16]))
+        self.assertEqual(len({x[1:] for x in digs}), 1, digs)
 
     def test_compression_is_thread_independent(self):
         arr = (np.random.RandomState(1).randn(200000) * 10 + 280).astype(
