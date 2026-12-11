@@ -7,6 +7,13 @@ name: hash-matrix
 # score-runs so the two never push at once.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "full = all array variants on one thread, three blosc2 versions; threads = 4.0.0 only, thread counts 2 and 64"
+        required: false
+        default: "full"
+        type: choice
+        options: [full, threads]
 
 permissions: {}
 
@@ -22,6 +29,8 @@ jobs:
     timeout-minutes: 28
     permissions:
       contents: write
+    env:
+      MODE: ${{ inputs.mode }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,10 +62,12 @@ jobs:
         run: |
           set -eu
           "$RUNNER_TEMP/v400/bin/python" -I pipeline/hash_matrix.py compress \
-            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/work/part-4.0.0.json"
+            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/work/part-4.0.0.json" \
+            --plan "${MODE:-full}"
 
       - name: Matrix with blosc2 3.12.2
         id: v3
+        if: ${{ inputs.mode != 'threads' }}
         continue-on-error: true
         timeout-minutes: 9
         run: |
@@ -70,6 +81,7 @@ jobs:
 
       - name: Matrix with blosc2 4.17.0
         id: v4
+        if: ${{ inputs.mode != 'threads' }}
         continue-on-error: true
         timeout-minutes: 9
         run: |
@@ -84,8 +96,11 @@ jobs:
       - name: Merge the results
         run: |
           set -eu
+          suffix=""
+          if [ "${MODE:-full}" = "threads" ]; then suffix="-threads"; fi
           "$RUNNER_TEMP/v400/bin/python" -I pipeline/hash_matrix.py merge \
             --work "$RUNNER_TEMP/work" --data-out data/hash-matrix \
+            --suffix "$suffix" \
             "$RUNNER_TEMP"/work/part-*.json
           cat data/hash-matrix/*.json
 
@@ -123,6 +138,6 @@ jobs:
           R4: ${{ steps.v4.outcome }}
         run: |
           echo "blosc2 4.0.0: $R400, 3.12.2: $R3, 4.17.0: $R4" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$R400$R3$R4" != "successsuccesssuccess" ]; then
+          if [ "$R400" != "success" ] || { [ "${MODE:-full}" = "full" ] && [ "$R3$R4" != "successsuccess" ]; }; then
             echo "::warning::a matrix step did not finish: $R400 $R3 $R4"
           fi

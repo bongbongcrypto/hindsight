@@ -45,9 +45,15 @@ def newest_run(data_dir):
     return sorted(runs)[-1]
 
 
-def plan():
+def plan(mode="full"):
     """(label, array variant, threads, repeat) in priority order: every
     array variant on one thread first, then the thread counts."""
+    if mode == "threads":
+        # short follow-up: the 1-thread runs of the full plan took ~130 s
+        # each, so only the thread behaviour is probed
+        return [("as_stored", "as_stored", 2, 1),
+                ("as_stored", "as_stored", 2, 2),
+                ("as_stored", "as_stored", 64, 1)]
     out = [("as_stored", "as_stored", 1, 1),
            ("lat_flipped", "lat_flipped", 1, 1),
            ("no_lead0", "no_lead0", 1, 1),
@@ -114,7 +120,7 @@ def cmd_compress(args):
     started = time.monotonic()
     results, skipped = [], []
     matched = False
-    for label, view, n, rep in plan():
+    for label, view, n, rep in plan(args.plan):
         name = "%s, %d thread%s, rep %d" % (label, n, "" if n == 1 else "s", rep)
         if matched:
             skipped.append({"variant": name, "why": "an earlier variant matched"})
@@ -176,7 +182,7 @@ def cmd_merge(args):
            "recipe_source": "Orpheus-AI/Zeus commit f4d7826a",
            "any_variant_matches": any_match, "versions": versions}
     os.makedirs(args.data_out, exist_ok=True)
-    dest = os.path.join(args.data_out, meta["run"] + ".json")
+    dest = os.path.join(args.data_out, meta["run"] + args.suffix + ".json")
     with open(dest, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, indent=1, sort_keys=True)
         fh.write("\n")
@@ -194,10 +200,12 @@ def main():
     p.add_argument("--work", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--budget-min", type=float, default=6.0)
+    p.add_argument("--plan", choices=["full", "threads"], default="full")
     p.set_defaults(fn=cmd_compress)
     p = sub.add_parser("merge")
     p.add_argument("--work", required=True)
     p.add_argument("--data-out", default="data/hash-matrix")
+    p.add_argument("--suffix", default="")
     p.add_argument("partial", nargs="+")
     p.set_defaults(fn=cmd_merge)
     args = ap.parse_args()
