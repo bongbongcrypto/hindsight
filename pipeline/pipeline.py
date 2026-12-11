@@ -577,9 +577,14 @@ def prediction_hash(compressed, hotkey):
     return hashlib.sha256(compressed + hotkey.encode("utf-8")).hexdigest()
 
 
-def compress_recipe(arr16, blosc2):
+def compress_recipe(arr16, blosc2, nthreads=None):
     """The notebook recipe: blosc2 compress float16 bytes, typesize 2,
-    clevel 9, bitshuffle, zstd."""
+    clevel 9, bitshuffle, zstd. The notebook does not set a thread count.
+    With several threads the order of the compressed blocks in the output
+    can vary between calls (measured, see README), so the thread count is
+    an explicit input here."""
+    if nthreads is not None:
+        blosc2.set_nthreads(nthreads)
     return blosc2.compress(arr16.tobytes(), typesize=2, clevel=9,
                            filter=blosc2.Filter.BITSHUFFLE,
                            codec=blosc2.Codec.ZSTD)
@@ -664,13 +669,27 @@ def read_zeus_file(path, places, run_dt, steps=STEPS, log=log):
         arr16 = arr.astype(np.float16)
         del arr
         out["float16_sha256"] = hashlib.sha256(arr16.tobytes()).hexdigest()
-        compressed = compress_recipe(arr16, blosc2)
+        default_threads = int(getattr(blosc2, "nthreads", 1))
+        settings = [("1 thread", 1)] + [
+            ("default threads (%d)" % default_threads, default_threads)] * 2
+        variants = []
+        for label, n in settings:
+            c = compress_recipe(arr16, blosc2, n)
+            h = prediction_hash(c, hotkey)
+            variants.append({"setting": label, "hash": h,
+                             "compressed_bytes": len(c),
+                             "equals_header": h == out["header"]["prediction_hash"]})
+            log("hash recipe, %s: %s in %.1f s" % (
+                label, "match" if variants[-1]["equals_header"] else "no match",
+                time.monotonic() - t2))
+            if variants[-1]["equals_header"]:
+                break
         del arr16
-        out["recomputed_hash"] = prediction_hash(compressed, hotkey)
-        out["recipe"] = {"compressed_bytes": len(compressed),
+        hit = [v for v in variants if v["equals_header"]]
+        out["recomputed_hash"] = (hit or variants)[0]["hash"]
+        out["recipe"] = {"variants": variants,
                          "blosc2": blosc2.__version__,
                          "numpy": np.__version__, "h5py": h5py.__version__}
-        log("hash recipe done in %.1f s" % (time.monotonic() - t2))
 
     # units: the file carries no units attribute; infer from the values
     med = float(np.nanmedian(pts))
@@ -866,6 +885,9 @@ def process_run(run, places, work, revision, data_dir, log=log):
         "recomputed_hash": zf["recomputed_hash"],
         "recomputed_equals_header":
             zf["recomputed_hash"] == zf["header"]["prediction_hash"],
+        "recomputed_hash_setting": next(
+            (v["setting"] for v in zf["recipe"]["variants"]
+             if v["hash"] == zf["recomputed_hash"]), None),
         "hash_evidence": {"float16_sha256": zf["float16_sha256"],
                           **zf["recipe"],
                           "recipe": "sha256(blosc2(float16 bytes, typesize 2, "

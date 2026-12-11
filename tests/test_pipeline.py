@@ -369,6 +369,7 @@ class ZeusFileTests(unittest.TestCase):
         self.assertEqual(out["header"]["block_hash_committed_at"], 9634213)
         self.assertIn("K", out["units_inferred"])
         # the recipe, computed independently of read_zeus_file
+        blosc2.set_nthreads(1)
         comp = blosc2.compress(grid.astype(np.float16).tobytes(), typesize=2,
                                clevel=9, filter=blosc2.Filter.BITSHUFFLE,
                                codec=blosc2.Codec.ZSTD)
@@ -408,25 +409,25 @@ class ZeusFileTests(unittest.TestCase):
                 pl.read_zeus_file(path, places, pl.parse_run("2026120406"),
                                   log=lambda m: None, steps=self.steps)
 
-    def test_big_compression_is_deterministic(self):
+    def test_big_compression_one_thread_is_deterministic(self):
+        # Several threads are not: block order in the output can vary
+        # (seen on the Actions runner). Every variant must still decompress
+        # to the same data.
         with tempfile.TemporaryDirectory() as d:
             grid = self.make(os.path.join(d, "z.nc"))
         arr16 = grid.astype(np.float16)
-        digs = []
-        for n in (1, 2, 4, 4, 1):
-            blosc2.set_nthreads(n)
-            c = pl.compress_recipe(arr16, blosc2)
-            digs.append((n, len(c), hashlib.sha256(c).hexdigest()[:16]))
-        self.assertEqual(len({x[1:] for x in digs}), 1, digs)
+        raw = arr16.tobytes()
+        ones = [hashlib.sha256(pl.compress_recipe(arr16, blosc2, 1)).hexdigest()
+                for _ in range(2)]
+        self.assertEqual(ones[0], ones[1])
+        for n in (2, 4):
+            c = pl.compress_recipe(arr16, blosc2, n)
+            self.assertEqual(blosc2.decompress(c), raw)
 
-    def test_compression_is_thread_independent(self):
+    def test_small_roundtrip(self):
         arr = (np.random.RandomState(1).randn(200000) * 10 + 280).astype(
             np.float16)
-        blosc2.set_nthreads(1)
-        a = pl.compress_recipe(arr, blosc2)
-        blosc2.set_nthreads(4)
-        b = pl.compress_recipe(arr, blosc2)
-        self.assertEqual(a, b)
+        a = pl.compress_recipe(arr, blosc2, 1)
         back = np.frombuffer(blosc2.decompress(a), dtype=np.float16)
         self.assertTrue(np.array_equal(back, arr))
 
