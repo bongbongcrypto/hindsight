@@ -16,7 +16,15 @@
 <header class="mast">
   <div class="mast-bar"><b>Hindsight</b><span>SN18 Zeus, 2 m temperature, observation log</span></div>
   <h1>How Zeus temperature forecasts held up at one place</h1>
-  <p class="lede">Pick a place to see how Bittensor subnet 18 (Zeus) 2 m temperature forecasts compared with the weather observed afterwards and with the free ECMWF IFS forecast, by lead day. Each run also lists what its miner committed on chain.</p>
+  <div class="verdict" id="verdict" aria-live="polite"><p>Loading the verdict from the JSON files.</p></div>
+  <div class="sampler" role="group" aria-labelledby="sample-l">
+    <span id="sample-l">Sample</span>
+    <button type="button" data-sample="all" aria-pressed="true">All scored runs</button>
+    <button type="button" data-sample="recent" aria-pressed="false">Recent set</button>
+    <button type="button" data-sample="seasonal" aria-pressed="false">Seasonal set</button>
+  </div>
+  <p class="small" id="sample-note"></p>
+  <p class="lede">Pick a place to see how Bittensor subnet 18 (Zeus) 2 m temperature forecasts compared with the weather observed afterwards (ERA5) and with the free ECMWF IFS forecast, by lead day. Each run also lists what its miner committed on chain.</p>
   <p class="status" id="status" role="status">Loading data files.</p>
   <p class="now" id="now"></p>
   <noscript><p class="err">This page draws its tables and charts with JavaScript from the JSON files in the data folder. The same files are in the repository.</p></noscript>
@@ -35,37 +43,42 @@
     </div>
     <div class="map-wrap">
       <div id="map"></div>
+      <ul class="legend map-legend" id="map-legend"></ul>
+      <p class="small" id="map-note"></p>
+      <details id="map-text"><summary>The same result as text, by place</summary><div id="map-text-body"></div></details>
       <p class="small">Equirectangular map, no tiles. Rules every 30 degrees of latitude and longitude. Each dot is a link to that place; the same places are listed in the picker, which is the keyboard route.</p>
     </div>
   </div>
 </section>
 
 <section id="panel" aria-labelledby="h-panel" tabindex="-1">
-  <div id="place-panel"></div>
+  <div id="place-panel"><p class="small">Loading the place data.</p></div>
 </section>
 
 <section id="overview" aria-labelledby="h-over">
   <h2 id="h-over">All places side by side</h2>
-  <p>Mean absolute error against ERA5 for one lead day, every place. Sort by a column with its heading button. A positive gap means Zeus was closer to ERA5 than IFS.</p>
+  <p>Mean absolute error against ERA5 for one lead day, every place, one table per set of runs (the sets are never pooled). Sort by a column with its heading button. A positive gap means Zeus was closer to ERA5 than IFS; the interval after each gap is the 90% bootstrap interval, and a gap whose interval includes 0 is not a result.</p>
   <div class="row-tools">
     <div><label for="over-day">Lead day</label><select id="over-day"></select></div>
   </div>
-  <div id="over-table"></div>
+  <div id="over-table"><p class="small">Loading the place tables.</p></div>
 </section>
 
 <section id="limits" aria-labelledby="h-limits">
   <h2 id="h-limits">What this shows and what it does not</h2>
-  <div id="limits-body"></div>
+  <details id="limits-details" class="limits"><summary id="limits-sum">Loading the limits.</summary>
+  <div id="limits-body"></div></details>
 </section>
 
 <section id="method" aria-labelledby="h-method">
   <h2 id="h-method">Method in short</h2>
   <ol id="method-body">
-    <li>The Zeus runs of the public dataset on Hugging Face read so far (the newest at the time of scoring) are read one file at a time. Four runs are made a day and each is published about seven days later.</li>
+    <li>Two sets of Zeus runs from the public dataset on Hugging Face are scored and never pooled. The recent set is the newest runs (four a day, each published about seven days later); the seasonal set is the 00 UTC run of every seventh day from June to November, which reaches lead day 15. Runs are read one file at a time.</li>
     <li>For each of the 42 places the value at the nearest 0.25 degree grid point is taken from the file. Latitude, longitude and time come from the file; a run whose orientation test fails is rejected.</li>
     <li>The observed value is ERA5 2 m temperature at the same grid point from the Open-Meteo archive API, without elevation downscaling. The baseline is the ECMWF IFS 0.25 degree run with the same nominal start time, from the Open-Meteo single-runs API, at the same grid point.</li>
-    <li>All times are UTC. A forecast is valid at model start plus lead hour. An hour is scored only when Zeus, IFS and ERA5 all have a value. Lead day 1 is lead hours 0 to 23, lead day 2 is 24 to 47, and so on.</li>
-    <li>The error is the mean of the absolute hourly errors, pooled over hours. The debiased error removes one constant per place and model, the mean signed error over lead hours 0 to 5. That estimate is in sample and removes only a constant.</li>
+    <li>All times are UTC. A forecast is valid at model start plus lead hour. An hour is scored only when Zeus, IFS and ERA5 all have a value. Lead day 1 is lead hours 0 to 23, lead day 2 is 24 to 47, and so on. A lead day is listed when at least 3 runs reach it.</li>
+    <li>The error is the mean of the absolute hourly errors, pooled over hours. The debiased error removes an offset that is estimated from the lead hours 0 to 5 of all the other runs of the same set, per place and model, never from the run being scored (leave one run out). The offset is a constant, or in the recent set a function of the valid hour of day, which gives IFS the credit it earns where its error follows the sun. The seasonal set has 00 UTC runs only, so its offset is a constant fitted on valid hours 0 to 5 UTC.</li>
+    <li>Each interval is a 90% percentile bootstrap over whole runs (1000 resamples, fixed seed). Runs six hours apart share weather, so the intervals are narrower than they would be for independent runs. A gap whose interval includes 0 is called undecided.</li>
     <li>The commitment of each run's miner is read from the chain at the block named in the file header and compared with the hash in that header.</li>
   </ol>
   <p>Full method, units and limits: <a href="data/README.md">data/README.md</a>. Everything on this page is computed in the browser from JSON files such as <a href="data/summary.json">summary.json</a> and <a href="data/runs.json">runs.json</a> in the data folder.</p>

@@ -57,7 +57,7 @@ Spacing scale: 4, 8, 12, 16, 24, 40, 64 px. Page column max 1080 px, side paddin
 
 ## Components
 
-- Place picker: a search input, a list of place buttons grouped by region, and an equirectangular map of dots with 30 degree latitude and longitude rules. No tiles, no coastlines. The selected place is a filled ink dot with its name written next to it.
+- Place picker: a search input, a list of place buttons grouped by region, and an equirectangular map of dots with 30 degree latitude and longitude rules. No tiles, no coastlines. Dots carry the lead-day-1 result: accent circle (Zeus closer), grey diamond (IFS closer, a different shape so colour is not the only cue), hollow circle (interval includes 0). The selected place has a ring and its name next to it.
 - Tables: scroll inside a labelled region (`role="region"`, keyboard focusable) when wider than the screen; the run ledger turns into stacked rows below 640 px.
 - Charts: inline SVG with `role="img"` and a generated summary sentence, plus a data table in a `details` element.
 - Zeus and IFS figures share one cell ("Zeus / IFS") so the debiased partner of a raw figure is never off screen at 390 px.
@@ -72,3 +72,10 @@ Breakpoints: 640 px and 960 px. At 390 px nothing may widen the page: wide table
 ## Not allowed
 
 Icon-title-text card triplets, a row of large stat cards, gradients, purple, glass or blurred shapes, dot or grid backgrounds, emoji, checkmark lists, testimonials, "not X but Y" copy, hero slogans, pill-shaped everything.
+
+## Round 2 additions
+
+- Verdict: a one-sentence result per set between two thin ink rules at the top, in the serif body face, with a mono line under it for the rule of the gap and a disclosure for the other offset choices.
+- Sample selector: three text buttons, the pressed one an ink fill (the existing pressed state).
+- Scored window: the part of the hourly chart that has ERA5 is a `--band` tint with a plain label; the unscored part is untinted and labelled.
+- The limits sit in a `details` whose summary is the one-sentence version.

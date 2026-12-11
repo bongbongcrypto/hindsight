@@ -12,6 +12,35 @@ overview of all places, the commitment witness and the sources. Every number
 is computed in the browser from the JSON files in `data/`; there are no
 libraries and no build step. The visual rules are in `DESIGN.md`.
 
+What the page shows (all numbers computed from the JSON):
+
+- A verdict at the top: for each set of runs, the lead-day-1 error of Zeus and
+  IFS after removing each model's offset out of sample, their gap with its 90%
+  bootstrap interval, and how many of the 42 places each model is closer at,
+  with places whose interval includes 0 counted as undecided. Each place panel
+  starts with the same kind of sentence.
+- A sample selector: all scored runs (default), the recent set, or the
+  seasonal set. The two sets are never pooled; "all" shows them one after the
+  other, each with its own run count, offsets and intervals.
+- Map dots coloured by the lead-day-1 result (accent circle: Zeus closer; grey
+  diamond: IFS closer; hollow circle: interval includes 0). With "all", a dot
+  is filled only when both sets agree and neither interval includes 0. A text
+  list of the same result sits under the map.
+- Lead-day tables for every lead day reached by at least 3 runs (up to 15),
+  with the debiased gap and its interval, raw and debiased MAE, and "Zeus
+  closer" shares stated with their hours. The debiased view is the hour-of-day
+  offset for the recent set and a constant offset for the seasonal set (the
+  hour-of-day variant needs runs at all hours). Lead hour 0 is a raw figure per
+  place; it has no out-of-sample offset or interval at place level.
+- The hourly chart shades the scored window (hours with ERA5) and says why
+  scoring stops before day 15: ERA5 reaches Open-Meteo about 5 to 6 days late.
+- The header states how many scored runs had their commitment read through a
+  subnet 19 snapshot and how many from the archive node (currently none from a
+  snapshot). The hash sentences are computed per set from `runs.json`: the
+  recompression reproduces the committed hash for the older seasonal runs and
+  not for the recent ones, so no single "0 of N" is claimed.
+- The limits are a disclosure whose summary states the three main limits.
+
 View it locally from the repository root:
 
 ```
@@ -19,7 +48,8 @@ python -m http.server 8871
 ```
 
 then open `http://127.0.0.1:8871/` (a place can be linked with
-`?place=sydney`, a run with `&run=2026120112`). Opening `index.html` as a file
+`?place=sydney`, a sample with `&sample=recent` or `&sample=seasonal`, a run
+with `&run=2026120112`). Opening `index.html` as a file
 does not work because the page loads the data with `fetch()`.
 
 ## Commitment witness

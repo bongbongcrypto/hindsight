@@ -4,18 +4,27 @@
   var esc = Charts.esc;
   var REGIONS = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania", "Antarctica"];
   var DEFAULT_PLACE = "london";
-  var D = {}; // loaded data
-  var S = { place: null, run: null, showAll: false, sortKey: "name", sortDir: 1, overDay: 1, query: "" };
+  var SETS = ["recent", "seasonal"];
+  var SETNAME = { recent: "Recent set", seasonal: "Seasonal set" };
+  var MAXDAY = 15;
+  var VAR = {
+    constant: { z: "zeus_mae_debiased_c", i: "ifs_mae_debiased_c", g: "gap_debiased_c", inc: "gap_debiased_includes_zero", name: "a constant offset" },
+    diurnal: { z: "zeus_mae_debiased_diurnal_c", i: "ifs_mae_debiased_diurnal_c", g: "gap_debiased_diurnal_c", inc: "gap_debiased_diurnal_includes_zero", name: "an offset that depends on the hour of day" }
+  };
+  var D = { sets: {}, obsIdx: {}, points: {}, observed: {}, ready: false }; // loaded data
+  var S = { place: null, run: null, sample: "all", showAll: false, sortKey: "name", sortDir: 1, overDay: 1, query: "" };
   var $ = function (id) { return document.getElementById(id); };
 
   function fmt(n, d) { if (n === null || n === undefined || !isFinite(n)) { return "n/a"; }
     d = d === undefined ? 2 : d; var k = Math.pow(10, d);
     return (Math.round((Math.abs(n) + 1e-9) * k) / k * (n < 0 ? -1 : 1)).toFixed(d); }
-  function sgn(n, d) { return (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n), d); }
+  function sgn(n, d) { if (n === null || n === undefined || !isFinite(n)) { return "n/a"; }
+    var t = fmt(Math.abs(n), d); return (n > 0 && +t !== 0 ? "+" : n < 0 && +t !== 0 ? "−" : "") + t; }
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
   function utc(s) { return s.slice(0, 16).replace("T", " ") + " UTC"; }
   function runLabel(r) { return r.slice(0, 4) + "-" + r.slice(4, 6) + "-" + r.slice(6, 8) + " " + r.slice(8, 10) + ":00 UTC"; }
-  function short(h) { return h.length > 12 ? h.slice(0, 6) + "…" + h.slice(-4) : h; }
-  function shortHash(h) { return h.slice(0, 8) + "…" + h.slice(-4); }
+  function runDate(r) { return r.slice(0, 4) + "-" + r.slice(4, 6) + "-" + r.slice(6, 8); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function getJSON(path) {
     return fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.json(); });
   }
@@ -23,89 +32,182 @@
     return fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) { throw new Error(path + " " + r.status); } return r.text(); });
   }
   function pair(z, i) { return '<span class="zeus">' + fmt(z) + "</span> / " + fmt(i); }
-  function dayLabel(lead_day, runs, hours, partial) {
-    return "Day " + lead_day + (partial ? " <small>(partial)</small>" : "") + "<small class=\"sub\">" + plural(runs, "run", "runs") + ", " + hours + " h</small>";
+  function ciText(ci) { return ci ? "[" + sgn(ci[0]) + ", " + sgn(ci[1]) + "]" : "n/a"; }
+  function ciPlain(ci) { return ci ? "[" + fmt(ci[0]) + ", " + fmt(ci[1]) + "]" : "n/a"; }
+  function active() { return S.sample === "all" ? SETS : [S.sample]; }
+  function setOf(run) { return D.runs[run].set === "seasonal" ? "seasonal" : "recent"; }
+  function setRange(k) { var ids = D.sets[k].runIds; return runDate(ids[0]) + " to " + runDate(ids[ids.length - 1]); }
+  function setTitle(k) { return SETNAME[k] + ", " + plural(D.sets[k].runIds.length, "run", "runs"); }
+  function activeRunIds() { var out = []; active().forEach(function (k) { out = out.concat(D.sets[k].runIds); }); return out; }
+
+  /* result class of a gap (IFS error minus Zeus error): zeus, ifs, unclear (interval includes 0) or null (no value) */
+  function classify(gap, ci, includes) {
+    if (gap === null || gap === undefined || !isFinite(gap)) { return null; }
+    if (!ci || includes) { return "unclear"; }
+    return gap > 0 ? "zeus" : "ifs";
   }
-  function defaultRun() {
-    var best = D.runIds[D.runIds.length - 1], bh = -1;
-    D.runIds.forEach(function (id) { var h = D.runs[id].scoring.scored_hours_max_over_places; if (h >= bh) { bh = h; best = id; } });
-    return best;
+  function rowStats(row, k) {
+    if (!row) { return null; }
+    var v = VAR[D.sets[k].variant], z = row[v.z], f = row[v.i], c = row.ci90 || null;
+    var gap = z === null || z === undefined || f === null || f === undefined ? null : f - z;
+    var ci = c ? c[v.g] : null, inc = c ? c[v.inc] : null;
+    return { z: z, i: f, gap: gap, ci: ci, cls: classify(gap, ci, inc), rawGap: row.ifs_mae_c - row.zeus_mae_c, rawCi: c ? c.gap_c : null, row: row };
   }
-  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function dayRow(k, place, day) {
+    var rows = D.sets[k].scores[place].by_lead_day;
+    for (var j = 0; j < rows.length; j++) { if (rows[j].lead_day === day) { return rows[j]; } }
+    return null;
+  }
+  function placeResult(k, place) { return rowStats(dayRow(k, place, 1), k); }
+  /* one status per place for the map and the text list */
+  function placeStatus(place) {
+    var act = active();
+    var r = act.map(function (k) { return k === "all" ? null : (placeResult(k, place) || {}).cls; });
+    if (act.length === 1) { return r[0] || "unclear"; }
+    return r[0] && r[0] === r[1] && r[0] !== "unclear" ? r[0] : "unclear";
+  }
+  function mapSets() { return S.sample === "all" ? SETS : [S.sample]; }
+  var STATUS_TEXT = { zeus: "Zeus closer", ifs: "IFS closer", unclear: "no result" };
 
   /* ---------- loading ---------- */
   function load() {
-    var base = Promise.all([
-      getJSON("data/places.json"), getJSON("data/summary.json"), getJSON("data/runs.json"),
+    return Promise.all([
+      getJSON("data/places.json"), getJSON("data/summary.json"), getJSON("data/summary-seasonal.json"), getJSON("data/runs.json"),
       getText("data/commitments/index.jsonl")
     ]).then(function (r) {
-      D.places = r[0].places; D.summary = r[1]; D.runs = r[2].runs;
-      D.runIds = D.summary.runs.slice();
-      D.snaps = r[3].split("\n").filter(Boolean).map(function (l) { return JSON.parse(l); });
+      D.places = r[0].places; D.runs = r[3].runs;
+      [r[1], r[2]].forEach(function (sm) {
+        var k = sm.set === "seasonal" ? "seasonal" : "recent";
+        D.sets[k] = { key: k, summary: sm, runIds: sm.runs.slice(), scores: {} };
+        var d1 = sm.by_lead_day[0];
+        D.sets[k].variant = d1[VAR.diurnal.z] !== null && d1[VAR.diurnal.z] !== undefined ? "diurnal" : "constant";
+      });
+      D.snaps = r[4].split("\n").filter(Boolean).map(function (l) { return JSON.parse(l); });
       D.byId = {}; D.places.forEach(function (p) { D.byId[p.id] = p; });
     });
-    return base.then(function () {
-      D.scores = {}; D.observed = {}; D.points = {};
-      var jobs = [];
-      D.places.forEach(function (p) {
-        jobs.push(getJSON("data/scores/" + p.id + ".json").then(function (j) { D.scores[p.id] = j; }));
-        jobs.push(getJSON("data/observed/" + p.id + ".json").then(function (j) { D.observed[p.id] = j; }));
-      });
-      D.runIds.forEach(function (id) { jobs.push(getJSON("data/points/" + id + ".json").then(function (j) { D.points[id] = j; })); });
-      return Promise.all(jobs);
+  }
+  function loadScores() {
+    var jobs = [];
+    SETS.forEach(function (k) {
+      var dir = k === "seasonal" ? "data/scores-seasonal/" : "data/scores/";
+      D.places.forEach(function (p) { jobs.push(getJSON(dir + p.id + ".json").then(function (j) { D.sets[k].scores[p.id] = j; })); });
     });
+    return Promise.all(jobs);
+  }
+  function loadRest() {
+    var jobs = [];
+    D.places.forEach(function (p) {
+      jobs.push(getJSON("data/observed/" + p.id + ".json").then(function (j) {
+        D.observed[p.id] = j; var ix = {}; j.times_utc.forEach(function (t, i) { ix[t] = i; }); D.obsIdx[p.id] = ix;
+      }));
+    });
+    SETS.forEach(function (k) {
+      D.sets[k].runIds.forEach(function (id) { jobs.push(getJSON("data/points/" + id + ".json").then(function (j) { D.points[id] = j; })); });
+    });
+    return Promise.all(jobs);
   }
 
   /* ---------- derived numbers ---------- */
   function eraEnd() {
     var best = "";
-    D.runIds.forEach(function (id) { var t = D.runs[id].scoring.last_observed_hour_utc; if (t > best) { best = t; } });
+    Object.keys(D.runs).forEach(function (id) { var t = D.runs[id].scoring.last_observed_hour_utc; if (t > best) { best = t; } });
     return best;
   }
   function obsAt(place, t16) {
-    var o = D.observed[place];
-    var i = o.times_utc.indexOf(t16);
-    return i < 0 ? null : o.temperature_2m[i];
+    var i = D.obsIdx[place][t16];
+    return i === undefined ? null : D.observed[place].temperature_2m[i];
   }
-  /* lead hour 0 for a place: error at the model start hour over every run with an observation */
-  function leadZero(place) {
-    var off = D.scores[place].offset_from_era5_early_c, z = 0, f = 0, zd = 0, fd = 0, n = 0, zc = 0, tie = 0;
-    D.runIds.forEach(function (id) {
+  /* lead hour 0 for a place and a set: raw error at the model start hour over every run with an observation */
+  function leadZero(place, k) {
+    var z = 0, f = 0, n = 0, zc = 0;
+    D.sets[k].runIds.forEach(function (id) {
       var pt = D.points[id], o = obsAt(place, pt.model_start_utc.slice(0, 16));
       var zv = pt.zeus[place][0], iv = pt.ifs[place][0];
       if (o === null || zv === null || iv === null) { return; }
       var ze = Math.abs(zv - o), ie = Math.abs(iv - o);
-      z += ze; f += ie; zd += Math.abs(zv - o - off.zeus); fd += Math.abs(iv - o - off.ifs); n++;
-      if (ze < ie) { zc++; } else if (ze === ie) { tie++; }
+      z += ze; f += ie; n++;
+      if (ze < ie) { zc++; }
     });
-    return n ? { runs: n, hours: n, zeus: z / n, ifs: f / n, zeusDeb: zd / n, ifsDeb: fd / n, zeusCloser: zc / n } : null;
+    return n ? { runs: n, hours: n, zeus: z / n, ifs: f / n, zeusCloser: zc / n } : null;
   }
-  /* mean over the common run set, by lead day */
-  function commonSet(place) {
-    var set = {}; D.summary.common_run_set.runs.forEach(function (r) { set[r] = true; });
+  /* mean over the common run set of a set, by lead day, with the main debiased variant of that set */
+  function commonSet(place, k) {
+    var s = D.sets[k], cs = s.summary.common_run_set, v = VAR[s.variant], set = {};
+    cs.runs.forEach(function (r) { set[r] = true; });
     var by = {};
-    D.scores[place].runs.forEach(function (r) {
+    D.sets[k].scores[place].runs.forEach(function (r) {
       if (!set[r.run]) { return; }
       r.lead_days.forEach(function (d) {
-        var b = by[d.lead_day] || (by[d.lead_day] = { hours: 0, z: 0, i: 0, zd: 0, id: 0 });
+        var b = by[d.lead_day] || (by[d.lead_day] = { hours: 0, z: 0, i: 0, dh: 0, zd: 0, id: 0 });
         b.hours += d.hours; b.z += d.hours * d.zeus_mae_c; b.i += d.hours * d.ifs_mae_c;
-        b.zd += d.hours * d.zeus_mae_debiased_c; b.id += d.hours * d.ifs_mae_debiased_c;
+        if (d[v.z] !== null && d[v.z] !== undefined && d[v.i] !== null && d[v.i] !== undefined) { b.dh += d.hours; b.zd += d.hours * d[v.z]; b.id += d.hours * d[v.i]; }
       });
     });
     var out = [];
-    for (var k = 1; k <= D.summary.common_run_set.through_lead_day; k++) {
-      var b = by[k];
-      if (b && b.hours) { out.push({ day: k, hours: b.hours, zeus: b.z / b.hours, ifs: b.i / b.hours, zeusDeb: b.zd / b.hours, ifsDeb: b.id / b.hours }); }
+    for (var j = 1; j <= Math.min(MAXDAY, cs.through_lead_day); j++) {
+      var b = by[j];
+      if (b && b.hours) { out.push({ day: j, hours: b.hours, zeus: b.z / b.hours, ifs: b.i / b.hours, zeusDeb: b.dh ? b.zd / b.dh : null, ifsDeb: b.dh ? b.id / b.dh : null }); }
     }
     return out;
   }
+  /* reproduction of the committed hash from the published values, from runs.json */
+  function hashFacts(ids) {
+    var rep = [], not = [], chain = 0, src = {};
+    ids.forEach(function (id) {
+      var r = D.runs[id];
+      (r.recomputed_equals_header ? rep : not).push(id);
+      if (r.commitment.status === "header_matches_chain") { chain++; }
+      src[r.commitment.source] = (src[r.commitment.source] || 0) + 1;
+    });
+    rep.sort(); not.sort();
+    return { n: ids.length, rep: rep, not: not, chain: chain, src: src };
+  }
+  function snapshotRuns() {
+    var ids = Object.keys(D.runs), n = 0;
+    ids.forEach(function (id) { if (D.runs[id].commitment.source.indexOf("SN19") === 0) { n++; } });
+    return { used: n, total: ids.length };
+  }
 
   /* ---------- masthead ---------- */
+  function verdictSet(k) {
+    var s = D.sets[k], r = s.summary.by_lead_day[0], st = rowStats(r, k), v = VAR[s.variant], c = r.ci90, n = D.places.length;
+    var cnt = { zeus: 0, ifs: 0, unclear: 0 };
+    D.places.forEach(function (p) { var q = placeResult(k, p.id); cnt[q && q.cls ? q.cls : "unclear"]++; });
+    var lead = st.cls === "zeus" ? "Zeus is closer to ERA5 than IFS by " + fmt(st.gap) + " \u00b0C" : st.cls === "ifs" ? "IFS is closer to ERA5 than Zeus by " + fmt(-st.gap) + " \u00b0C" : "Zeus and IFS are not separated (gap " + sgn(st.gap) + " \u00b0C)";
+    var h = "<p><strong>" + esc(SETNAME[k]) + " (" + plural(s.runIds.length, "run", "runs") + ", " + setRange(k) + "):</strong> at lead day 1 " + lead + ", 90% interval " + ciText(st.ci) + " (" +
+      '<span class="zeus">Zeus ' + fmt(st.z) + "</span> against IFS " + fmt(st.i) + " \u00b0C, " + v.name + " removed from each model using the other runs only). Zeus is closer at " + cnt.zeus + " of " + n + " places, IFS at " + cnt.ifs + ", and " + cnt.unclear + " are undecided (interval includes 0).</p>";
+    var bits = ["no offset removed " + sgn(st.rawGap) + " " + ciText(st.rawCi)];
+    if (s.variant === "diurnal") { bits.push("a constant offset " + sgn(r.ifs_mae_debiased_c - r.zeus_mae_debiased_c) + " " + ciText(c.gap_debiased_c)); }
+    var l0 = s.summary.lead_hour_0, l0g = l0.ifs_mae_c - l0.zeus_mae_c;
+    return { main: h, sub: "<li><strong>" + esc(SETNAME[k]) + ":</strong> gap with " + bits.join("; ") + ". At lead hour 0, before any forecasting, the raw gap is already " + sgn(l0g) + " " + ciText(l0.ci90.gap_c) + ".</li>" };
+  }
+  function renderVerdict() {
+    var parts = active().map(verdictSet);
+    var h = parts.map(function (x) { return x.main; }).join("");
+    h += '<p class="vnote">Gap = IFS error minus Zeus error. ERA5 is the truth here and Zeus is trained on ERA5, which favours Zeus. The two sets are never pooled.</p>';
+    h += '<details class="vdet"><summary>Gap under other offset choices, and at lead hour 0</summary><ul>' + parts.map(function (x) { return x.sub; }).join("") + '</ul><p class="small">The intervals resample whole runs as if independent, but runs six hours apart share weather, so they are narrower than they should be.</p></details>';
+    $("verdict").innerHTML = h;
+  }
+  function renderSampler() {
+    var all = D.sets.recent.runIds.length + D.sets.seasonal.runIds.length;
+    var labels = { all: "All scored runs (" + all + ")", recent: "Recent set (" + D.sets.recent.runIds.length + ")", seasonal: "Seasonal set (" + D.sets.seasonal.runIds.length + ")" };
+    Array.prototype.forEach.call(document.querySelectorAll(".sampler button"), function (b) {
+      var key = b.getAttribute("data-sample"); b.textContent = labels[key]; b.setAttribute("aria-pressed", key === S.sample ? "true" : "false");
+    });
+    var d = { recent: "the newest runs, four a day, " + setRange("recent"), seasonal: "the 00 UTC run of every seventh day, " + setRange("seasonal") + ", reaching lead day 15" };
+    $("sample-note").textContent = "Recent set: " + d.recent + ". Seasonal set: " + d.seasonal + ". Each set has its own offsets and intervals, so all scored runs means the two sets one after the other, never pooled.";
+  }
   function renderStatus() {
-    var ids = D.runIds;
-    $("status").textContent = "Forecasts from subnet 18 (Zeus); commitments read through the subnet 19 RPC and the archive node. " + plural(ids.length, "run", "runs") + " scored on " + utc(D.summary.generated_at_utc) + ", model starts " + runLabel(ids[0]) + " to " + runLabel(ids[ids.length - 1]) +
-      ". ERA5 observations in the files end " + utc(eraEnd()) + ". Data are published about a week after each run.";
+    var sn = snapshotRuns(), due = firstDue();
+    var commit = sn.used === 0
+      ? "Commitments: all " + sn.total + " scored runs were read from the archive node; none was read through a subnet 19 snapshot yet (the first run a snapshot covers is expected from about " + due + ")."
+      : "Commitments: " + sn.used + " of " + sn.total + " scored runs were read through a subnet 19 snapshot, " + (sn.total - sn.used) + " from the archive node.";
+    $("status").textContent = plural(sn.total, "run", "runs") + " scored in two sets on " + utc(D.sets.recent.summary.generated_at_utc) + ". ERA5 observations in the files end " + utc(eraEnd()) + ". " + commit + " Data are published about a week after each run.";
     $("place-count").textContent = D.places.length + " preset places";
+  }
+  function firstDue() {
+    var f = D.snaps[0];
+    return new Date(Date.parse(f.time.slice(0, 16) + "Z") + 7 * 86400000).toISOString().slice(0, 10);
   }
 
   /* ---------- picker and map ---------- */
@@ -128,6 +230,10 @@
     $("place-groups").innerHTML = n ? html : '<p class="no-match">No place matches this search.</p>';
     $("q-count").textContent = plural(n, "place", "places") + " listed";
   }
+  function dotShape(cls, x, y) {
+    if (cls === "ifs") { return '<rect class="dot i" x="' + (x - 3.5).toFixed(1) + '" y="' + (y - 3.5).toFixed(1) + '" width="7" height="7" transform="rotate(45 ' + x + " " + y + ')"/>'; }
+    return '<circle class="dot ' + (cls === "zeus" ? "z" : "u") + '" cx="' + x + '" cy="' + y + '" r="3.8"/>';
+  }
   function renderMap() {
     var el = $("map"), W = Math.max(280, Math.floor(el.clientWidth || 600)), H = Math.round(W / 2);
     var L = 22, T = 6, R = 6, B = 16;
@@ -144,68 +250,104 @@
     g += '<rect class="frame" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/>';
     var sel = "";
     D.places.forEach(function (p) {
-      var x = X(p.longitude).toFixed(1), y = Y(p.latitude).toFixed(1), cur = p.id === S.place;
-      g += '<a href="?place=' + p.id + '" data-place="' + p.id + '" tabindex="-1" aria-label="' + esc(placeLabel(p)) + '"' + (cur ? ' aria-current="true"' : "") + '><title>' + esc(placeLabel(p)) +
-        '</title><circle class="hit" cx="' + x + '" cy="' + y + '" r="10"/><circle class="dot" cx="' + x + '" cy="' + y + '" r="' + (cur ? 5 : 3.5) + '"/></a>';
+      var x = +X(p.longitude).toFixed(1), y = +Y(p.latitude).toFixed(1), cur = p.id === S.place, st = placeStatus(p.id);
+      g += '<a href="?place=' + p.id + '" data-place="' + p.id + '" tabindex="-1" aria-label="' + esc(placeLabel(p) + ": " + STATUS_TEXT[st]) + '"' + (cur ? ' aria-current="true"' : "") + '><title>' + esc(placeLabel(p) + ": " + STATUS_TEXT[st]) +
+        '</title><circle class="hit" cx="' + x + '" cy="' + y + '" r="10"/>' + (cur ? '<circle class="ring" cx="' + x + '" cy="' + y + '" r="8"/>' : "") + dotShape(st, x, y) + "</a>";
       if (cur) {
-        var right = +x < W - 90;
-        sel = '<text class="lbl" x="' + (right ? +x + 9 : +x - 9) + '" y="' + (+y + 4) + '" text-anchor="' + (right ? "start" : "end") + '">' + esc(p.name) + "</text>";
+        var right = x < W - 90;
+        sel = '<text class="lbl" x="' + (right ? x + 11 : x - 11) + '" y="' + (y + 4) + '" text-anchor="' + (right ? "start" : "end") + '">' + esc(p.name) + "</text>";
       }
     });
-    el.innerHTML = '<svg class="map" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="group" aria-label="Map of the preset places">' + g + sel + "</svg>";
+    el.innerHTML = '<svg class="map" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="group" aria-label="Map of the preset places, each dot coloured by the lead day 1 result">' + g + sel + "</svg>";
+  }
+  function renderMapLegend() {
+    var sw = function (inner) { return '<svg class="chart" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">' + inner + "</svg>"; };
+    var multi = S.sample === "all";
+    var items = [
+      [sw('<circle class="dot z" cx="6" cy="6" r="4"/>'), "Zeus closer" + (multi ? " in both sets" : "")],
+      [sw('<rect class="dot i" x="2.5" y="2.5" width="7" height="7" transform="rotate(45 6 6)"/>'), "IFS closer" + (multi ? " in both sets" : "")],
+      [sw('<circle class="dot u" cx="6" cy="6" r="4"/>'), multi ? "no result: the interval includes 0 in a set, or the sets differ" : "no result: the 90% interval includes 0"]
+    ];
+    $("map-legend").innerHTML = items.map(function (it) { return "<li>" + it[0] + "<span>" + esc(it[1]) + "</span></li>"; }).join("");
+    var k0 = mapSets()[0], extra = "";
+    $("map-note").textContent = "Dot colour: lead day 1 gap after removing each model's offset out of sample (" + (multi ? "the recent set uses an hour-of-day offset, the seasonal set a constant" : VAR[D.sets[k0].variant].name) + "), IFS error minus Zeus error. Accent circle: Zeus closer. Grey diamond: IFS closer. Hollow circle: no result.";
+    var groups = { zeus: [], ifs: [], unclear: [] };
+    D.places.forEach(function (p) { groups[placeStatus(p.id)].push(p.name); });
+    $("map-text-body").innerHTML = ["zeus", "ifs", "unclear"].map(function (c) {
+      return "<p><strong>" + esc(STATUS_TEXT[c]) + " (" + groups[c].length + ")</strong>: " + (groups[c].length ? esc(groups[c].join(", ")) : "none") + ".</p>";
+    }).join("") + extra;
   }
 
   /* ---------- place panel ---------- */
-  function rowsFor(place) {
-    var sc = D.scores[place];
-    return sc.by_lead_day.filter(function (r) { return S.showAll || r.shown_by_default; });
+  function rowsFor(place, k) {
+    var rows = D.sets[k].scores[place].by_lead_day, min = D.sets[k].summary.min_runs_shown_by_default || 3;
+    return rows.filter(function (r) { return r.lead_day <= MAXDAY && (S.showAll || r.runs >= min); });
   }
-  function leadTable(place, lz) {
-    var sc = D.scores[place], rows = rowsFor(place), hidden = sc.by_lead_day.filter(function (r) { return !r.shown_by_default; }).length;
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Error by lead day, scrollable table"><table class="pairs"><caption>Mean absolute error against ERA5 in degrees Celsius, Zeus and IFS side by side. Debiased: the constant offset of each model over lead hours 0 to 5 removed.</caption><thead><tr>' +
-      '<th class="l" scope="col">Lead</th><th scope="col">MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th>' +
-      '<th scope="col">Debiased MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th><th scope="col">Hours Zeus closer</th></tr></thead><tbody>';
+  function hiddenCount(place, k) {
+    var min = D.sets[k].summary.min_runs_shown_by_default || 3;
+    return D.sets[k].scores[place].by_lead_day.filter(function (r) { return r.lead_day <= MAXDAY && r.runs < min; }).length;
+  }
+  function gapCell(st) {
+    if (!st || st.gap === null) { return "n/a"; }
+    return sgn(st.gap) + '<small class="sub">' + (st.ci ? ciText(st.ci) : "no interval, under 3 runs") + (st.cls === "unclear" && st.ci ? "<br>includes 0" : "") + "</small>";
+  }
+  function closerCell(share, hours) {
+    return Math.round(share * 100) + '%<small class="sub">of ' + num(hours) + " h</small>";
+  }
+  function placeVerdict(place, k) {
+    var st = placeResult(k, place), s = D.sets[k], v = VAR[s.variant];
+    if (!st) { return ""; }
+    var r = st.row, p = D.byId[place];
+    var verdict = st.cls === "zeus" ? "Zeus is closer, and the interval excludes 0." : st.cls === "ifs" ? "IFS is closer, and the interval excludes 0." : st.ci ? "The interval includes 0, so these runs do not show which model is closer here." : "There are too few runs for an interval.";
+    return "<p class=\"verdict-line\"><strong>" + esc(SETNAME[k]) + ", " + plural(s.runIds.length, "run", "runs") + ".</strong> " + esc(p.name) + " at lead day 1 (" + num(r.hours) + " h), with " + v.name + " removed from each model out of sample: " +
+      '<span class="zeus">Zeus ' + fmt(st.z) + "</span> °C, IFS " + fmt(st.i) + " °C, gap " + sgn(st.gap) + " " + ciText(st.ci) + " °C (IFS minus Zeus). " + verdict + "</p>";
+  }
+  function leadTable(place, k, lz) {
+    var s = D.sets[k], v = VAR[s.variant], rows = rowsFor(place, k), hidden = hiddenCount(place, k);
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Error by lead day, ' + esc(SETNAME[k]) + ', scrollable table"><table class="pairs"><caption>' + esc(setTitle(k)) + ". Mean absolute error against ERA5 in degrees Celsius, Zeus and IFS side by side. Debiased: " + v.name + " of each model removed, estimated from the other runs of the set. The gap is IFS minus Zeus, with its 90% interval.</caption><thead><tr>" +
+      '<th class="l" scope="col">Lead</th><th scope="col">Debiased gap (°C)<span class="sub">90% interval</span></th><th scope="col">Debiased MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th>' +
+      '<th scope="col">MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th><th scope="col">Zeus closer<span class="sub">share of hours</span></th></tr></thead><tbody>';
     if (lz) {
-      h += '<tr class="h0"><th scope="row">Lead hour 0<small class="sub">' + plural(lz.runs, "run", "runs") + ", " + lz.hours + " h</small></th><td>" + pair(lz.zeus, lz.ifs) + "</td><td>" + pair(lz.zeusDeb, lz.ifsDeb) + "</td><td>" + Math.round(lz.zeusCloser * 100) + "%</td></tr>";
+      h += '<tr class="h0"><th scope="row">Lead hour 0<small class="sub">' + plural(lz.runs, "run", "runs") + "</small></th><td class=\"muted\">n/a</td><td class=\"muted\">n/a</td><td>" + pair(lz.zeus, lz.ifs) + "</td><td>" + closerCell(lz.zeusCloser, lz.hours) + "</td></tr>";
     }
     rows.forEach(function (r) {
-      h += '<tr><th scope="row">' + dayLabel(r.lead_day, r.runs, r.hours, !r.complete_days) + "</th><td>" + pair(r.zeus_mae_c, r.ifs_mae_c) + "</td><td>" + pair(r.zeus_mae_debiased_c, r.ifs_mae_debiased_c) + "</td><td>" + Math.round(r.zeus_closer_share * 100) + "%</td></tr>";
+      var st = rowStats(r, k), ln = r.complete_days ? "" : " <small>(partial)</small>";
+      h += '<tr><th scope="row">Day ' + r.lead_day + ln + '<small class="sub">' + plural(r.runs, "run", "runs") + ", " + num(r.hours) + " h</small></th><td>" + gapCell(st) + "</td><td>" + (st.z === null ? "n/a" : pair(st.z, st.i)) + "</td><td>" + pair(r.zeus_mae_c, r.ifs_mae_c) + "</td><td>" + closerCell(r.zeus_closer_share, r.hours) + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    h += '<p class="table-note">"Partial" means some hours of that lead day have no ERA5 value yet. Each row pools the runs that reach it, so rows rest on different runs and different weather; the table below uses the same runs for every day.</p>';
+    h += '<p class="table-note">"Partial" means some hours of that lead day have no ERA5 value yet. Lead hour 0 is one hour per run, so its percentage rests on only ' + (lz ? lz.hours : 0) + " hours and has no out-of-sample offset or interval at place level (the all-place lead-hour-0 numbers are at the top). Each row pools the runs that reach it, so rows rest on different runs and different weather; the next table uses the same runs for every day. Lead days with at least " + (s.summary.min_runs_shown_by_default || 3) + " runs are listed, up to lead day " + MAXDAY + ".</p>";
     if (hidden || S.showAll) {
-      h += '<p><button type="button" id="toggle-rows">' + (S.showAll ? "Hide" : "Show") + " lead days with fewer than " + D.summary.min_runs_shown_by_default + " runs</button></p>";
+      h += '<p><button type="button" data-toggle-rows="' + k + '">' + (S.showAll ? "Hide" : "Show") + " lead days with fewer than " + (s.summary.min_runs_shown_by_default || 3) + " runs</button></p>";
     }
     return h;
   }
-  function leadChart(place, lz, width) {
-    var rows = rowsFor(place), z = [], f = [], z0 = [], f0 = [], ticks = [];
-    if (lz) { z0.push([0, lz.zeus]); f0.push([0, lz.ifs]); ticks.push({ v: 0, l1: "h0", l2: plural(lz.runs, "run", "runs") }); }
+  function leadChart(place, k, lz, width) {
+    var rows = rowsFor(place, k), z = [], f = [], z0 = [], f0 = [], ticks = [], many = rows.length > 8;
+    if (lz) { z0.push([0, lz.zeus]); f0.push([0, lz.ifs]); ticks.push({ v: 0, l1: "h0", l2: many ? "" : plural(lz.runs, "run", "runs") }); }
     rows.forEach(function (r) {
       z.push([r.lead_day, r.zeus_mae_c]); f.push([r.lead_day, r.ifs_mae_c]);
-      ticks.push({ v: r.lead_day, l1: "day " + r.lead_day, l2: plural(r.runs, "run", "runs") });
+      if (!many || r.lead_day % 2 === 1) { ticks.push({ v: r.lead_day, l1: many ? "d" + r.lead_day : "day " + r.lead_day, l2: many ? "" : plural(r.runs, "run", "runs") }); }
     });
     var last = rows.length ? rows[rows.length - 1].lead_day : 1;
     var parts = rows.map(function (r) { return "Day " + r.lead_day + ": Zeus " + fmt(r.zeus_mae_c) + ", IFS " + fmt(r.ifs_mae_c); });
-    var label = "Mean absolute error in degrees Celsius by lead. " + (lz ? "Lead hour 0: Zeus " + fmt(lz.zeus) + ", IFS " + fmt(lz.ifs) + ". " : "") + parts.join("; ") + ". Lead hour 0 is a single hour and is drawn apart from the lead-day line.";
-    var c = Charts.lineChart({ width: width, height: 260, twoLine: true, xDomain: [-0.4, last + 0.4], yZero: true, xTicks: ticks,
-      series: [{ cls: "ifs", pts: f, markers: true }, { cls: "zeus", pts: z, markers: true }, { cls: "ifs", pts: f0, markers: true, noline: true }, { cls: "zeus", pts: z0, markers: true, noline: true }], yUnit: "°C", label: label });
+    var label = esc(SETNAME[k]) + ", " + plural(D.sets[k].runIds.length, "run", "runs") + ". Mean absolute error in degrees Celsius by lead. " + (lz ? "Lead hour 0: Zeus " + fmt(lz.zeus) + ", IFS " + fmt(lz.ifs) + ". " : "") + parts.join("; ") + ". Lead hour 0 is a single hour and is drawn apart from the lead-day line.";
+    var c = Charts.lineChart({ width: width, height: 260, twoLine: !many, xDomain: [-0.4, last + 0.4], yZero: true, xTicks: ticks,
+      series: [{ cls: "ifs", pts: f, markers: !many }, { cls: "zeus", pts: z, markers: !many }, { cls: "ifs", pts: f0, markers: true, noline: true }, { cls: "zeus", pts: z0, markers: true, noline: true }], yUnit: "°C", label: label });
     return { html: c.svg, label: label };
   }
-  function commonTable(place) {
-    var rows = commonSet(place), cs = D.summary.common_run_set, nr = cs.runs.length;
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Same runs for every lead day, scrollable table"><table class="pairs"><caption>Same ' + nr + " runs for every lead day (" + runLabel(cs.runs[0]) + " to " + runLabel(cs.runs[nr - 1]) + "). MAE in degrees Celsius, Zeus and IFS side by side.</caption>" +
+  function commonTable(place, k) {
+    var s = D.sets[k], v = VAR[s.variant], rows = commonSet(place, k), cs = s.summary.common_run_set, nr = cs.runs.length;
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Same runs for every lead day, ' + esc(SETNAME[k]) + ', scrollable table"><table class="pairs"><caption>' + esc(SETNAME[k]) + ": the same " + nr + " runs for every lead day (" + runLabel(cs.runs[0]) + " to " + runLabel(cs.runs[nr - 1]) + "). MAE in degrees Celsius, Zeus and IFS side by side; debiased with " + v.name + ", out of sample. No interval at place level for this table.</caption>" +
       '<thead><tr><th class="l" scope="col">Lead</th><th scope="col">MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th><th scope="col">Debiased MAE (°C)<span class="sub"><span class="zeus">Zeus</span> / IFS</span></th></tr></thead><tbody>';
     rows.forEach(function (r) {
-      h += '<tr><th scope="row">Day ' + r.day + (r.hours < 24 * nr ? " <small>(partial)</small>" : "") + '<small class="sub">' + r.hours + " h</small></th><td>" + pair(r.zeus, r.ifs) + "</td><td>" + pair(r.zeusDeb, r.ifsDeb) + "</td></tr>";
+      h += '<tr><th scope="row">Day ' + r.day + (r.hours < 24 * nr ? " <small>(partial)</small>" : "") + '<small class="sub">' + plural(nr, "run", "runs") + ", " + num(r.hours) + " h</small></th><td>" + pair(r.zeus, r.ifs) + "</td><td>" + (r.zeusDeb === null ? "n/a" : pair(r.zeusDeb, r.ifsDeb)) + "</td></tr>";
     });
     return h + "</tbody></table></div>";
   }
 
   /* hourly series for the chosen run */
   function hourly(place, run) {
-    var pt = D.points[run], start = Date.parse(pt.model_start_utc), o = D.observed[place], idx = {};
-    o.times_utc.forEach(function (t, i) { idx[t] = i; });
+    var pt = D.points[run], start = Date.parse(pt.model_start_utc), o = D.observed[place], idx = D.obsIdx[place];
     var out = [], lastObs = -1;
     for (var h = 0; h < pt.zeus[place].length; h++) {
       var t = new Date(start + h * 3600000).toISOString().slice(0, 16), i = idx[t];
@@ -221,6 +363,12 @@
     return { n: n, zeus: n ? z / n : null, ifs: n ? f / n : null };
   }
   var cur = null; // current hourly chart geometry
+  function scoreNote(rows, lastObs) {
+    var total = rows.length, days = Math.min(MAXDAY, Math.ceil(total / 24));
+    if (lastObs < 0) { return "None of the " + total + " hours of this run has an ERA5 value yet, so none is scored."; }
+    if (lastObs >= total - 1) { return "This run forecasts " + total + " hours (about " + Math.floor(total / 24) + " days) and every hour already has an ERA5 value, so the whole run is scored."; }
+    return "This run forecasts " + total + " hours (about " + Math.floor(total / 24) + " days, lead day 1 to " + days + "). Only the shaded window, lead hours 0 to " + lastObs + " (to " + utc(rows[lastObs].t) + "), is scored, because an hour is scored only when ERA5 has it and ERA5 reaches Open-Meteo about 5 to 6 days late. The rest of the forecast is drawn for reference and is scored as ERA5 arrives, when the scoring job is run again.";
+  }
   function renderHourly(place, run, width) {
     var hr = hourly(place, run), st = hourlyStats(hr.rows), rows = hr.rows;
     var series = function (key) { return rows.map(function (r) { return [r.h, r[key]]; }); };
@@ -229,15 +377,18 @@
       var t = rows[h].t;
       ticks.push({ v: h, l1: t.slice(5, 10), l2: t.slice(11, 16) });
     }
-    var marks = hr.lastObs >= 0 && hr.lastObs < rows.length - 1 ? [{ x: hr.lastObs, label: "ERA5 ends" }] : [];
+    var full = hr.lastObs >= rows.length - 1, last = rows.length - 1;
+    var marks = hr.lastObs >= 0 && !full ? [{ x: hr.lastObs }] : [];
+    var bands = hr.lastObs < 0 ? [{ x0: 0, x1: last, cls: "unscored", label: "not scored: no ERA5 yet" }] : full ? [{ x0: 0, x1: last, cls: "scored", label: "scored: ERA5 for every hour" }] :
+      [{ x0: 0, x1: hr.lastObs, cls: "scored", label: "scored" }, { x0: hr.lastObs, x1: last, cls: "unscored", label: "not scored yet: no ERA5" }];
     var label = "Hourly 2 m temperature in degrees Celsius for the run starting " + runLabel(run) + " at " + placeLabel(D.byId[place]) + ": observed, Zeus and IFS. " +
       (st.n ? "Over " + st.n + " hours with all three values, mean absolute error is " + fmt(st.zeus) + " for Zeus and " + fmt(st.ifs) + " for IFS. " : "No hour has all three values. ") +
       (hr.lastObs >= 0 ? "ERA5 values end at " + utc(rows[hr.lastObs].t) + "." : "No ERA5 values yet.") + ifsEnd(rows);
-    var c = Charts.lineChart({ width: width, height: 300, twoLine: true, yUnit: "°C", xDomain: [0, rows.length - 1], xTicks: ticks, marks: marks,
+    var c = Charts.lineChart({ width: width, height: 300, twoLine: true, yUnit: "°C", xDomain: [0, last], xTicks: ticks, marks: marks, bands: bands,
       series: [{ cls: "ifs", pts: series("ifs") }, { cls: "zeus", pts: series("zeus") }, { cls: "obs", pts: series("obs") }],
       label: label, attrs: ' tabindex="0" aria-describedby="readout"' });
     cur = { c: c, rows: rows, idx: null };
-    return { svg: c.svg, summary: label, rows: rows };
+    return { svg: c.svg, summary: label, rows: rows, note: scoreNote(rows, hr.lastObs) };
   }
   function ifsEnd(rows) {
     var last = -1;
@@ -278,20 +429,28 @@
     return h + "</tbody></table></div>";
   }
 
+  function repRange(ids) { return ids.length ? runDate(ids[0]) + " to " + runDate(ids[ids.length - 1]) : ""; }
+  function ledgerSummary() {
+    return active().map(function (k) {
+      var f = hashFacts(D.sets[k].runIds), src = Object.keys(f.src).map(function (x) { return (f.src[x] === f.n ? "all read" : f.src[x] + " read") + " from the " + x; }).join(", ");
+      var rep = f.rep.length ? f.rep.length + " of " + f.n + " (" + repRange(f.rep) + ")" : "0 of " + f.n;
+      var not = f.not.length && f.rep.length ? "; the " + f.not.length + " that do not are " + repRange(f.not) : "";
+      return "<p class=\"ledger-sum\"><strong>" + esc(SETNAME[k]) + ".</strong> Header hash equals the chain commitment for " + f.chain + " of " + f.n + " runs (" + esc(src) + "). Recompressing the published values gives the committed hash for " + rep + not + ".</p>";
+    }).join("");
+  }
   function ledger(place) {
-    var sc = D.scores[place], scored = {}, hc = D.summary.hash_check, src = {};
-    sc.runs.forEach(function (r) { scored[r.run] = r.scored_hours; });
-    D.runIds.forEach(function (id) { var k = D.runs[id].commitment.source; src[k] = (src[k] || 0) + 1; });
-    var h = '<p class="ledger-sum">Across all ' + hc.runs + " runs: header hash equals the chain commitment for " + hc.header_matches_chain + " of " + hc.runs + " (" +
-      Object.keys(src).map(function (k) { return (src[k] === hc.runs ? "all read" : src[k] + " read") + " from the " + k; }).join(", ") + "); published values reproduce the hash for " + hc.published_values_reproduce_hash + " of " + hc.runs + ".</p>";
-    h += '<div class="scroll" role="region" tabindex="0" aria-label="Run ledger, scrollable table"><table class="stack"><caption>One row per Zeus run, newest first. Select a run to draw it above; miner hotkey and source are in the details below.</caption><thead><tr><th class="l" scope="col">Run start</th><th scope="col">Commitment block</th><th scope="col">Minutes after model start</th>' +
+    var scored = {};
+    active().forEach(function (k) { D.sets[k].scores[place].runs.forEach(function (r) { scored[r.run] = r.scored_hours; }); });
+    var h = '<div class="scroll" role="region" tabindex="0" aria-label="Run ledger, scrollable table"><table class="stack"><caption>' + plural(activeRunIds().length, "run", "runs") + ', newest first within each set. Select a run to draw it above; miner hotkey and source are in the details below.</caption><thead><tr><th class="l" scope="col">Run start</th><th scope="col">Set</th><th scope="col">Commitment block</th><th scope="col">Minutes after model start</th>' +
       '<th scope="col">Header hash equals chain</th><th scope="col">Published values reproduce hash</th><th scope="col">Scored hours here</th></tr></thead><tbody>';
-    D.runIds.slice().reverse().forEach(function (id) {
-      var r = D.runs[id], c = r.commitment, sel = id === S.run;
-      h += '<tr' + (sel ? ' class="sel"' : "") + '><th scope="row" data-label="Run start"><button type="button" class="runbtn" data-run="' + id + '" aria-pressed="' + sel + '">' + runLabel(id) + "</button></th>" +
-        '<td data-label="Commitment block">' + c.set_at_block + '</td><td data-label="Minutes after model start">' + fmt(c.minutes_after_model_start, 1) +
-        '</td><td data-label="Header hash equals chain">' + (c.status === "header_matches_chain" ? "yes" : c.status === "mismatch" ? "no, differs" : "not read") +
-        '</td><td data-label="Published values reproduce hash">' + (r.recomputed_equals_header ? "yes" : "no") + '</td><td data-label="Scored hours here">' + (scored[id] === undefined ? "0" : scored[id]) + "</td></tr>";
+    active().forEach(function (k) {
+      D.sets[k].runIds.slice().reverse().forEach(function (id) {
+        var r = D.runs[id], c = r.commitment, sel = id === S.run;
+        h += '<tr' + (sel ? ' class="sel"' : "") + '><th scope="row" data-label="Run start"><button type="button" class="runbtn" data-run="' + id + '" aria-pressed="' + sel + '">' + runLabel(id) + "</button></th>" +
+          '<td data-label="Set">' + (k === "recent" ? "recent" : "seasonal") + '</td><td data-label="Commitment block">' + c.set_at_block + '</td><td data-label="Minutes after model start">' + fmt(c.minutes_after_model_start, 1) +
+          '</td><td data-label="Header hash equals chain">' + (c.status === "header_matches_chain" ? "yes" : c.status === "mismatch" ? "no, differs" : "not read") +
+          '</td><td data-label="Published values reproduce hash">' + (r.recomputed_equals_header ? "yes" : "no") + '</td><td data-label="Scored hours here">' + (scored[id] === undefined ? "0" : scored[id]) + "</td></tr>";
+      });
     });
     return h + "</tbody></table></div>";
   }
@@ -310,80 +469,118 @@
   }
 
   function renderNow() {
-    var lz = leadZero(S.place), d1 = D.scores[S.place].by_lead_day[0], nm = esc(placeLabel(D.byId[S.place]));
-    $("now").innerHTML = "Now showing " + nm + (lz ? ": lead hour 0 error Zeus " + fmt(lz.zeus) + " / IFS " + fmt(lz.ifs) + " °C" : ":") + "; lead day 1 with each model's constant offset removed, Zeus " + fmt(d1.zeus_mae_debiased_c) + " / IFS " + fmt(d1.ifs_mae_debiased_c) + " °C. " +
-      '<a href="#panel">Jump to the results for ' + esc(D.byId[S.place].name) + ".</a>";
+    var p = D.byId[S.place];
+    var parts = active().map(function (k) {
+      var st = placeResult(k, S.place);
+      if (!st) { return ""; }
+      var w = st.cls === "zeus" ? "Zeus closer" : st.cls === "ifs" ? "IFS closer" : "no result, the interval includes 0";
+      return SETNAME[k].toLowerCase() + ": " + w + ", gap " + sgn(st.gap) + " " + ciText(st.ci) + " °C";
+    }).filter(Boolean);
+    $("now").innerHTML = "Now showing " + esc(placeLabel(p)) + ". Lead day 1, " + esc(parts.join("; ")) + '. <a href="#panel">Jump to the results for ' + esc(p.name) + ".</a>";
   }
   function renderPanel() {
-    var p = D.byId[S.place], sc = D.scores[S.place], lz = leadZero(S.place);
-    var off = sc.offset_from_era5_early_c, panel = $("place-panel"), w = Math.floor(panel.clientWidth || 720);
-    var lc = leadChart(S.place, lz, w);
+    var p = D.byId[S.place], panel = $("place-panel"), w = Math.floor(panel.clientWidth || 720);
     var html = '<h2 id="h-panel">' + esc(placeLabel(p)) + "</h2>" +
       '<p class="small">Latitude ' + fmt(p.latitude, 2) + ", longitude " + fmt(p.longitude, 2) + "; grid cell " + fmt(p.grid_latitude, 2) + ", " + fmt(p.grid_longitude, 2) + ". " +
-      plural(D.runIds.length, "run", "runs") + " scored. Constant offset from ERA5 over lead hours 0 to 5: Zeus " + sgn(off.zeus) + " °C, IFS " + sgn(off.ifs) + " °C. The debiased columns remove these two numbers.</p>" +
-      "<h3>Error by lead day</h3>" + (lz ? '<p>At lead hour 0, the first hour of each forecast, the error at this place is already ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS. Read the lead-day rows against that starting gap.</p>" : "") +
-      leadTable(S.place, lz) +
-      '<figure><div class="chart" id="lead-chart">' + lc.html + "</div>" + Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) + "<figcaption>" + esc(lc.label) + "</figcaption></figure>" +
-      "<h3>The same runs for every lead day</h3>" + commonTable(S.place) +
-      '<h3>Hourly values for one run</h3><div class="row-tools"><div><label for="run-sel">Run</label><select id="run-sel">' +
-      D.runIds.slice().reverse().map(function (id) { return '<option value="' + id + '"' + (id === S.run ? " selected" : "") + ">" + runLabel(id) + "</option>"; }).join("") + "</select></div></div>" +
+      active().map(function (k) { var off = D.sets[k].scores[S.place].offset_from_era5_early_c; return esc(SETNAME[k]) + ": offset from ERA5 over all runs, lead hours 0 to 5, Zeus " + sgn(off.zeus) + " °C, IFS " + sgn(off.ifs) + " °C (shown for reference; the debiased columns use offsets that leave the scored run out)."; }).join(" ") + "</p>" +
+      '<div class="verdict verdict-place">' + active().map(function (k) { return placeVerdict(S.place, k); }).join("") + "</div>" +
+      "<h3>Error by lead day</h3>";
+    active().forEach(function (k) {
+      var lz = leadZero(S.place, k), lc = leadChart(S.place, k, lz, w);
+      html += '<h4 class="setname">' + esc(setTitle(k)) + "</h4>" +
+        (lz ? '<p>At lead hour 0, the first hour of each forecast, the error at this place is already ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS (" + plural(lz.runs, "run", "runs") + "). Read the lead-day rows against that starting gap.</p>" : "") +
+        leadTable(S.place, k, lz) +
+        '<figure><div class="chart" id="lead-chart-' + k + '">' + lc.html + "</div>" + Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) + "<figcaption>" + lc.label + "</figcaption></figure>";
+    });
+    html += "<h3>The same runs for every lead day</h3>";
+    active().forEach(function (k) { html += '<h4 class="setname">' + esc(setTitle(k)) + "</h4>" + commonTable(S.place, k); });
+    html += '<h3>Hourly values for one run</h3><div class="row-tools"><div><label for="run-sel">Run</label><select id="run-sel">' +
+      active().map(function (k) {
+        return '<optgroup label="' + esc(setTitle(k)) + '">' + D.sets[k].runIds.slice().reverse().map(function (id) { return '<option value="' + id + '"' + (id === S.run ? " selected" : "") + ">" + runLabel(id) + "</option>"; }).join("") + "</optgroup>";
+      }).join("") + "</select></div></div>" +
       '<div id="hourly-box"></div>' +
-      "<h3>Run ledger</h3><p>Each run was written by one miner, who committed a hash of its own forecast bytes on chain after the model start. The ledger says when, and whether the hash printed in the published file is the one on chain. It does not say the published values are the committed ones: recompressing them gave the committed hash for " + D.summary.hash_check.published_values_reproduce_hash + " of " + D.summary.hash_check.runs + " runs.</p>" +
-      '<div id="ledger-box">' + ledger(S.place) + '</div><div id="detail-box"></div>';
+      "<h3>Run ledger</h3><p>Each run is one miner's forecast file. In plain terms, each miner put a hash of its own forecast bytes on chain about half an hour after the model start, and the ledger shows when, whether the hash printed in the published file equals it, and whether recompressing the published values gives that hash again.</p>" +
+      '<div id="ledger-sum">' + ledgerSummary() + '</div><div id="ledger-box">' + ledger(S.place) + '</div><div id="detail-box"></div>';
     panel.innerHTML = html; renderNow();
-    var tr = $("toggle-rows");
-    if (tr) { tr.addEventListener("click", function () { S.showAll = !S.showAll; renderPanel(); $("toggle-rows").focus(); }); }
     $("run-sel").addEventListener("change", function (e) { setRun(e.target.value, true); });
     $("ledger-box").addEventListener("click", function (e) { var b = e.target.closest("button[data-run]"); if (b) { setRun(b.getAttribute("data-run"), true); } });
+    Array.prototype.forEach.call(panel.querySelectorAll("button[data-toggle-rows]"), function (b) {
+      b.addEventListener("click", function () {
+        var k = b.getAttribute("data-toggle-rows"); S.showAll = !S.showAll; renderPanel();
+        var nb = document.querySelector('button[data-toggle-rows="' + k + '"]'); if (nb) { nb.focus(); }
+      });
+    });
     renderRun();
   }
   function renderRun() {
     var w = Math.floor($("place-panel").clientWidth || 720);
     var hr = renderHourly(S.place, S.run, w);
-    $("hourly-box").innerHTML = '<figure><div class="chart" id="hourly-chart">' + hr.svg + "</div>" +
+    $("hourly-box").innerHTML = '<p class="table-note scorenote">' + esc(hr.note) + "</p>" + '<figure><div class="chart" id="hourly-chart">' + hr.svg + "</div>" +
       Charts.legend([{ cls: "obs", text: "Observed (ERA5)" }, { cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) +
       '<p class="readout" id="readout" aria-live="polite">Move over the chart, or focus it and use the arrow keys, to read one hour.</p><figcaption>' + esc(hr.summary) + "</figcaption></figure>" +
       '<details><summary>Values behind the chart</summary>' + hourlyTable(hr.rows) + "</details>";
     bindHourly();
-    var rows = document.querySelectorAll("#ledger-box tbody tr");
-    D.runIds.slice().reverse().forEach(function (id, i) {
-      var on = id === S.run; rows[i].classList.toggle("sel", on);
-      rows[i].querySelector("button").setAttribute("aria-pressed", on);
+    Array.prototype.forEach.call(document.querySelectorAll("#ledger-box tbody tr"), function (tr) {
+      var b = tr.querySelector("button"), on = b.getAttribute("data-run") === S.run;
+      tr.classList.toggle("sel", on); b.setAttribute("aria-pressed", on);
     });
     var sel = $("run-sel"); if (sel) { sel.value = S.run; }
     $("detail-box").innerHTML = "<details><summary>Hashes, blocks and file for " + runLabel(S.run) + "</summary>" + runDetail(S.run) + "</details>";
   }
 
   /* ---------- overview ---------- */
-  function overviewRows() {
+  function overviewDays() {
+    var days = {};
+    active().forEach(function (k) {
+      D.sets[k].summary.by_lead_day.forEach(function (r) { if (r.lead_day <= MAXDAY && r.runs >= (D.sets[k].summary.min_runs_shown_by_default || 3)) { days[r.lead_day] = true; } });
+    });
+    return Object.keys(days).map(Number).sort(function (a, b) { return a - b; });
+  }
+  function overviewRows(k) {
     return D.places.map(function (p) {
-      var r = D.scores[p.id].by_lead_day.filter(function (d) { return d.lead_day === S.overDay; })[0], lz = leadZero(p.id);
-      var g0 = lz ? lz.ifs - lz.zeus : null;
-      return r ? { p: p, name: p.name, zeus: r.zeus_mae_c, ifs: r.ifs_mae_c, gap: r.ifs_mae_c - r.zeus_mae_c, gapDeb: r.ifs_mae_debiased_c - r.zeus_mae_debiased_c, gap0: g0, runs: r.runs } : { p: p, name: p.name, zeus: null, ifs: null, gap: null, gapDeb: null, gap0: g0, runs: 0 };
+      var row = dayRow(k, p.id, S.overDay), lz = leadZero(p.id, k), g0 = lz ? lz.ifs - lz.zeus : null;
+      var okRow = row && row.runs >= (D.sets[k].summary.min_runs_shown_by_default || 3);
+      if (!okRow) { return { p: p, name: p.name, zeus: null, ifs: null, gap: null, gapDeb: null, gap0: g0, runs: row ? row.runs : 0, st: null }; }
+      var st = rowStats(row, k);
+      return { p: p, name: p.name, zeus: row.zeus_mae_c, ifs: row.ifs_mae_c, gap: st.rawGap, gapDeb: st.gap, gap0: g0, runs: row.runs, st: st };
     });
   }
   function renderOverview() {
-    var rows = overviewRows(), k = S.sortKey, dir = S.sortDir;
+    var days = overviewDays();
+    if (days.indexOf(S.overDay) < 0) { S.overDay = days[0] || 1; }
+    $("over-day").innerHTML = days.map(function (d) { return '<option value="' + d + '"' + (d === S.overDay ? " selected" : "") + ">Day " + d + "</option>"; }).join("");
+    var out = "";
+    active().forEach(function (k) { out += overviewTable(k); });
+    $("over-table").innerHTML = out;
+  }
+  function overviewTable(k) {
+    var key = S.sortKey, dir = S.sortDir, rows = overviewRows(k), s = D.sets[k], v = VAR[s.variant];
+    var has = rows.some(function (r) { return r.st; });
+    if (!has) {
+      return "<h3 class=\"setname\">" + esc(setTitle(k)) + "</h3><p>Fewer than " + (s.summary.min_runs_shown_by_default || 3) + " runs of this set reach lead day " + S.overDay + ", so no table is shown for it.</p>";
+    }
     rows.sort(function (a, b) {
-      var x = a[k], y = b[k];
+      var x = a[key], y = b[key];
       if (x === null && y === null) { return 0; } if (x === null) { return 1; } if (y === null) { return -1; }
       return (typeof x === "string" ? x.localeCompare(y) : x - y) * dir;
     });
-    function th(key, text, cls) {
-      var s = S.sortKey === key ? (S.sortDir === 1 ? "ascending" : "descending") : "none";
-      return '<th scope="col" aria-sort="' + s + '"' + (cls ? ' class="' + cls + '"' : "") + '><button type="button" data-sort="' + key + '">' + text + "</button></th>";
+    function th(kk, text, cls) {
+      var sd = S.sortKey === kk ? (S.sortDir === 1 ? "ascending" : "descending") : "none";
+      return '<th scope="col" aria-sort="' + sd + '"' + (cls ? ' class="' + cls + '"' : "") + '><button type="button" data-sort="' + kk + '">' + text + "</button></th>";
     }
-    var h = '<div class="scroll" role="region" tabindex="0" aria-label="All places, scrollable table"><table><caption>Lead day ' + S.overDay + ". MAE in degrees Celsius. A gap is IFS error minus Zeus error. The debiased gap is the same with each model's constant offset removed. The lead-hour-0 gap is the same difference at the first hour of each forecast, before any forecasting has happened.</caption><thead><tr>" +
-      th("name", "Place", "l") + th("gapDeb", "Debiased gap (°C)") + th("gap0", "Lead hour 0 gap (°C)") + th("gap", "Raw gap (°C)") + th("zeus", "Zeus MAE (°C)", "zeus") + th("ifs", "IFS MAE (°C)") + th("runs", "Runs", "runs") + "</tr></thead><tbody>";
-    function gp(v) { return v === null ? "n/a" : sgn(v); }
+    var h = '<h3 class="setname">' + esc(setTitle(k)) + '</h3><div class="scroll" role="region" tabindex="0" aria-label="All places, ' + esc(SETNAME[k]) + ', scrollable table"><table><caption>' + esc(setTitle(k)) + ", lead day " + S.overDay + ". MAE in degrees Celsius. A gap is IFS error minus Zeus error, with its 90% interval. The debiased gap removes " + v.name + " of each model, estimated from the other runs. The lead-hour-0 gap is the raw difference at the first hour of each forecast, before any forecasting has happened.</caption><thead><tr>" +
+      th("name", "Place", "l") + th("gapDeb", "Debiased gap (°C)<span class=\"sub\">90% interval</span>") + th("gap0", "Lead hour 0 gap (°C)") + th("gap", "Raw gap (°C)<span class=\"sub\">90% interval</span>") + th("zeus", "Zeus MAE (°C)", "zeus") + th("ifs", "IFS MAE (°C)") + th("runs", "Runs", "runs") + "</tr></thead><tbody>";
+    function gp(val, ci, withCi) {
+      if (val === null) { return "n/a"; }
+      return sgn(val) + (withCi ? '<small class="sub">' + (ci ? ciText(ci) : "no interval") + "</small>" : "");
+    }
     rows.forEach(function (r) {
-      h += '<tr><th scope="row"><a href="?place=' + r.p.id + '" data-place="' + r.p.id + '">' + esc(r.p.name) + "</a> <small>" + esc(r.p.country) + "</small></th><td>" + gp(r.gapDeb) + "</td><td>" + gp(r.gap0) + "</td><td>" + gp(r.gap) + '</td><td class="zeus">' + fmt(r.zeus) + "</td><td>" + fmt(r.ifs) + '</td><td class="runs">' + r.runs + "</td></tr>";
+      var tag = r.st && r.st.cls === "unclear" ? ' class="unclear"' : "";
+      h += '<tr><th scope="row"><a href="?place=' + r.p.id + '" data-place="' + r.p.id + '">' + esc(r.p.name) + "</a> <small>" + esc(r.p.country) + "</small></th><td" + tag + ">" + (r.st ? gp(r.gapDeb, r.st.ci, true) + (r.st.cls === "unclear" ? '<small class="sub">includes 0</small>' : "") : "n/a") + "</td><td>" + gp(r.gap0, null, false) + "</td><td>" + (r.st ? gp(r.gap, r.st.rawCi, true) : "n/a") + '</td><td class="zeus">' + fmt(r.zeus) + "</td><td>" + fmt(r.ifs) + '</td><td class="runs">' + r.runs + "</td></tr>";
     });
-    $("over-table").innerHTML = h + "</tbody></table></div>";
+    return h + "</tbody></table></div>";
   }
   function initOverview() {
-    var days = D.summary.by_lead_day.filter(function (r) { return r.shown_by_default; });
-    $("over-day").innerHTML = days.map(function (r) { return '<option value="' + r.lead_day + '">Day ' + r.lead_day + " (" + plural(r.runs, "run", "runs") + ")</option>"; }).join("");
     $("over-day").addEventListener("change", function (e) { S.overDay = +e.target.value; renderOverview(); });
     $("over-table").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-sort]");
@@ -394,24 +591,28 @@
         var nb = document.querySelector('#over-table button[data-sort="' + key + '"]'); if (nb) { nb.focus(); }
       }
     });
-    renderOverview();
   }
 
   /* ---------- prose computed from the data ---------- */
   function renderLimits() {
-    var s = D.summary, l0 = s.lead_hour_0, d1 = s.by_lead_day[0], hc = s.hash_check, cs = s.common_run_set.by_lead_day[0];
-    var src = {}; D.runIds.forEach(function (id) { var k = D.runs[id].commitment.source; src[k] = (src[k] || 0) + 1; });
-    var mins = D.runIds.map(function (id) { return D.runs[id].commitment.minutes_after_model_start; });
-    var srcText = Object.keys(src).map(function (k) { return src[k] + " from the " + k; }).join(", ");
+    var all = Object.keys(D.runs), f = hashFacts(all), ids = {}, nmin = Infinity, nmax = -Infinity;
+    SETS.forEach(function (k) { ids[k] = hashFacts(D.sets[k].runIds); });
+    all.forEach(function (id) { var m = D.runs[id].commitment.minutes_after_model_start; nmin = Math.min(nmin, m); nmax = Math.max(nmax, m); });
+    var rs = D.sets.recent, ss = D.sets.seasonal, d1r = rs.summary.by_lead_day[0], d1s = ss.summary.by_lead_day[0];
+    var srcText = Object.keys(f.src).map(function (k) { return f.src[k] + " from the " + k; }).join(", ");
+    var tied = f.rep.length + " of " + f.n;
+    var notTied = f.not.length;
+    $("limits-sum").innerHTML = "Three main limits: ERA5 is the truth here and favours Zeus, and much of the raw gap is already there at lead hour 0; a commitment is made about " + fmt(nmin, 0) + " to " + fmt(nmax, 0) + " minutes after the model start, not before the weather; and for " + notTied + " of " + f.n + " runs the published values are not tied to the committed hash.";
     var h = "<h3>What it shows</h3><ul>" +
-      "<li>For each place, the mean absolute error of Zeus and of IFS against ERA5 by lead day, with the number of runs and hours behind every row.</li>" +
-      "<li>The header hash of the published file equals the miner's on-chain commitment for " + hc.header_matches_chain + " of " + hc.runs + " runs (" + srcText + "). The commitments were set between " + fmt(Math.min.apply(null, mins), 1) + " and " + fmt(Math.max.apply(null, mins), 1) + " minutes after the model start.</li>" +
-      "<li>Across all " + s.places + " places and " + s.runs.length + " runs, the lead-hour-0 error is " + fmt(l0.zeus_mae_c) + " °C for Zeus and " + fmt(l0.ifs_mae_c) + " °C for IFS, and the lead day 1 error is " + fmt(d1.zeus_mae_c) + " and " + fmt(d1.ifs_mae_c) + ". With each model's constant offset removed, lead day 1 is " + fmt(d1.zeus_mae_debiased_c) + " and " + fmt(d1.ifs_mae_debiased_c) + ". On the " + s.common_run_set.runs.length + " runs that reach lead day " + s.common_run_set.through_lead_day + ", lead day 1 is " + fmt(cs.zeus_mae_c) + " and " + fmt(cs.ifs_mae_c) + ".</li></ul>" +
+      "<li>For each place, the mean absolute error of Zeus and of IFS against ERA5 by lead day, with the number of runs and hours behind every row and a 90% interval on the gap.</li>" +
+      "<li>The header hash of the published file equals the miner's on-chain commitment for " + f.chain + " of " + f.n + " runs (" + srcText + "). The commitments were set between " + fmt(nmin, 1) + " and " + fmt(nmax, 1) + " minutes after the model start.</li>" +
+      "<li>Across all " + rs.summary.places + " places, lead day 1 on the " + rs.runIds.length + " recent runs: lead-hour-0 error " + fmt(rs.summary.lead_hour_0.zeus_mae_c) + " °C for Zeus and " + fmt(rs.summary.lead_hour_0.ifs_mae_c) + " °C for IFS, lead day 1 error " + fmt(d1r.zeus_mae_c) + " and " + fmt(d1r.ifs_mae_c) + ", and with an offset that depends on the hour of day removed (estimated from the other runs) " + fmt(d1r.zeus_mae_debiased_diurnal_c) + " and " + fmt(d1r.ifs_mae_debiased_diurnal_c) + ". On the " + ss.runIds.length + " seasonal runs, lead hour 0 is " + fmt(ss.summary.lead_hour_0.zeus_mae_c) + " and " + fmt(ss.summary.lead_hour_0.ifs_mae_c) + ", lead day 1 is " + fmt(d1s.zeus_mae_c) + " and " + fmt(d1s.ifs_mae_c) + ", and lead day " + ss.summary.common_run_set.through_lead_day + " (the " + ss.summary.common_run_set.runs.length + " runs that reach it) is " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].zeus_mae_c) + " and " + fmt(ss.summary.common_run_set.by_lead_day[ss.summary.common_run_set.through_lead_day - 1].ifs_mae_c) + ".</li></ul>" +
       "<h3>What it does not show</h3><ul>" +
-      "<li>A commitment shows when the miner fixed the hash of its own forecast bytes, about " + fmt(Math.min.apply(null, mins), 0) + " to " + fmt(Math.max.apply(null, mins), 0) + " minutes after the model start. It does not tie the values shown here to that hash (next point), and it is not a record made before the weather happened.</li>" +
-      "<li>The published values could not be tied to the committed hash. The miner hashes its own compressed bytes, which are not published, and recompressing the published values reproduced " + hc.published_values_reproduce_hash + " of " + hc.runs + " hashes (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; a wider matrix of settings on one run is in <a href=\"data/hash-matrix/2026120406.json\">this file</a> and <a href=\"data/hash-matrix/2026120406-threads.json\">the thread-count file</a>). A header that equals the chain does not say the values are untouched.</li>" +
+      "<li>A commitment shows when the miner fixed the hash of its own forecast bytes, about " + fmt(nmin, 0) + " to " + fmt(nmax, 0) + " minutes after the model start. It does not by itself tie the values shown here to that hash (next point), and it is not a record made before the weather happened.</li>" +
+      "<li>The published values are tied to the committed hash for " + tied + " runs and not for the other " + notTied + ". Recompressing the published values reproduced the committed hash for " + ids.seasonal.rep.length + " of " + ids.seasonal.n + " seasonal runs (" + repRange(ids.seasonal.rep) + ") and for " + ids.recent.rep.length + " of " + ids.recent.n + " recent runs; the " + ids.seasonal.not.length + " seasonal runs from " + repRange(ids.seasonal.not) + " do not reproduce either, and why runs after about 2026-10-22 differ is not known. The miner hashes its own compressed bytes, which are not published (per-run attempts are in <a href=\"data/runs.json\">runs.json</a>; a wider matrix of settings on one recent run is in <a href=\"data/hash-matrix/2026120406.json\">this file</a> and <a href=\"data/hash-matrix/2026120406-threads.json\">the thread-count file</a>). A header that equals the chain does not say the values are untouched.</li>" +
       "<li>Much of the raw gap between Zeus and IFS is already there at lead hour 0, where nothing has been forecast yet. IFS is read in its own grid cell and compared with ERA5, and Zeus is trained on ERA5, which favours Zeus when ERA5 is the truth. Compare the lead-hour-0 row with the lead-day rows and use the debiased and same-runs numbers.</li>" +
-      "<li>ERA5 is a reanalysis, not a station measurement, and a grid cell is about 25 km wide. Only 2 m temperature is scored. Few runs and few days stand behind each place, so differences of a few tenths of a degree are within the spread of weather.</li>" +
+      "<li>ERA5 is a reanalysis, not a station measurement, and a grid cell is about 25 km wide. Only 2 m temperature is scored. Few runs and few days stand behind each place, so differences of a few tenths of a degree are within the spread of weather; the intervals show part of that spread, but they resample runs as if independent, and runs six hours apart share weather.</li>" +
+      "<li>The recent set covers four days of start times, so it is a few weather situations, not a season. The seasonal set has one 00 UTC run a week from June to November, so its debiased offset is fitted on valid hours 0 to 5 UTC only; at lead day 1 that constant does not help IFS (raw " + fmt(d1s.ifs_mae_c) + " °C, constant offset " + fmt(d1s.ifs_mae_debiased_c) + " °C).</li>" +
       "<li>Zeus values in the published files are stored at reduced precision (steps of 0.125 to 0.25 K), which adds up to about 0.125 K to each hourly error.</li>" +
       "<li>The Zeus team publishes its own benchmarks. This page is an independent, per-place view from open data.</li></ul>";
     $("limits-body").innerHTML = h;
@@ -420,11 +621,10 @@
     var sn = D.snaps, first = sn[0], last = sn[sn.length - 1];
     var ent = sn.map(function (x) { return x.entries; }), cc = {};
     sn.forEach(function (x) { var k = x.crosscheck || "key set only (older format)"; cc[k] = (cc[k] || 0) + 1; });
-    var firstDue = new Date(Date.parse(first.time.slice(0, 16) + "Z") + 7 * 86400000).toISOString().slice(0, 10);
-    var used = D.runIds.filter(function (id) { return D.runs[id].commitment.source.indexOf("SN19") === 0; }).length;
+    var due = firstDue(), sr = snapshotRuns();
     var h = "<p>Miners on subnet 18 commit a hash of their prediction for each run, and the chain keeps only the latest commitment per miner. The public RPC of subnet 19 serves state for roughly the last 100 blocks, so an older commitment cannot be read back through it. A scheduled job therefore records the commitments as they stand and keeps them in the repository.</p>" +
       "<p>" + plural(sn.length, "snapshot", "snapshots") + " so far, blocks " + first.block + " to " + last.block + ", chain time " + utc(first.time) + " to " + utc(last.time) + ", " + Math.min.apply(null, ent) + " to " + Math.max.apply(null, ent) + " commitments in each. Cross-check against the archive node: " +
-      Object.keys(cc).map(function (k) { return cc[k] + " " + k; }).join(", ") + ". " + (used === 0 ? "None of the " + D.runIds.length + " scored runs uses a snapshot yet: all were read from the archive node, because the snapshots started after those runs. The first run a snapshot covers should be published around " + firstDue + " (expected, not yet done)." : plural(used, "scored run uses a snapshot", "scored runs use a snapshot") + " as its source; the others were read from the archive node, because the snapshots started after those runs.") + "</p>" +
+      Object.keys(cc).map(function (k) { return cc[k] + " " + k; }).join(", ") + ". " + (sr.used === 0 ? "None of the " + sr.total + " scored runs uses a snapshot yet: all were read from the archive node, because the snapshots started after those runs. The first run a snapshot covers should be published around " + due + " (expected, not yet done)." : plural(sr.used, "scored run uses a snapshot", "scored runs use a snapshot") + " as its source; the others were read from the archive node, because the snapshots started after those runs.") + "</p>" +
       "<p>Each snapshot holds the block number and hash, the chain time, and for every commitment the storage key, the account, the raw value and the decoded fields. A snapshot is not backfilled: the job samples when it runs, which is not every hour, and a commitment cycle that falls between samples is lost because the endpoint no longer has the state; runs from such cycles fall back to the archive node. The witness shows what the chain held at the sampled blocks. It does not show forecast quality, and a commitment set and overwritten between two samples is not seen.</p>";
     h += '<div class="scroll" role="region" tabindex="0" aria-label="Commitment snapshots, scrollable table"><table><caption>Snapshots in the repository, newest first.</caption><thead><tr><th class="l" scope="col">Chain time</th><th scope="col">Cross-check</th><th scope="col">Block</th><th scope="col">Commitments</th><th scope="col">File</th></tr></thead><tbody>';
     sn.slice().reverse().forEach(function (x) {
@@ -434,27 +634,48 @@
   }
 
   /* ---------- state and routing ---------- */
+  function defaultRun() {
+    var ids = D.sets[active()[0]].runIds, best = ids[ids.length - 1], bh = -1;
+    ids.forEach(function (id) { var h = D.runs[id].scoring.scored_hours_max_over_places; if (h >= bh) { bh = h; best = id; } });
+    return best;
+  }
   function setRun(run, push) {
-    if (!D.runs[run]) { run = defaultRun(); }
+    if (!D.runs[run] || activeRunIds().indexOf(run) < 0) { run = defaultRun(); }
     S.run = run; renderRun(); if (push) { writeUrl(true); }
   }
   function writeUrl(replace) {
-    var q = "?place=" + S.place + (S.run !== defaultRun() ? "&run=" + S.run : "");
+    var q = "?place=" + S.place + (S.sample !== "all" ? "&sample=" + S.sample : "") + (S.run !== defaultRun() ? "&run=" + S.run : "");
     history[replace ? "replaceState" : "pushState"](null, "", q);
+  }
+  function renderSample() {
+    renderSampler(); renderVerdict(); renderMapLegend(); renderMap();
+    if (D.ready) { renderOverview(); renderPanel(); }
+  }
+  function setSample(s, opts) {
+    opts = opts || {};
+    if (SETS.indexOf(s) < 0 && s !== "all") { s = "all"; }
+    S.sample = s; S.showAll = false;
+    if (!S.run || activeRunIds().indexOf(S.run) < 0) { S.run = defaultRun(); }
+    renderSample();
+    if (opts.url !== false) { writeUrl(true); }
   }
   function setPlace(id, opts) {
     opts = opts || {};
     if (!D.byId[id]) { id = DEFAULT_PLACE; }
-    S.place = id; renderGroups(); renderMap(); renderPanel();
+    S.place = id; renderGroups(); renderMap();
+    if (D.ready) { renderPanel(); } else { renderNow(); }
     document.title = placeLabel(D.byId[id]) + " | Hindsight: SN18 Zeus forecasts against observed weather";
     if (opts.url !== false) { writeUrl(opts.replace); }
-    if (opts.focus) { var h = $("h-panel"); h.setAttribute("tabindex", "-1"); h.focus(); h.scrollIntoView({ block: "start" }); }
+    if (opts.focus && D.ready) { var h = $("h-panel"); h.setAttribute("tabindex", "-1"); h.focus(); h.scrollIntoView({ block: "start" }); }
   }
   function fromUrl() {
-    var q = new URLSearchParams(location.search), pl = q.get("place"), run = q.get("run");
-    S.run = run && D.runs[run] ? run : defaultRun();
+    var q = new URLSearchParams(location.search), pl = q.get("place"), run = q.get("run"), sm = q.get("sample");
+    S.sample = SETS.indexOf(sm) >= 0 ? sm : "all";
+    S.run = run && D.runs[run] && activeRunIds().indexOf(run) >= 0 ? run : defaultRun();
     var known = pl && D.byId[pl];
+    renderSampler(); renderVerdict(); renderMapLegend();
     setPlace(known ? pl : DEFAULT_PLACE, { url: false });
+    if (D.ready) { renderOverview(); }
     if (pl && !known) {
       $("status").insertAdjacentHTML("beforeend", " The place \"" + esc(pl) + "\" is not one of the presets, so " + esc(D.byId[DEFAULT_PLACE].name) + " is shown.");
     }
@@ -470,6 +691,10 @@
     $("place-groups").addEventListener("click", pick);
     $("map").addEventListener("click", pick);
     $("over-table").addEventListener("click", pick);
+    document.querySelector(".sampler").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-sample]");
+      if (b) { setSample(b.getAttribute("data-sample")); var nb = document.querySelector('.sampler button[data-sample="' + b.getAttribute("data-sample") + '"]'); if (nb) { nb.focus(); } }
+    });
     $("q").addEventListener("input", function (e) { S.query = e.target.value.trim(); renderGroups(); });
     $("q").addEventListener("keydown", function (e) {
       if (e.key === "Enter") {
@@ -483,13 +708,21 @@
       clearTimeout(t);
       t = setTimeout(function () {
         var w = $("place-panel").clientWidth;
-        if (w !== lastW) { lastW = w; renderMap(); var pos = window.scrollY; renderPanel(); window.scrollTo(0, pos); }
+        if (w !== lastW) { lastW = w; renderMap(); if (D.ready) { var pos = window.scrollY; renderPanel(); window.scrollTo(0, pos); } }
       }, 150);
     });
   }
 
   load().then(function () {
-    renderStatus(); renderLimits(); renderWitness(); initOverview(); bind(); fromUrl();
+    renderLimits(); renderWitness(); renderSampler(); renderStatus();
+    $("verdict").innerHTML = "<p>Loading the place scores for the verdict.</p>";
+    return loadScores();
+  }).then(function () {
+    initOverview(); bind(); fromUrl();
+    $("now").textContent = "Loading observations and forecast values.";
+    return loadRest();
+  }).then(function () {
+    D.ready = true; renderOverview(); renderPanel();
   }).catch(function (err) {
     $("status").innerHTML = '<span class="err">Could not load the data files: ' + esc(err.message) + ". Serve the repository root over HTTP, for example with python -m http.server.</span>";
   });

@@ -38,6 +38,10 @@
     function X(v) { return m.l + (v - x0) / (x1 - x0) * pw; }
     function Y(v) { return m.t + (1 - (v - y0) / (y1 - y0)) * ph; }
     var g = "";
+    (o.bands || []).forEach(function (bd) {
+      var xa = X(bd.x0), xb = X(bd.x1);
+      g += '<rect class="band ' + bd.cls + '" x="' + xa.toFixed(1) + '" y="' + m.t + '" width="' + Math.max(0, xb - xa).toFixed(1) + '" height="' + ph + '"/>';
+    });
     yt.forEach(function (v) {
       var y = Y(v).toFixed(1);
       g += '<line class="gr" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y + '" y2="' + y + '"/>';
@@ -50,12 +54,15 @@
       if (t.l2) { g += '<text x="' + x + '" y="' + (m.t + ph + 28) + '" text-anchor="middle">' + esc(t.l2) + '</text>'; }
     });
     if (o.yUnit) { g += '<text x="' + (m.l - 6) + '" y="10" text-anchor="end">' + esc(o.yUnit) + '</text>'; }
-    g += '<path class="ax" d=""M' + m.l + ' ' + m.t + 'V' + (m.t + ph) + 'H' + (W - m.r) + '"/>';
+    g += '<path class="ax" d="M' + m.l + ' ' + m.t + 'V' + (m.t + ph) + 'H' + (W - m.r) + '"/>';
+    (o.bands || []).forEach(function (bd) {
+      if (bd.label) { g += '<text class="band-t" x="' + (X(bd.x0) + 4).toFixed(1) + '" y="' + (m.t + ph - 6) + '">' + esc(bd.label) + '</text>'; }
+    });
     (o.marks || []).forEach(function (mk) {
       var x = X(mk.x).toFixed(1);
       g += '<line class="mark" x1="' + x + '" x2="' + x + '" y1="' + m.t + '" y2="' + (m.t + ph) + '"/>';
       var flip = +x - m.l < 80;
-      g += '<text class="mark-t" x="' + (flip ? +x + 4 : +x - 4) + '" y="' + (m.t + 11) + '" text-anchor="' + (flip ? "start" : "end") + '">' + esc(mk.label) + '</text>';
+      if (mk.label) { g += '<text class="mark-t" x="' + (flip ? +x + 4 : +x - 4) + '" y="' + (m.t + 11) + '" text-anchor="' + (flip ? "start" : "end") + '">' + esc(mk.label) + '</text>'; }
     });
     o.series.forEach(function (s) {
       var d = "", pen = false;
