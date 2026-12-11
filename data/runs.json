@@ -1,4 +1,11 @@
 {
+ "failures": {},
+ "last_job": {
+  "image_os": "ubuntu24",
+  "image_version": "20261129.29.1",
+  "not_started_for_time": [],
+  "python": "3.12.3"
+ },
  "runs": {
   "2026120112": {
    "commitment": {
@@ -14,8 +21,9 @@
     "set_at_block": 9627013,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "8d30e99fdba523b3af991123aad2efd991fe599ef8e7f280c14c204459c911f1",
@@ -108,8 +116,9 @@
     "set_at_block": 9628813,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "d7a9205943b655130fea28483ab981218fb3f53e1ce07dadf10887b9207e7fc0",
@@ -202,8 +211,9 @@
     "set_at_block": 9630613,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "1bc2d9c24362446911df1553d64ced05f9e25a96341de3af14bdd5c790ff9c9b",
@@ -296,8 +306,9 @@
     "set_at_block": 9632413,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "acb3906b1e2427a5ade83ebf6858e57a45facf6ed1707f82e5a1267afe479593",
@@ -390,8 +401,9 @@
     "set_at_block": 9634213,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "3a3724f356dc5f77cc2da953032bcd445a0375524c76ccd6728b40cb6faf4c86",
@@ -484,8 +496,9 @@
     "set_at_block": 9636013,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "ae6dd53394dd9efbceca37e018f9634b921ebc5fe4ad2ae84f4be13d8d77b0fc",
@@ -578,8 +591,9 @@
     "set_at_block": 9637847,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "23ed1dc22e5d4a091256ebcf14e3c4fb384f787c66da3512c5ffff1d0cc3130e",
@@ -672,8 +686,9 @@
     "set_at_block": 9639612,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "7c5e35b85eecf5a6f9a99307fc1a271b9056e761e673275750865f279bf7dc6a",
@@ -766,8 +781,9 @@
     "set_at_block": 9641411,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "ca9ef80f5b1f9d7a4283462b02142f86a022502619ae2e2daca326b6ec7c1c7d",
@@ -860,8 +876,9 @@
     "set_at_block": 9643203,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "452a3bf93b57d95e77eb071cd83140fd23279c2f7aecdf9163eadd08890a31a0",
@@ -954,8 +971,9 @@
     "set_at_block": 9645003,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "0e646398cfa362d4a14ac6d003ac0a2e3013c79e3261d996fa15083684f3b451",
@@ -1048,8 +1066,9 @@
     "set_at_block": 9646803,
     "set_at_block_equals_header_block": true,
     "source": "archive node",
-    "status": "verified"
+    "status": "header_matches_chain"
    },
+   "data_link": "not_reproduced",
    "file": {
     "dataset_revision": "ac0e5a8c51e3b66a546b76e9f3401ae7332f4734",
     "listed_object_id": "219bf1af7243fe10175db19d5fb922f49e6b81f300558b9a20b2fa5f6ac50964",
