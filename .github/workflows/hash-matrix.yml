@@ -117,17 +117,12 @@ jobs:
             "$RUNNER_TEMP"/work/part-*.json
           cat data/hash-matrix/*.json
 
-      - name: Aggregate the overview file
-        # Reads only files under data/ and writes data/overview.json.
-        continue-on-error: true
-        run: python3 -I pipeline/overview.py --data data
-
       - name: Commit the result
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          git add data/hash-matrix data/overview.json
+          git add data/hash-matrix
           if git diff --cached --quiet; then
             echo "nothing changed"
             exit 0
@@ -138,12 +133,21 @@ jobs:
           b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$b64"
           gitauth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $b64" "$@"; }
+          dc=$(git rev-parse HEAD)
           for attempt in 1 2 3 4; do
+            # overview.json is generated, so it is rebuilt on top of the
+            # current main each attempt and never rebased.
+            git reset -q --hard "$dc"
+            python3 -I pipeline/overview.py --data data || true
+            git add data/overview.json
+            if ! git diff --cached --quiet; then git commit -q -m "data: overview"; fi
             if gitauth push origin HEAD:main; then
               exit 0
             fi
             sleep $((attempt * 5))
+            git reset -q --hard "$dc"
             gitauth pull --rebase origin main
+            dc=$(git rev-parse HEAD)
           done
           echo "::error::could not push the result"
           exit 1

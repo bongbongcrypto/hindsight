@@ -187,34 +187,19 @@ recorded separately:
   reproduce, the published values are **not tied** to the commitment, and a
   match would be strong evidence while a mismatch shows nothing either way.
 
-**The result goes with the miner key, not the date.** Over the 46 checked
-runs (the 24 seasonal runs, the 12 recent runs and 10 spot checks of
-`data/hash-matrix/`) the recompression with blosc2 4.0.0 on one thread gives
-exactly the committed hash for 26 and not for 20. Grouped by the miner key in
-the file name:
-
-| Miner key | Checked | Reproduced | Not reproduced | Pattern |
-|---|---|---|---|---|
-| 5FkF684z | 16 | 16 | 0 | all (2026-06-18 to 2026-11-14) |
-| 5FkPaJTK | 1 | 1 | 0 | all |
-| 5EbpCNGK | 2 | 2 | 0 | all |
-| 5CqKFvq8 | 1 | 1 | 0 | all |
-| 5CnqnXiL | 13 | 6 | 7 | changes: reproduces up to 2026-10-28, not from 2026-11-15 |
-| 5C8LDSoj | 6 | 0 | 6 | none (2026-10-21 to 2026-11-26) |
-| 5C7UvdMH | 1 | 0 | 1 | none |
-| 5ChVayCx | 1 | 0 | 1 | none |
-| 5EEhp6EE | 5 | 0 | 5 | none |
-
-A date does not separate the two groups: 5FkF684z reproduces on 2026-11-14,
-after 5C8LDSoj fails on 2026-10-21. Within one key, 5CnqnXiL does switch,
-between 2026-10-28 and 2026-11-15, and every one of its December runs fails.
-Where a key reproduces, the published values are byte-for-byte the committed
-tensor (after float16 conversion and compression with the subnet's recipe,
-and each such seasonal run also has header = chain, commitment 30 to 39
-minutes after model start); where it does not, they are not tied. The runs
-are a sample, not every run, and the cause is not established; the strip on
-the page and `reproduction_summary` in `overview.json` are computed from the
-same rows.
+**The result is stated per miner key.** The checked runs are the seasonal
+runs, the recent runs and the spot checks of `data/hash-matrix/`; the
+recompression with blosc2 4.0.0 on one thread gives exactly the committed
+hash for some and not for others. The counts per set and per miner key (the
+key is in the file name), and whether a date separates the reproducing runs
+from the others inside one key, are not copied here because they change with
+every batch; read them from `reproduction_summary.by_set` and
+`reproduction_summary.by_miner` in `overview.json`. Where a run reproduces,
+the published values are byte-for-byte the committed tensor (after float16
+conversion and compression with the subnet's recipe); where it does not,
+they are not tied. The runs are a sample, not every run, and the cause is
+not established; the strip on the page and `reproduction_summary` in
+`overview.json` are computed from the same rows.
 
 **`overview.json`, `reproduction` and `reproduction_summary`.** `reproduction`
 has one row per checked run (`run`, `set` as `seasonal`, `recent` or

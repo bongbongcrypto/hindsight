@@ -2,8 +2,9 @@ name: hash-batch
 
 # Manual: apply the published Zeus recipe (blosc2 4.0.0, one thread) to a
 # list of published runs and record whether the recomputed hash equals the
-# header hash. Used to tell whether the reproduction boundary follows the
-# date or the miner. One result per run: data/hash-matrix/<run>-single.json.
+# header hash. Used to check, run by run, whether the published recipe
+# reproduces the header hash (results are grouped by miner key in
+# overview.json). One result per run: data/hash-matrix/<run>-single.json.
 # Shares the concurrency group with score-runs and hash-matrix so pushes
 # never overlap.
 on:
@@ -73,17 +74,21 @@ jobs:
           done
           echo "runs that did not finish:${failed:- none}" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Aggregate the overview file
-        # Reads only files under data/ and writes data/overview.json.
-        continue-on-error: true
-        run: python3 -I pipeline/overview.py --data data
+      - name: Keep the results as an artifact
+        # So a rejected push cannot lose them.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hash-batch-results
+          path: data/hash-matrix/*-single.json
+          if-no-files-found: ignore
 
       - name: Commit the results
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          git add data/hash-matrix data/overview.json
+          git add data/hash-matrix
           if git diff --cached --quiet; then
             echo "nothing changed"
             exit 0
@@ -94,12 +99,21 @@ jobs:
           b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$b64"
           gitauth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $b64" "$@"; }
+          dc=$(git rev-parse HEAD)
           for attempt in 1 2 3 4; do
+            # overview.json is generated, so it is rebuilt on top of the
+            # current main each attempt and never rebased.
+            git reset -q --hard "$dc"
+            python3 -I pipeline/overview.py --data data || true
+            git add data/overview.json
+            if ! git diff --cached --quiet; then git commit -q -m "data: overview"; fi
             if gitauth push origin HEAD:main; then
               exit 0
             fi
             sleep $((attempt * 5))
+            git reset -q --hard "$dc"
             gitauth pull --rebase origin main
+            dc=$(git rev-parse HEAD)
           done
           echo "::error::could not push the results"
           exit 1

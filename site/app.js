@@ -716,7 +716,12 @@
   }
   function minerNote() {
     var rs = D.ov.reproduction_summary, bm = rs.by_miner, g = minerGroups(bm);
-    return rs.checked_runs + " checked runs come from " + plural(bm.length, "miner key", "miner keys") + ": " + g.all.length + " reproduced in every checked run, " + g.none.length + " in none and " + g.changes.length + " in some. The result goes with the miner key" + (rs.date_separates ? "" : ", not with the date") + ", and the cause is not established.";
+    return (rs.by_set.check_only && rs.by_set.check_only.checked ? "With the " + rs.by_set.check_only.checked + " spot checks outside both sets, " : "") + rs.checked_runs + " checked runs come from " + plural(bm.length, "miner key", "miner keys") + ": " + g.all.length + " reproduced in every checked run, " + g.none.length + " in none and " + g.changes.length + " in some. " + (keyPattern(rs, g) ? "The result goes with the miner key, not with the date, and the cause" : "The cause") + " is not established.";
+  }
+  /* true only when some key reproduces somewhere, another fails somewhere, and the date does not separate them */
+  function keyPattern(rs, g) {
+    var bm = rs.by_miner;
+    return !rs.date_separates && bm.length > 1 && bm.some(function (m) { return m.reproduced > 0; }) && bm.some(function (m) { return m.reproduced < m.checked; });
   }
   function minerGroups(bm) {
     return { all: bm.filter(function (m) { return m.pattern === "all"; }), none: bm.filter(function (m) { return m.pattern === "none"; }), changes: bm.filter(function (m) { return m.pattern === "changes"; }) };
@@ -810,7 +815,7 @@
     var sz = narrow ? 7 : 8;
     lanes.forEach(function (ln, li) {
       var y0 = top + li * rowH, cy = y0 + 25;
-      g += '<line class="gr" x1="' + xl + '" x2="' + xr + '" y1="' + (cy + 0.5) + '" y2="' + (cy + 0.5) + '"/><text class="lane" x="' + xl + '" y="' + (y0 + 10) + '">' + esc(ln[1]) + (ln[0] === "chain" ? "" : ", " + ln[2].reproduced + " of " + plural(ln[2].checked, "run", "runs") + " reproduce") + "</text>";
+      g += '<line class="gr" x1="' + xl + '" x2="' + xr + '" y1="' + (cy + 0.5) + '" y2="' + (cy + 0.5) + '"/><text class="lane" x="' + xl + '" y="' + (y0 + 10) + '">' + esc(ln[1]) + (ln[0] === "chain" ? "" : ", " + ln[2].reproduced + " of " + plural(ln[2].checked, "run", "runs") + (ln[2].checked === 1 ? " reproduces" : " reproduce")) + "</text>";
       rows.forEach(function (r) {
         var x = X(Date.parse(r.model_start_utc)), yes = r.recipe_reproduced, tip = "Run " + runLabel(r.run) + " (" + r.set.replace("_", " ") + " set), miner " + r.miner_short + ": recipe " + reproWord(r) + "; header hash " + chainWord(r);
         if (ln[0] === "chain") {
@@ -862,13 +867,13 @@
   function keysWord(n) { return plural(n, "key", "keys"); }
   function minerClause(c) {
     var rs = c.rs, g = minerGroups(rs.by_miner);
-    if (rs.date_separates || !rs.by_miner.length) { return ""; }
+    if (!keyPattern(rs, g)) { return ""; }
     var parts = [];
     if (g.all.length) { parts.push("every checked run of " + keysWord(g.all.length) + " reproduces"); }
-    if (g.none.length) { parts.push("none of " + keysWord(g.none.length) + " does"); }
+    if (g.none.length) { parts.push("no checked run of " + keysWord(g.none.length) + " reproduces"); }
     g.changes.forEach(function (m) {
       var mine = c.rows.filter(function (r) { return r.miner_hotkey === m.miner_hotkey; }), ok = mine.filter(function (r) { return r.recipe_reproduced; }).map(function (r) { return r.run; }), no = mine.filter(function (r) { return !r.recipe_reproduced; }).map(function (r) { return r.run; });
-      parts.push(m.split_by_date ? m.miner_short + " reproduces up to " + runDate(ok.sort().pop()) + " and not from " + runDate(no.sort()[0]) : m.miner_short + " reproduces in " + m.reproduced + " of " + plural(m.checked, "run", "runs"));
+      parts.push(m.split_by_date ? m.miner_short + " reproduces up to " + runLabel(ok.sort().pop()) + " and not from " + runLabel(no.sort()[0]) : m.miner_short + " reproduces in " + m.reproduced + " of " + plural(m.checked, "run", "runs"));
     });
     var last = parts.pop(), list = parts.length ? parts.join(", ") + (parts.length > 1 ? "," : "") + " and " + last : last;
     return " In these runs it goes with the miner key, not the date: " + list + ".";
@@ -877,10 +882,11 @@
     var fails = rows.filter(function (r) { return !r.recipe_reproduced && r.float16_inexact_values !== null && r.float16_inexact_values !== undefined; });
     var oks = rows.filter(function (r) { return r.recipe_reproduced && r.float16_inexact_values !== null && r.float16_inexact_values !== undefined; });
     var unmeasured = rows.length - fails.length - oks.length;
+    var failAll = rows.filter(function (r) { return !r.recipe_reproduced; }).length, okAll = rows.length - failAll;
     if (!fails.length) { return ""; }
     var bad = fails.filter(function (r) { return r.float16_inexact_values > 0; }).length, badOk = oks.filter(function (r) { return r.float16_inexact_values > 0; }).length;
     var t = bad ? " " + bad + " of the " + fails.length + " failing runs measured hold stored values that are not exact float16 values." :
-      " Measured on all " + fails.length + " failing runs (runs.json, grid_and_units): every stored value is exactly a float16 value" + (oks.length ? (badOk ? "; " + badOk + " of the " + oks.length + " runs that reproduce are not" : "; the same holds for the " + oks.length + " runs that reproduce") : "") + ".";
+      " Measured on " + fails.length + " of the " + failAll + " failing runs (those in runs.json, grid_and_units): every stored value is exactly a float16 value" + (oks.length ? (badOk ? "; " + badOk + " of the " + oks.length + " measured runs that reproduce are not" : "; the same holds for " + oks.length + " of the " + okAll + " runs that reproduce") : "") + ".";
     return t + (unmeasured ? " " + plural(unmeasured, "checked run was", "checked runs were") + " not measured." : "");
   }
   function renderReproText(c) {
@@ -897,13 +903,14 @@
   }
   /* what the files in data/hash-matrix/ cover, from the rows that cite them */
   function matrixText(rows) {
-    var m = rows.filter(function (r) { return r.source.some(function (x) { return x.indexOf("data/hash-matrix/") === 0; }); });
+    var cited = rows.filter(function (r) { return r.source.some(function (x) { return x.indexOf("data/hash-matrix/") === 0; }); });
+    var m = cited.filter(function (r) { return r.blosc2_versions.length > 1 || r.variants_tried.length > 0; }), spot = cited.length - m.length;
     if (!m.length) { return ""; }
     var parts = m.map(function (r) {
       var hit = r.variants_tried.some(function (v) { return v.equals_header; });
-      return runDate(r.run) + " (" + plural(r.blosc2_versions.length, "blosc2 version", "blosc2 versions") + (r.variants_tried.length ? ", " + plural(r.variants_tried.length, "other setting", "other settings") + " tried, " + (hit ? "some matched" : "none matched") : "") + "; the recipe " + (r.recipe_reproduced ? "reproduces" : "does not reproduce") + " the hash)";
+      return runLabel(r.run) + " (" + plural(r.blosc2_versions.length, "blosc2 version", "blosc2 versions") + (r.variants_tried.length ? ", " + plural(r.variants_tried.length, "other setting", "other settings") + " tried, " + (hit ? "some matched" : "none matched") : "") + "; the recipe " + (r.recipe_reproduced ? "reproduces" : "does not reproduce") + " the hash)";
     });
-    return "Wider settings matrices were run on " + plural(m.length, "run", "runs") + ": " + parts.join("; ") + ".";
+    return "Wider settings matrices were run on " + plural(m.length, "run", "runs") + ": " + parts.join("; ") + "." + (spot ? " " + plural(spot, "further run was", "further runs were") + " checked with the recipe only." : "");
   }
 
   /* ---------- state and routing ---------- */

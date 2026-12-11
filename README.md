@@ -32,17 +32,15 @@ What the page shows (all numbers computed from the JSON):
   hollow where it does not, with a last row for whether the header hash
   equals the chain commitment. The sentence above it is generated from
   `data/overview.json` and states the per-miner result: the recipe reproduces
-  the committed hash for 26 of 46 checked runs, and it goes with the miner
-  key, not the date. Every checked run of 4 keys (5FkF684z, 5FkPaJTK,
-  5EbpCNGK, 5CqKFvq8) reproduces, none of 4 keys (5C8LDSoj, 5C7UvdMH,
-  5ChVayCx, 5EEhp6EE) does, and 5CnqnXiL reproduces up to 2026-10-28 and not
-  from 2026-11-15 (6 of 13 runs). These are sampled runs; the cause is not
-  established. The page generates
+  the committed hash for some checked runs and not for others, and the
+  result is stated per miner key (counts, and the date split inside a key,
+  are in `reproduction_summary.by_miner` of `data/overview.json`). These are
+  sampled runs; the cause is not established. The page generates
   the float16 sentence from the per-run measurement in `data/overview.json`
   (`float16_inexact_values`, from `grid_and_units` in `runs.json`, counted
   over the whole stored array): every stored value is exactly a float16 value
-  in all 17 failing runs and in the 19 that reproduce; spot checks are not
-  measured. A commitment to a hash of the
+  in the failing runs and the reproducing runs recorded in `runs.json`; the
+  spot checks are not measured. A commitment to a hash of the
   uncompressed float16 values, or publication of the committed bytes, would
   make every file checkable.
 - A sample selector: the recent set (default), the seasonal set, or both. The
@@ -65,9 +63,9 @@ What the page shows (all numbers computed from the JSON):
 - "Numbers in full" states how many scored runs had their commitment read
   through a subnet 19 snapshot and how many from the archive node (currently
   none from a snapshot). The hash sentences are computed per set from
-  `runs.json` and `data/overview.json`: the recompression reproduces the
-  committed hash for the older seasonal runs and not for the recent ones, so
-  no single "0 of N" is claimed.
+  `runs.json` and `data/overview.json`: the counts are given per set
+  (`by_set` in `data/overview.json`) and per miner key, so no single "0 of N"
+  is claimed.
 - The limits are a disclosure whose summary states the three main limits.
 
 View it locally from the repository root:

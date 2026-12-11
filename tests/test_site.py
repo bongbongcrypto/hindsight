@@ -128,10 +128,12 @@ class NoDateBoundaryFramingTests(unittest.TestCase):
     """The hash result goes with the miner key; it must not be framed as a date boundary."""
 
     BANNED = ("up to 2026-10-22", "from 2026-10-29", "after about 2026-10-22", "brk-mark",
-              "last_reproduced_run", "first_not_reproduced_after")
+              "last_reproduced_run", "first_not_reproduced_after", "older seasonal runs",
+              "reproduction boundary")
 
     def test_files_do_not_frame_the_result_by_date(self):
-        for rel in ("README.md", "data/README.md", "site/app.js", "site/style.css"):
+        for rel in ("README.md", "data/README.md", "site/app.js", "site/style.css",
+                    ".github/workflows/hash-batch.yml"):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
                 text = fh.read()
             for bad in self.BANNED:
