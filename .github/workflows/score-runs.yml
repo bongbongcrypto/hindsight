@@ -1,0 +1,98 @@
+name: score-runs
+
+# Scores the newest published Zeus forecast runs against ERA5 and ECMWF IFS
+# and commits the result under data/. Manual only: each run downloads about
+# 1.5 GB per model run. Do not put this on a schedule more often than daily.
+on:
+  workflow_dispatch:
+    inputs:
+      max_runs:
+        description: "Process the newest N published runs (already stored runs are not downloaded again)"
+        required: false
+        default: "12"
+
+permissions: {}
+
+concurrency:
+  group: score-runs
+  cancel-in-progress: false
+
+jobs:
+  score:
+    # The job pushes to main, so it only ever runs from main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    env:
+      MAX_RUNS: ${{ inputs.max_runs }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Install pinned dependencies (hash-checked wheels only)
+        run: |
+          set -eu
+          echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet \
+            --require-hashes --only-binary :all: --no-deps \
+            -r pipeline/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -m pip list --format=freeze
+
+      - name: Tests (no network)
+        env:
+          HINDSIGHT_REQUIRE_HEAVY: "1"
+        run: |
+          set -eu
+          "$RUNNER_TEMP/venv/bin/python" -I witness/witness.py --selftest
+          "$RUNNER_TEMP/venv/bin/python" -I -m unittest discover -s tests -v
+
+      - name: Score runs
+        id: score
+        run: |
+          set -u
+          set +e
+          "$RUNNER_TEMP/venv/bin/python" -I pipeline/pipeline.py run \
+            --data data --max-runs "${MAX_RUNS:-12}" \
+            --github-output "$GITHUB_OUTPUT"
+          rc=$?
+          set -e
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # 4 = data written, hash recipe not reproduced for some run:
+          # commit the data, then fail in the last step.
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 4 ]; then
+            exit "$rc"
+          fi
+
+      - name: Commit the data
+        run: |
+          set -eu
+          git add data/places.json data/runs.json data/summary.json \
+            data/points data/observed data/scores
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: scores for newest Zeus runs"
+          for attempt in 1 2 3 4; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+            git pull --rebase origin main
+          done
+          echo "::error::could not push the data"
+          exit 1
+
+      - name: Fail if a hash check did not reproduce
+        if: steps.score.outputs.rc == '4'
+        run: |
+          echo "::error::the hash recipe did not reproduce the published hash for at least one run; see data/runs.json"
+          exit 1

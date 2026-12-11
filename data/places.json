@@ -1,0 +1,437 @@
+{
+ "grid": {
+  "latitude_range": [
+   -90.0,
+   90.0
+  ],
+  "longitude_range": [
+   -180.0,
+   179.75
+  ],
+  "rule": "nearest point of the 0.25 degree grid",
+  "step_degrees": 0.25
+ },
+ "places": [
+  {
+   "continent": "Africa",
+   "country": "Egypt",
+   "grid_latitude": 30.0,
+   "grid_longitude": 31.25,
+   "id": "cairo",
+   "latitude": 30.04,
+   "longitude": 31.24,
+   "name": "Cairo"
+  },
+  {
+   "continent": "Africa",
+   "country": "Nigeria",
+   "grid_latitude": 6.5,
+   "grid_longitude": 3.5,
+   "id": "lagos",
+   "latitude": 6.52,
+   "longitude": 3.38,
+   "name": "Lagos"
+  },
+  {
+   "continent": "Africa",
+   "country": "Kenya",
+   "grid_latitude": -1.25,
+   "grid_longitude": 36.75,
+   "id": "nairobi",
+   "latitude": -1.29,
+   "longitude": 36.82,
+   "name": "Nairobi"
+  },
+  {
+   "continent": "Africa",
+   "country": "South Africa",
+   "grid_latitude": -26.25,
+   "grid_longitude": 28.0,
+   "id": "johannesburg",
+   "latitude": -26.2,
+   "longitude": 28.05,
+   "name": "Johannesburg"
+  },
+  {
+   "continent": "Africa",
+   "country": "South Africa",
+   "grid_latitude": -34.0,
+   "grid_longitude": 18.5,
+   "id": "cape-town",
+   "latitude": -33.92,
+   "longitude": 18.42,
+   "name": "Cape Town"
+  },
+  {
+   "continent": "Africa",
+   "country": "Morocco",
+   "grid_latitude": 33.5,
+   "grid_longitude": -7.5,
+   "id": "casablanca",
+   "latitude": 33.57,
+   "longitude": -7.59,
+   "name": "Casablanca"
+  },
+  {
+   "continent": "Africa",
+   "country": "Senegal",
+   "grid_latitude": 14.75,
+   "grid_longitude": -17.5,
+   "id": "dakar",
+   "latitude": 14.69,
+   "longitude": -17.45,
+   "name": "Dakar"
+  },
+  {
+   "continent": "Asia",
+   "country": "Japan",
+   "grid_latitude": 35.75,
+   "grid_longitude": 139.75,
+   "id": "tokyo",
+   "latitude": 35.68,
+   "longitude": 139.69,
+   "name": "Tokyo"
+  },
+  {
+   "continent": "Asia",
+   "country": "South Korea",
+   "grid_latitude": 37.5,
+   "grid_longitude": 127.0,
+   "id": "seoul",
+   "latitude": 37.57,
+   "longitude": 126.98,
+   "name": "Seoul"
+  },
+  {
+   "continent": "Asia",
+   "country": "China",
+   "grid_latitude": 40.0,
+   "grid_longitude": 116.5,
+   "id": "beijing",
+   "latitude": 39.9,
+   "longitude": 116.41,
+   "name": "Beijing"
+  },
+  {
+   "continent": "Asia",
+   "country": "India",
+   "grid_latitude": 19.0,
+   "grid_longitude": 73.0,
+   "id": "mumbai",
+   "latitude": 19.08,
+   "longitude": 72.88,
+   "name": "Mumbai"
+  },
+  {
+   "continent": "Asia",
+   "country": "India",
+   "grid_latitude": 28.5,
+   "grid_longitude": 77.25,
+   "id": "delhi",
+   "latitude": 28.61,
+   "longitude": 77.21,
+   "name": "Delhi"
+  },
+  {
+   "continent": "Asia",
+   "country": "Singapore",
+   "grid_latitude": 1.25,
+   "grid_longitude": 103.75,
+   "id": "singapore",
+   "latitude": 1.35,
+   "longitude": 103.82,
+   "name": "Singapore"
+  },
+  {
+   "continent": "Asia",
+   "country": "Thailand",
+   "grid_latitude": 13.75,
+   "grid_longitude": 100.5,
+   "id": "bangkok",
+   "latitude": 13.76,
+   "longitude": 100.5,
+   "name": "Bangkok"
+  },
+  {
+   "continent": "Asia",
+   "country": "United Arab Emirates",
+   "grid_latitude": 25.25,
+   "grid_longitude": 55.25,
+   "id": "dubai",
+   "latitude": 25.2,
+   "longitude": 55.27,
+   "name": "Dubai"
+  },
+  {
+   "continent": "Asia",
+   "country": "Russia",
+   "grid_latitude": 55.0,
+   "grid_longitude": 83.0,
+   "id": "novosibirsk",
+   "latitude": 55.01,
+   "longitude": 82.93,
+   "name": "Novosibirsk"
+  },
+  {
+   "continent": "Asia",
+   "country": "Indonesia",
+   "grid_latitude": -6.25,
+   "grid_longitude": 106.75,
+   "id": "jakarta",
+   "latitude": -6.21,
+   "longitude": 106.85,
+   "name": "Jakarta"
+  },
+  {
+   "continent": "Europe",
+   "country": "United Kingdom",
+   "grid_latitude": 51.5,
+   "grid_longitude": -0.25,
+   "id": "london",
+   "latitude": 51.51,
+   "longitude": -0.13,
+   "name": "London"
+  },
+  {
+   "continent": "Europe",
+   "country": "France",
+   "grid_latitude": 48.75,
+   "grid_longitude": 2.25,
+   "id": "paris",
+   "latitude": 48.86,
+   "longitude": 2.35,
+   "name": "Paris"
+  },
+  {
+   "continent": "Europe",
+   "country": "Germany",
+   "grid_latitude": 52.5,
+   "grid_longitude": 13.5,
+   "id": "berlin",
+   "latitude": 52.52,
+   "longitude": 13.4,
+   "name": "Berlin"
+  },
+  {
+   "continent": "Europe",
+   "country": "Spain",
+   "grid_latitude": 40.5,
+   "grid_longitude": -3.75,
+   "id": "madrid",
+   "latitude": 40.42,
+   "longitude": -3.7,
+   "name": "Madrid"
+  },
+  {
+   "continent": "Europe",
+   "country": "Italy",
+   "grid_latitude": 42.0,
+   "grid_longitude": 12.5,
+   "id": "rome",
+   "latitude": 41.9,
+   "longitude": 12.5,
+   "name": "Rome"
+  },
+  {
+   "continent": "Europe",
+   "country": "Russia",
+   "grid_latitude": 55.75,
+   "grid_longitude": 37.5,
+   "id": "moscow",
+   "latitude": 55.76,
+   "longitude": 37.62,
+   "name": "Moscow"
+  },
+  {
+   "continent": "Europe",
+   "country": "Iceland",
+   "grid_latitude": 64.25,
+   "grid_longitude": -22.0,
+   "id": "reykjavik",
+   "latitude": 64.15,
+   "longitude": -21.94,
+   "name": "Reykjavik"
+  },
+  {
+   "continent": "Europe",
+   "country": "Turkey",
+   "grid_latitude": 41.0,
+   "grid_longitude": 29.0,
+   "id": "istanbul",
+   "latitude": 41.01,
+   "longitude": 28.98,
+   "name": "Istanbul"
+  },
+  {
+   "continent": "Europe",
+   "country": "Norway (Svalbard)",
+   "grid_latitude": 78.25,
+   "grid_longitude": 15.75,
+   "id": "longyearbyen",
+   "latitude": 78.22,
+   "longitude": 15.63,
+   "name": "Longyearbyen"
+  },
+  {
+   "continent": "North America",
+   "country": "United States",
+   "grid_latitude": 40.75,
+   "grid_longitude": -74.0,
+   "id": "new-york",
+   "latitude": 40.71,
+   "longitude": -74.01,
+   "name": "New York"
+  },
+  {
+   "continent": "North America",
+   "country": "United States",
+   "grid_latitude": 34.0,
+   "grid_longitude": -118.25,
+   "id": "los-angeles",
+   "latitude": 34.05,
+   "longitude": -118.24,
+   "name": "Los Angeles"
+  },
+  {
+   "continent": "North America",
+   "country": "United States",
+   "grid_latitude": 42.0,
+   "grid_longitude": -87.75,
+   "id": "chicago",
+   "latitude": 41.88,
+   "longitude": -87.63,
+   "name": "Chicago"
+  },
+  {
+   "continent": "North America",
+   "country": "United States",
+   "grid_latitude": 29.75,
+   "grid_longitude": -95.25,
+   "id": "houston",
+   "latitude": 29.76,
+   "longitude": -95.37,
+   "name": "Houston"
+  },
+  {
+   "continent": "North America",
+   "country": "Canada",
+   "grid_latitude": 43.75,
+   "grid_longitude": -79.5,
+   "id": "toronto",
+   "latitude": 43.65,
+   "longitude": -79.38,
+   "name": "Toronto"
+  },
+  {
+   "continent": "North America",
+   "country": "United States",
+   "grid_latitude": 61.25,
+   "grid_longitude": -150.0,
+   "id": "anchorage",
+   "latitude": 61.22,
+   "longitude": -149.9,
+   "name": "Anchorage"
+  },
+  {
+   "continent": "South America",
+   "country": "Brazil",
+   "grid_latitude": -23.5,
+   "grid_longitude": -46.75,
+   "id": "sao-paulo",
+   "latitude": -23.55,
+   "longitude": -46.63,
+   "name": "Sao Paulo"
+  },
+  {
+   "continent": "South America",
+   "country": "Argentina",
+   "grid_latitude": -34.5,
+   "grid_longitude": -58.5,
+   "id": "buenos-aires",
+   "latitude": -34.6,
+   "longitude": -58.38,
+   "name": "Buenos Aires"
+  },
+  {
+   "continent": "South America",
+   "country": "Peru",
+   "grid_latitude": -12.0,
+   "grid_longitude": -77.0,
+   "id": "lima",
+   "latitude": -12.05,
+   "longitude": -77.04,
+   "name": "Lima"
+  },
+  {
+   "continent": "South America",
+   "country": "Brazil",
+   "grid_latitude": -3.0,
+   "grid_longitude": -60.0,
+   "id": "manaus",
+   "latitude": -3.12,
+   "longitude": -60.02,
+   "name": "Manaus"
+  },
+  {
+   "continent": "South America",
+   "country": "Chile",
+   "grid_latitude": -33.5,
+   "grid_longitude": -70.75,
+   "id": "santiago",
+   "latitude": -33.45,
+   "longitude": -70.67,
+   "name": "Santiago"
+  },
+  {
+   "continent": "Oceania",
+   "country": "Australia",
+   "grid_latitude": -33.75,
+   "grid_longitude": 151.25,
+   "id": "sydney",
+   "latitude": -33.87,
+   "longitude": 151.21,
+   "name": "Sydney"
+  },
+  {
+   "continent": "Oceania",
+   "country": "Australia",
+   "grid_latitude": -32.0,
+   "grid_longitude": 115.75,
+   "id": "perth",
+   "latitude": -31.95,
+   "longitude": 115.86,
+   "name": "Perth"
+  },
+  {
+   "continent": "Oceania",
+   "country": "New Zealand",
+   "grid_latitude": -36.75,
+   "grid_longitude": 174.75,
+   "id": "auckland",
+   "latitude": -36.85,
+   "longitude": 174.76,
+   "name": "Auckland"
+  },
+  {
+   "continent": "Oceania",
+   "country": "United States (Hawaii)",
+   "grid_latitude": 21.25,
+   "grid_longitude": -157.75,
+   "id": "honolulu",
+   "latitude": 21.31,
+   "longitude": -157.86,
+   "name": "Honolulu"
+  },
+  {
+   "continent": "Antarctica",
+   "country": "Antarctica",
+   "grid_latitude": -77.75,
+   "grid_longitude": 166.75,
+   "id": "mcmurdo",
+   "latitude": -77.85,
+   "longitude": 166.67,
+   "name": "McMurdo Station"
+  }
+ ],
+ "schema": 1
+}
