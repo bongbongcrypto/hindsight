@@ -120,7 +120,12 @@ value that is missing stays missing and is counted as missing.
     `place_runs` and `complete_days` are given per row, `shown_by_default`
     is true from 3 runs, and `common_run_set` scores lead days 1 to the
     deepest day (at most 15) that at least 3 runs reach over the same runs
-    only. Lead day 16 holds the single hour 360. `common_run_set.gap_growth`
+    only. Lead day 16 holds the single hour 360. `complete_days` compares
+    the hours with `place_runs`, which counts only runs with an ERA5 hour in
+    that lead day; the page also marks a row partial when `runs` is below the
+    number of runs scored at the place (the seasonal lead days 11 to 15,
+    where one run has no ERA5 hour yet, have `complete_days` true and are
+    shown as partial). `common_run_set.gap_growth`
     gives, for each lead day, the raw gap on those runs, the raw gap at lead
     hour 0 on the same runs, their difference and a 90 % bootstrap interval
     for the difference drawn from the same resamples for both figures. The
