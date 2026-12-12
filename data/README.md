@@ -13,7 +13,7 @@ value that is missing stays missing and is counted as missing.
 | `points/<run>.json` | Per run and place: the Zeus values (361 hourly values, degC) and the ECMWF IFS values for the same hours. These are the only Zeus values kept; the 1.5 GB files are deleted after reading. |
 | `observed/<place>.json` | ERA5 hourly 2 m temperature (degC) at the grid point, as served by Open-Meteo. Missing hours are `null`. |
 | `scores/<place>.json` | Per run and lead day and aggregated by lead day: Zeus mean, IFS mean, observed mean, mean absolute error of both, number of hours, the number of hours in which each was closer, debiased errors (three variants) and 90 % intervals (`ci90`). Schema 2. |
-| `summary.json` | The same aggregate over all places, with the number of runs behind each lead day, the error at lead hour 0 and over lead hours 0 to 5, debiased errors, a common-run-set view, `bootstrap` (method) and `hash_check`. Schema 2. This is the `recent` set. |
+| `summary.json` | The same aggregate over all places, with the number of runs behind each lead day, the error at lead hour 0 and over lead hours 0 to 5, debiased errors, a common-run-set view, `bootstrap` (method, with `start_date_blocks`), `reproduced_only` and `hash_check`. Schema 2. This is the `recent` set. |
 | `summary-seasonal.json`, `scores-seasonal/` | The same files for the `seasonal` set: the 00 UTC run of every 7th day, 2026-06-18 to 2026-11-26. Lead days 1 to 15 can be scored. Each run record in `runs.json` has `set` (`recent` or `seasonal`; records without it are `recent`). |
 | `commitments/` | On-chain commitment snapshots recorded through SN19 (see the main README). |
 
@@ -145,7 +145,19 @@ value that is missing stays missing and is counted as missing.
     `gap_debiased_diurnal_includes_zero`. Runs 6 hours apart share weather, so
     runs are not independent and the intervals are narrower than they would
     be for independent runs; for the seasonal set (one run a week) this
-    matters little. Each offset is held fixed in the resamples, so the
+    matters little. As a sensitivity check the pooled summary rows (each lead
+    day, `lead_hour_0`, `lead_hours_early`) of a set with several runs per
+    start date also have `ci90.by_start_date`: the same gaps, with whole UTC
+    start dates drawn with replacement (all d^d draws counted exactly, for up
+    to 8 dates, no seed; lo is the smallest value with cumulative weight at
+    least 5 %, hi the smallest with at least 95 %). It is not a better
+    interval but a different resampling unit, and with a handful of dates it
+    is itself rough; its quantile rule also differs slightly from the
+    percentile rule of the run interval, so the two are not like for like in
+    the third decimal. `bootstrap.start_date_blocks` says how many dates and
+    runs there are; for the seasonal set start dates equal runs, so there is
+    no separate field. Per-place files never have it. Each offset is held
+    fixed in the resamples, so the
     uncertainty of estimating it is not in the debiased intervals, and a
     place row resamples all runs of the set, including runs that do not reach
     that lead day. Lead days reached by fewer than 3 runs have `ci90: null`.
@@ -155,6 +167,17 @@ value that is missing stays missing and is counted as missing.
     for the current set); with 1000 resamples and the earlier offsets the counts moved by
     several places between draws, and with 90 % intervals about 4 of 42
     places would exclude 0 by chance alone.
+11c. **Reproduced runs only.** `reproduced_only` in each summary restricts
+    the day 1 and lead hour 0 rows to the runs whose recomputed hash equals
+    the header hash (the Zeus recipe; `recomputed_equals_header` in
+    `runs.json`). `rule` states this, `runs` lists the runs (sorted, empty
+    when none), `runs_checked` and `runs_reproduced` count them. The subset
+    is re-scored on its own, so the leave-one-run-out offsets are estimated
+    from those runs only, and the rows have the same shape and the same
+    interval method as the summary rows (`day1` is the lead day 1 row,
+    `lead_hour_0` the lead hour 0 row). Both are null when fewer than 3 runs
+    reproduce, which is the case for a set where none do. This block makes
+    no claim about why the other runs do not reproduce.
 12. **Commitment.** `runs.json` holds, per run, the miner hotkey, the hash
     and block number from the file header, and the on-chain value of
     `Commitments.CommitmentOf(18, hotkey)` read at that block: either from a

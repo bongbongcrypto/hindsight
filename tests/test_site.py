@@ -156,5 +156,30 @@ class NoDateBoundaryFramingTests(unittest.TestCase):
                 self.assertNotIn(bad, text, "%s contains %r" % (rel, bad))
 
 
+class StartDateAndReproducedTextTests(unittest.TestCase):
+    NEW_FILES = ("README.md", "data/README.md", "index.html", "site/app.js")
+
+    def test_app_js_builds_the_new_sentences_from_data(self):
+        js = read("site/app.js")
+        for needle in ("start dates instead of runs", "a sensitivity check", "reproduced_only", "by_start_date"):
+            self.assertIn(needle, js)
+        self.assertIn("start dates", read("index.html"))
+        i = js.index("function reproducedSentence")
+        body = js[i:js.index("function renderHero", i)]
+        # the offset-removed value is built before the raw one, and lead hour 0 is always named
+        self.assertLess(body.index("with the same offset removed"), body.index('" raw"'))
+        self.assertIn("lead hour 0", body)
+        self.assertIn("reproduces none of", body)
+
+    def test_new_text_makes_no_intent_claims(self):
+        for rel in self.NEW_FILES:
+            text = read(rel).lower()
+            if rel == "data/README.md":
+                # older text there is not part of this change: check the new passage only
+                text = text[text.index("as a sensitivity check"):text.index("12. **commitment.**")]
+            for bad in ("cheat", "fraud", "tamper", "manipulat", "the miner, not the date"):
+                self.assertNotIn(bad, text, "%s contains %r" % (rel, bad))
+
+
 if __name__ == "__main__":
     unittest.main()

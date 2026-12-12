@@ -5,6 +5,13 @@
   "note": "runs 6 hours apart share weather, so the intervals are narrower than they would be for independent runs",
   "resamples": 10000,
   "seed": 20261212,
+  "start_date_blocks": {
+   "dates": 24,
+   "note": "one run per start date, so start-date blocks equal runs and the run interval is the start-date interval",
+   "runs": 24,
+   "separate_interval": false,
+   "unit": "UTC start date of the run (YYYYMMDD of model_start_utc)"
+  },
   "unit_resampled": "whole runs"
  },
  "by_lead_day": [
@@ -2068,7 +2075,7 @@
   "through_lead_day": 15
  },
  "early_hours": 6,
- "generated_at_utc": "2026-12-11T23:49",
+ "generated_at_utc": "2026-12-12T04:18",
  "hash_check": {
   "header_matches_chain": 24,
   "note": "header_matches_chain: the hash in the file header equals the on-chain commitment. published_values_reproduce_hash: recompressing the published values gives that hash. Both counts cover the runs of this set only and the second is decided run by run: each run it is false for has published values this project cannot tie to its commitment (runs.json names them).",
@@ -2185,6 +2192,148 @@
  },
  "min_runs_shown_by_default": 3,
  "places": 42,
+ "reproduced_only": {
+  "day1": {
+   "ci90": {
+    "gap_c": [
+     0.44729,
+     0.50992
+    ],
+    "gap_debiased_c": [
+     0.42168,
+     0.49539
+    ],
+    "gap_debiased_diurnal_c": null,
+    "gap_debiased_diurnal_includes_zero": null,
+    "gap_debiased_includes_zero": false,
+    "gap_includes_zero": false,
+    "ifs_mae_c": [
+     1.05976,
+     1.116
+    ],
+    "ifs_mae_debiased_c": [
+     1.05723,
+     1.1184
+    ],
+    "ifs_mae_debiased_diurnal_c": null,
+    "level": 0.9,
+    "method": "percentile bootstrap over runs",
+    "resamples": 10000,
+    "seed": 20261212,
+    "zeus_mae_c": [
+     0.58859,
+     0.63119
+    ],
+    "zeus_mae_debiased_c": [
+     0.60575,
+     0.65366
+    ],
+    "zeus_mae_debiased_diurnal_c": null
+   },
+   "complete_days": true,
+   "hours": 19152,
+   "ifs_closer_hours": 5799,
+   "ifs_mae_c": 1.08817,
+   "ifs_mae_debiased_c": 1.08733,
+   "ifs_mae_debiased_diurnal_c": null,
+   "ifs_mae_debiased_insample_c": 1.06921,
+   "ifs_mae_minus_early_c": 0.03823,
+   "ifs_mean_c": 20.12897,
+   "lead_day": 1,
+   "observed_mean_c": 20.05792,
+   "place_runs": 798,
+   "runs": 19,
+   "shown_by_default": true,
+   "tie_hours": 456,
+   "zeus_closer_hours": 12897,
+   "zeus_closer_share": 0.6734,
+   "zeus_mae_c": 0.60895,
+   "zeus_mae_debiased_c": 0.62801,
+   "zeus_mae_debiased_diurnal_c": null,
+   "zeus_mae_debiased_insample_c": 0.61633,
+   "zeus_mae_minus_early_c": 0.00593,
+   "zeus_mean_c": 20.11657
+  },
+  "lead_hour_0": {
+   "ci90": {
+    "gap_c": [
+     0.52353,
+     0.60144
+    ],
+    "gap_debiased_c": [
+     0.29551,
+     0.39758
+    ],
+    "gap_debiased_diurnal_c": null,
+    "gap_debiased_diurnal_includes_zero": null,
+    "gap_debiased_includes_zero": false,
+    "gap_includes_zero": false,
+    "ifs_mae_c": [
+     1.05351,
+     1.14699
+    ],
+    "ifs_mae_debiased_c": [
+     0.8432,
+     0.95134
+    ],
+    "ifs_mae_debiased_diurnal_c": null,
+    "level": 0.9,
+    "method": "percentile bootstrap over runs",
+    "resamples": 10000,
+    "seed": 20261212,
+    "zeus_mae_c": [
+     0.51225,
+     0.56212
+    ],
+    "zeus_mae_debiased_c": [
+     0.5241,
+     0.58158
+    ],
+    "zeus_mae_debiased_diurnal_c": null
+   },
+   "hours": 798,
+   "ifs_closer_hours": 184,
+   "ifs_mae_c": 1.10025,
+   "ifs_mae_debiased_c": 0.89752,
+   "ifs_mae_debiased_diurnal_c": null,
+   "ifs_mae_debiased_insample_c": 0.8678,
+   "ifs_mean_c": 19.12243,
+   "observed_mean_c": 18.9282,
+   "tie_hours": 23,
+   "zeus_closer_hours": 591,
+   "zeus_closer_share": 0.7406,
+   "zeus_mae_c": 0.53631,
+   "zeus_mae_debiased_c": 0.55111,
+   "zeus_mae_debiased_diurnal_c": null,
+   "zeus_mae_debiased_insample_c": 0.53128,
+   "zeus_mean_c": 18.90655
+  },
+  "offsets": "re-estimated from these runs only (leave one run out within them)",
+  "rule": "runs whose recomputed hash equals the header hash (the Zeus recipe), runs.json recomputed_equals_header",
+  "runs": [
+   "2026061800",
+   "2026062500",
+   "2026070200",
+   "2026070900",
+   "2026071600",
+   "2026072300",
+   "2026073000",
+   "2026080600",
+   "2026081300",
+   "2026082000",
+   "2026082700",
+   "2026090300",
+   "2026091000",
+   "2026091700",
+   "2026092400",
+   "2026100100",
+   "2026100800",
+   "2026101500",
+   "2026102200"
+  ],
+  "runs_checked": 24,
+  "runs_reproduced": 19
+ },
  "runs": [
   "2026061800",
   "2026062500",

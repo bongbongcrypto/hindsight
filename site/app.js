@@ -240,6 +240,22 @@
     $("verdict").innerHTML = h;
   }
   /* the first screen: one sentence, three figures, in plain words; numbers from data/overview.json */
+  /* the reproduced_only block of a summary: day 1 and lead hour 0 on the runs whose published values the Zeus recipe reproduces */
+  function reproducedSentence(k) {
+    var ro = D.sets[k].summary.reproduced_only, MIN = D.sets[k].summary.min_runs_shown_by_default || 3;
+    if (!ro) { return ""; }
+    var sp = (S.sample === "all" ? " " : "");
+    if (ro.runs_reproduced === 0) { return sp + "The Zeus team\u2019s hash recipe reproduces none of these " + ro.runs_checked + " runs, so these figures cannot be limited to reproduced runs."; }
+    if (ro.runs_reproduced < MIN || !ro.day1 || !ro.lead_hour_0) { return sp + "The Zeus team\u2019s hash recipe reproduces " + ro.runs_reproduced + " of these " + ro.runs_checked + " runs, too few for figures of their own."; }
+    function part(r) {
+      var dd = r.ci90 && r.ci90.gap_debiased_diurnal_c && r.ifs_mae_debiased_diurnal_c !== null && r.ifs_mae_debiased_diurnal_c !== undefined;
+      var z = dd ? r.zeus_mae_debiased_diurnal_c : r.zeus_mae_debiased_c, f = dd ? r.ifs_mae_debiased_diurnal_c : r.ifs_mae_debiased_c;
+      return { dd: dd, text: sgn(f - z) + " " + ciText(dd ? r.ci90.gap_debiased_diurnal_c : r.ci90.gap_debiased_c) + " with the same offset removed and " + sgn(r.ifs_mae_c - r.zeus_mae_c) + " " + ciText(r.ci90.gap_c) + " raw" };
+    }
+    var a = part(ro.day1), b = part(ro.lead_hour_0);
+    var what = a.dd ? "with an offset that depends on the hour of day removed" : "with a constant offset removed";
+    return sp + "On the " + ro.runs_reproduced + " of " + ro.runs_checked + " runs whose hash the Zeus team\u2019s recipe reproduces, with offsets estimated from those runs alone: day 1 gap " + a.text.replace("with the same offset removed", what) + "; at lead hour 0 " + b.text + ".";
+  }
   function renderHero() {
     var k = heroSet(), v = D.ov.sets[k].verdict, d1 = v.day1, l0 = v.lead_hour_0, hl = v.headline, ids = D.sets[k].runIds;
     /* both sets: day 1 and lead hour 0 compared on the same offset-removed measure */
@@ -278,10 +294,16 @@
     }).join("");
     var share = l0.raw_gap > 0 && l0.deb_gap !== null && l0.deb_gap !== undefined ? (l0.raw_gap - l0.deb_gap) / l0.raw_gap : null;
     $("figs-raw0").textContent = !hasDeb || share === null ? "" : " Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + ", of which " + sgn(l0.raw_gap - l0.deb_gap) + U + " goes when each model\u2019s offset is removed.";
+    /* sensitivity check: whole start dates resampled instead of runs (no field when one run per date) */
+    var sd = D.sets[k].summary, sdKey = diurnal ? "gap_debiased_diurnal_c" : "gap_debiased_c";
+    var sd1 = sd.by_lead_day[0] && sd.by_lead_day[0].ci90 && sd.by_lead_day[0].ci90.by_start_date, sd0 = sd.lead_hour_0 && sd.lead_hour_0.ci90 && sd.lead_hour_0.ci90.by_start_date;
+    if (hasDeb && sd1 && sd0 && sd1[sdKey] && sd0[sdKey]) {
+      $("figs-raw0").textContent += " Resampling whole start dates instead of runs gives " + ciText(sd1[sdKey]) + " at day 1 and " + ciText(sd0[sdKey]) + " at lead hour 0 with the same offset removed, a sensitivity check that is itself rough with " + sd1.dates + " dates.";
+    }
     var other = k === "seasonal" ? "recent" : "seasonal", ov = D.ov.sets[other].verdict, oids = D.sets[other].runIds;
     var ovar = ov.variant === "diurnal" ? "an offset that depends on the hour of day" : "a constant offset";
     $("hero-set2").textContent = !oids.length ? "" : SETNAME[other] + ", all " + D.places.length + " places" + (other === "seasonal" ? " (" + oids.length + " weekly 00 UTC runs, " : " (" + plural(oids.length, "run", "runs") + ", ") + runDate(oids[0]) + " to " + runDate(oids[oids.length - 1]) + "): day 1 gap " + sgn(ov.day1.deb_gap) + " " + ciText(ov.day1.deb_ci) + " with " + ovar + " removed" + (ov.lead_hour_0 && ov.lead_hour_0.deb_gap !== null && ov.lead_hour_0.deb_gap !== undefined ? ", " + sgn(ov.lead_hour_0.deb_gap) + " at lead hour 0 with the same offset removed" : "") + ".";
-    $("hero-note").textContent = (S.sample === "all" ?"Both sets are selected: this block shows the recent set, the sections below show both." : "");
+    $("hero-note").textContent = (S.sample === "all" ?"Both sets are selected: this block shows the recent set, the sections below show both." : "") + reproducedSentence(k);
     var last = Object.keys(D.runs).concat(ids, oids).sort().pop(), gen = [D.sets.recent.summary.generated_at_utc, D.sets.seasonal.summary.generated_at_utc].filter(Boolean).sort().pop();
     $("mast-scored").innerHTML = (gen ? "Scored " + esc(gen.slice(0, 10)) : "") + (last ? (gen ? '<span class="mast-data"> \u00b7 data to ' : '<span class="mast-data">Data to ') + esc(runDate(last)) + "</span>" : "");
   }

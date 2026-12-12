@@ -20,6 +20,7 @@ import argparse
 import datetime
 import hashlib
 import importlib.util
+import itertools
 import json
 import math
 import operator
@@ -61,6 +62,9 @@ CI_LEVEL = 0.90
 HARMONIC_MIN_HOURS = 12
 # lead hours 0..360 span lead days 1..16; day 16 holds one hour only
 MAX_COMMON_DAY = 15
+# start dates up to which the start-date interval is enumerated exactly
+# (d^d draws counted as multisets: 6,435 at 8 dates)
+MAX_BLOCK_DATES = 8
 SET_NAMES = ("recent", "seasonal")
 # Variables in the on-chain commitment, in the order the subnet hashes them
 # (sorted names), 32 bytes each; first field = 0-360 h window.
@@ -625,11 +629,108 @@ def run_draws(k, resamples=BOOTSTRAP_RESAMPLES, seed=BOOTSTRAP_SEED):
 _CI_FIELDS = ("n", "az", "af", "cz", "cf", "cn", "dz", "df", "dn")
 
 
-def bootstrap_row(run_list, accs):
+def block_dates_usable(run_list, dates):
+    """True when a separate start-date interval applies: at least 2 and at
+    most MAX_BLOCK_DATES distinct start dates, and fewer dates than runs
+    (with one run per date the blocks are the runs)."""
+    d = len(set(dates))
+    return 2 <= d <= MAX_BLOCK_DATES and d < len(run_list)
+
+
+def _weighted_quantile(pairs, q):
+    """Smallest value whose cumulative weight reaches the fraction q of the
+    total weight. pairs: [(value, integer weight)]."""
+    pairs = sorted(pairs)
+    total = sum(w for _, w in pairs)
+    cum = 0
+    for v, w in pairs:
+        cum += w
+        if cum >= q * total - 1e-9:
+            return v
+    return pairs[-1][0]
+
+
+def date_block_ci(run_list, accs, dates, level=CI_LEVEL):
+    """Sensitivity interval that keeps the runs of one UTC start date
+    together: whole start dates are drawn with replacement and ALL d^d draws
+    are counted exactly (as multisets with multinomial weights), so there is
+    no seed. dates: the start date of each run, in run_list order. Returns
+    None when a separate interval does not apply (see block_dates_usable)."""
+    if not block_dates_usable(run_list, dates):
+        return None
+    names = sorted(set(dates))
+    d = len(names)
+    idx = {x: i for i, x in enumerate(names)}
+    sums = [{f: 0 for f in _CI_FIELDS} for _ in range(d)]
+    for r, dt in zip(run_list, dates):
+        if r in accs:
+            for f in _CI_FIELDS:
+                sums[idx[dt]][f] += accs[r][f]
+    fact = math.factorial
+    series = {"gap": [], "gap_c": [], "gap_d": []}
+    for combo in itertools.combinations_with_replacement(range(d), d):
+        mult = [0] * d
+        for i in combo:
+            mult[i] += 1
+        w = fact(d)
+        for m in mult:
+            w //= fact(m)
+        tot = {f: sum(m * s[f] for m, s in zip(mult, sums))
+               for f in _CI_FIELDS}
+        if tot["n"]:
+            series["gap"].append(((tot["af"] - tot["az"]) / tot["n"], w))
+        if tot["cn"]:
+            series["gap_c"].append(((tot["cf"] - tot["cz"]) / tot["cn"], w))
+        if tot["dn"]:
+            series["gap_d"].append(((tot["df"] - tot["dz"]) / tot["dn"], w))
+    lo_q, hi_q = (1.0 - level) / 2.0, (1.0 + level) / 2.0
+
+    def ci(pairs):
+        if not pairs:
+            return None
+        return [r3(_weighted_quantile(pairs, lo_q)),
+                r3(_weighted_quantile(pairs, hi_q))]
+    out = {"unit_resampled": "start dates",
+           "method": "exact enumeration of all draws of start dates with "
+                     "replacement",
+           "dates": d, "level": level,
+           "gap_c": ci(series["gap"]),
+           "gap_debiased_c": ci(series["gap_c"]),
+           "gap_debiased_diurnal_c": ci(series["gap_d"])}
+    for name in ("gap_c", "gap_debiased_c", "gap_debiased_diurnal_c"):
+        c = out[name]
+        out[name.replace("_c", "") + "_includes_zero"] = (
+            None if c is None else c[0] <= 0.0 <= c[1])
+    return out
+
+
+def start_date_blocks_note(run_list, dates):
+    """The bootstrap.start_date_blocks entry of a summary."""
+    d, k = len(set(dates)), len(run_list)
+    out = {"dates": d, "runs": k, "separate_interval": block_dates_usable(
+        run_list, dates),
+           "unit": "UTC start date of the run (YYYYMMDD of model_start_utc)"}
+    if out["separate_interval"]:
+        out["note"] = ("runs 6 hours apart share weather; the start-date "
+                       "interval keeps all runs of one date together and is "
+                       "a sensitivity check beside the run interval, not a "
+                       "replacement; with few dates it is itself rough")
+    elif d >= k:
+        out["note"] = ("one run per start date, so start-date blocks equal "
+                       "runs and the run interval is the start-date interval")
+    elif d > MAX_BLOCK_DATES:
+        out["note"] = "more than 8 start dates: not computed"
+    else:
+        out["note"] = "fewer than 2 start dates: not computed"
+    return out
+
+
+def bootstrap_row(run_list, accs, dates=None):
     """90 % bootstrap intervals for one row. run_list: the runs resampled
     (whole runs); accs: {run: accumulator} for this row (runs without hours
-    are absent). Returns None for a row that fewer than MIN_RUNS_SHOWN runs
-    reach."""
+    are absent). dates: optional start date of each run (run_list order);
+    when given and applicable the row also gets ci90.by_start_date. Returns
+    None for a row that fewer than MIN_RUNS_SHOWN runs reach."""
     if len(accs) < MIN_RUNS_SHOWN:
         return None
     vec = {f: [accs[r][f] if r in accs else 0 for r in run_list]
@@ -668,6 +769,10 @@ def bootstrap_row(run_list, accs):
         ci = out[name]
         out[name.replace("_c", "") + "_includes_zero"] = (
             None if ci is None else ci[0] <= 0.0 <= ci[1])
+    if dates is not None:
+        blocks = date_block_ci(run_list, accs, dates)
+        if blocks is not None:
+            out["by_start_date"] = blocks
     return out
 
 
@@ -1161,12 +1266,13 @@ def _by_run(per, runs_subset, pid=None):
     return out
 
 
-def _rows(days, day_runs, day_pr, by_run=None, run_list=None):
+def _rows(days, day_runs, day_pr, by_run=None, run_list=None, dates=None):
     rows = [acc_out(d, a, len(day_runs[d]), day_pr[d])
             for d, a in sorted(days.items())]
     if by_run is not None:
         for row in rows:
-            row["ci90"] = bootstrap_row(run_list, by_run.get(row["lead_day"], {}))
+            row["ci90"] = bootstrap_row(run_list,
+                                        by_run.get(row["lead_day"], {}), dates)
     return rows
 
 
@@ -1272,12 +1378,14 @@ def build_scores(places, runs, points, observed, set_name="recent"):
                                  _by_run(per, all_set, pid), run_list)}
     by_run = _by_run(per, all_set)
     days, day_runs, day_pr, early, lead0 = _sum_over(per, all_set)
-    rows = _rows(days, day_runs, day_pr, by_run, run_list)
+    run_dates = [r[:8] for r in run_list]
+    rows = _rows(days, day_runs, day_pr, by_run, run_list, run_dates)
     early_o, lead0_o = acc_out(0, early), acc_out(0, lead0)
     for o, key in ((early_o, "early"), (lead0_o, "lead0")):
         if o is not None:
             del o["lead_day"]
-            o["ci90"] = bootstrap_row(run_list, by_run.get(key, {}))
+            o["ci90"] = bootstrap_row(run_list, by_run.get(key, {}),
+                                      run_dates)
     for row in rows:
         for m in ("zeus", "ifs"):
             row[m + "_mae_minus_early_c"] = (
@@ -1314,7 +1422,9 @@ def build_scores(places, runs, points, observed, set_name="recent"):
                                     "means Zeus is closer",
                              "note": "runs 6 hours apart share weather, so "
                                      "the intervals are narrower than they "
-                                     "would be for independent runs"},
+                                     "would be for independent runs",
+                             "start_date_blocks": start_date_blocks_note(
+                                 run_list, run_dates)},
                "lead_hour_0": lead0_o, "lead_hours_early": early_o,
                "by_lead_day": rows,
                "common_run_set": common}
@@ -1456,6 +1566,29 @@ def hash_check(records):
                 "names them)."}
 
 
+def reproduced_only(places, pts, observed, flags, set_name):
+    """Day 1 and lead hour 0 rows restricted to the runs whose published
+    values the Zeus recipe reproduces (flags: {run: recomputed_equals_header}).
+    The subset is re-scored, so the leave-one-run-out offsets are estimated
+    from the reproduced runs only. Rows are None below MIN_RUNS_SHOWN runs."""
+    pts = {r: v for r, v in pts.items() if v is not None}
+    rep = sorted(r for r in pts if flags.get(r))
+    out = {"rule": "runs whose recomputed hash equals the header hash (the "
+                   "Zeus recipe), runs.json recomputed_equals_header",
+           "runs_checked": len(pts), "runs_reproduced": len(rep),
+           "runs": rep,
+           "offsets": "re-estimated from these runs only (leave one run out "
+                      "within them)",
+           "day1": None, "lead_hour_0": None}
+    if len(rep) >= MIN_RUNS_SHOWN:
+        _, summ, _ = build_scores(places, set(rep), {r: pts[r] for r in rep},
+                                  observed, set_name)
+        out["day1"] = next((x for x in summ["by_lead_day"]
+                            if x["lead_day"] == 1), None)
+        out["lead_hour_0"] = summ["lead_hour_0"]
+    return out
+
+
 def run_outputs(data, places, records, points, era5):
     """Everything derived from the stored runs and a fresh ERA5 read:
     observed/, scores and summary of each run set, and runs.json (with the
@@ -1493,6 +1626,10 @@ def run_outputs(data, places, records, points, era5):
             rec["scoring"] = {"scored_hours_min_over_places": min(v),
                               "scored_hours_max_over_places": max(v),
                               "last_observed_hour_utc": last_obs}
+        summary["reproduced_only"] = reproduced_only(
+            places, pts, observed,
+            {r: bool(rec.get("recomputed_equals_header"))
+             for r, rec in recs.items()}, name)
         summary["generated_at_utc"] = generated
         summary["hash_check"] = hash_check(recs)
         spath, sdir = set_paths(data, name)

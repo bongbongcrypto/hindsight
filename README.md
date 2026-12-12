@@ -66,6 +66,11 @@ What the page shows (all numbers computed from the JSON):
   select grouped by continent) and the chosen place's error by lead day for
   Zeus and ECMWF IFS. The default sample is the recent set. The longer
   statistical notes sit in "Numbers in full" further down.
+- The 90% intervals resample whole runs. For a set where runs share start
+  dates, the summary also holds an interval that resamples start dates
+  (`ci90.by_start_date`, exact enumeration), shown on the page as a check;
+  and `reproduced_only` holds the day 1 and lead hour 0 gaps restricted to the
+  runs the Zeus recipe reproduces.
 - The place panel follows, then "Can anyone check these files?": one row per
   miner key, each with one mark per checked run on a shared time axis from June
   to December (broken at the start of the recent set so each of its runs has

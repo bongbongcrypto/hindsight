@@ -651,6 +651,172 @@ class OutOfSampleAndBootstrapTests(unittest.TestCase):
         self.assertEqual(days, list(range(1, 17)))
         self.assertEqual(summary["common_run_set"]["through_lead_day"], 15)
         self.assertFalse(summary["by_lead_day"][15]["complete_days"])
+    # ---------------------------------------------- start-date interval
+
+    def four_runs_per_date(self, per_date_ifs, zeus=0.0, dates=None):
+        """Runs 00/06/12/18 on each date; Zeus constant, IFS constant per
+        date (observation 0, so the raw gap on a date is IFS - Zeus)."""
+        specs = {}
+        for i, v in enumerate(per_date_ifs):
+            day = dates[i] if dates else "20261204"[:-2] + "%02d" % (4 + i)
+            for h in (0, 6, 12, 18):
+                specs["%s%02d" % (day, h)] = (lambda x: zeus,
+                                              lambda x, v=v: v)
+        return self.make(specs)
+
+    def test_start_date_interval_is_wider_than_run_interval(self):
+        points, obs = self.four_runs_per_date([1.0, 3.0])
+        _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
+        ci = s["by_lead_day"][0]["ci90"]
+        # exact enumeration of 2 dates: outcomes 1, 2, 2, 3
+        self.assertEqual(ci["by_start_date"]["gap_c"], [1.0, 3.0])
+        self.assertEqual(ci["by_start_date"]["dates"], 2)
+        self.assertEqual(ci["by_start_date"]["unit_resampled"], "start dates")
+        run_lo, run_hi = ci["gap_c"]
+        self.assertGreater(ci["by_start_date"]["gap_c"][1] - 1.0,
+                           run_hi - run_lo)
+        self.assertIn("by_start_date", s["lead_hour_0"]["ci90"])
+        self.assertIn("by_start_date", s["lead_hours_early"]["ci90"])
+        self.assertTrue(s["bootstrap"]["start_date_blocks"]["separate_interval"])
+        self.assertEqual(s["bootstrap"]["start_date_blocks"]["runs"], 8)
+
+    def test_start_date_interval_is_exact_and_seedless(self):
+        specs = {}
+        for d, v in (("20261204", 0.5), ("20261205", 1.5), ("20261206", 2.5)):
+            for k, h in enumerate((0, 6, 12, 18)):
+                specs[d + "%02d" % h] = (lambda x: 0.0,
+                                         lambda x, v=v, k=k: v + 0.1 * k)
+        points, obs = self.make(specs)
+        _, a, _ = pl.build_scores(self.PL, set(points), points, obs)
+        old = pl.BOOTSTRAP_SEED
+        pl.BOOTSTRAP_SEED = old + 7
+        pl._DRAWS.clear()
+        try:
+            _, b, _ = pl.build_scores(self.PL, set(points), points, obs)
+        finally:
+            pl.BOOTSTRAP_SEED = old
+            pl._DRAWS.clear()
+        ra, rb = a["by_lead_day"][0]["ci90"], b["by_lead_day"][0]["ci90"]
+        self.assertEqual(ra["by_start_date"], rb["by_start_date"])
+        self.assertNotEqual(ra["seed"], rb["seed"])
+        self.assertNotIn("seed", ra["by_start_date"])
+
+    def test_one_run_per_date_has_no_start_date_interval(self):
+        specs = {"202612%02d00" % d: (lambda x: 0.0,
+                                      lambda x, v=0.5 * d: v)
+                 for d in range(1, 6)}
+        points, obs = self.make(specs)
+        _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertNotIn("by_start_date", s["by_lead_day"][0]["ci90"])
+        self.assertNotIn("by_start_date", s["lead_hour_0"]["ci90"])
+        blk = s["bootstrap"]["start_date_blocks"]
+        self.assertFalse(blk["separate_interval"])
+        self.assertEqual((blk["dates"], blk["runs"]), (5, 5))
+        # the claim in the docs: with one run per date the exact start-date
+        # interval is the run interval (up to the Monte Carlo error of the
+        # seeded run bootstrap). Force the guard open to compare.
+        run_list = sorted(points)
+        accs = {r: pl.new_acc() for r in run_list}
+        by_run = None
+        per = {}
+        for r in run_list:
+            start = pl.parse_run(r)
+            per[("a", r)] = pl.score_series(
+                start, points[r]["zeus"]["a"],
+                pl._ifs_map(start, points[r]["ifs"]["a"]), obs["a"], None)
+        by_run = pl._by_run(per, set(run_list))
+        accs = by_run[1]
+        dates = [r[:8] for r in run_list]
+        self.assertIsNone(pl.date_block_ci(run_list, accs, dates))
+        old = pl.block_dates_usable
+        pl.block_dates_usable = lambda rl, ds: True
+        try:
+            exact = pl.date_block_ci(run_list, accs, dates)
+        finally:
+            pl.block_dates_usable = old
+        run_ci = pl.bootstrap_row(run_list, accs)
+        for a, b in zip(exact["gap_c"], run_ci["gap_c"]):
+            self.assertAlmostEqual(a, b, delta=0.03)
+
+    def test_per_place_rows_have_no_start_date_key(self):
+        points, obs = self.four_runs_per_date([1.0, 3.0])
+        scores, _, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertNotIn("by_start_date", scores["a"]["by_lead_day"][0]["ci90"])
+        self.assertNotIn("by_start_date", json.dumps(scores))
+
+    def test_date_quantile_convention_on_small_case(self):
+        points, obs = self.four_runs_per_date([1.0, 2.0, 3.0, 4.0])
+        _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
+        got = s["by_lead_day"][0]["ci90"]["by_start_date"]["gap_c"]
+        # independent count of all 256 ordered draws of 4 dates
+        import itertools
+        means = sorted(sum(c) / 4.0 for c in
+                       itertools.product((1, 2, 3, 4), repeat=4))
+        lo = means[int(math.ceil(0.05 * 256)) - 1]
+        hi = means[int(math.ceil(0.95 * 256)) - 1]
+        self.assertEqual(got, [lo, hi])
+        self.assertEqual(got, [1.5, 3.5])    # smallest value with >=5% / >=95%
+
+    def test_few_or_many_dates_give_no_field(self):
+        # all runs on one date
+        points, obs = self.four_runs_per_date([1.0], dates=["20261204"])
+        _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertNotIn("by_start_date", s["by_lead_day"][0]["ci90"])
+        self.assertIn("fewer than 2", s["bootstrap"]["start_date_blocks"]["note"])
+        # nine dates, two runs each
+        specs = {}
+        for d in range(1, 10):
+            for h in (0, 12):
+                specs["202612%02d%02d" % (d, h)] = (lambda x: 0.0,
+                                                    lambda x, v=float(d): v)
+        points, obs = self.make(specs)
+        _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertNotIn("by_start_date", s["by_lead_day"][0]["ci90"])
+        blk = s["bootstrap"]["start_date_blocks"]
+        self.assertFalse(blk["separate_interval"])
+        self.assertEqual(blk["dates"], 9)
+        self.assertIn("more than 8", blk["note"])
+
+    # ------------------------------------------------- reproduced only
+
+    def test_reproduced_only_row_uses_only_those_runs_and_their_offsets(self):
+        specs = {}
+        good = ("2026120400", "2026120500", "2026120600")
+        bad = ("2026120700", "2026120800")
+        for r in good:
+            specs[r] = (lambda x: 0.0, lambda x: 1.0)
+        for r in bad:
+            specs[r] = (lambda x: 0.0, lambda x: 5.0)
+        points, obs = self.make(specs)
+        flags = {r: r in good for r in specs}
+        out = pl.reproduced_only(self.PL, points, obs, flags, "seasonal")
+        self.assertEqual(out["runs"], sorted(good))
+        self.assertEqual((out["runs_checked"], out["runs_reproduced"]), (5, 3))
+        d1 = out["day1"]
+        self.assertEqual(d1["ifs_mae_c"] - d1["zeus_mae_c"], 1.0)   # not 2.6
+        # IFS offset 1 comes from the other reproduced runs only
+        self.assertEqual(d1["ifs_mae_debiased_c"], 0.0)
+        _, pooled, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertGreater(pooled["by_lead_day"][0]["ifs_mae_debiased_c"], 0.5)
+        self.assertEqual(out["lead_hour_0"]["ifs_mae_c"], 1.0)
+
+    def test_reproduced_only_empty_and_too_few(self):
+        specs = {"202612%02d00" % d: (lambda x: 0.0, lambda x: 1.0)
+                 for d in range(1, 5)}
+        points, obs = self.make(specs)
+        none = pl.reproduced_only(self.PL, points, obs,
+                                  {r: False for r in specs}, "recent")
+        self.assertEqual(none["runs"], [])
+        self.assertIsNone(none["day1"])
+        self.assertIsNone(none["lead_hour_0"])
+        self.assertEqual(none["runs_checked"], 4)
+        two = sorted(specs)[:2]
+        few = pl.reproduced_only(self.PL, points, obs,
+                                 {r: r in two for r in specs}, "recent")
+        self.assertEqual(few["runs"], two)
+        self.assertIsNone(few["day1"])
+        self.assertIsNone(few["lead_hour_0"])
+
 
 
 class RunListTests(unittest.TestCase):

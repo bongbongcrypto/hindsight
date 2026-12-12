@@ -277,5 +277,70 @@ class InputHashTests(unittest.TestCase):
         self.assertIn("inputs_sha256", old)
 
 
+class DateBlockAndReproducedRowTests(unittest.TestCase):
+    """Relation tests on the committed summaries (no rolling number is
+    hard-coded)."""
+
+    def test_seasonal_reproduced_runs_match_the_overview_ledger(self):
+        sm = jl("summary-seasonal.json")
+        ro = sm["reproduced_only"]
+        led = jl("overview.json")["ledger"]["seasonal"]["reproduced"]
+        self.assertEqual(ro["runs"], sorted(led))
+        self.assertEqual(ro["runs_checked"], len(sm["runs"]))
+        self.assertEqual(ro["runs_reproduced"], len(ro["runs"]))
+        runs = jl("runs.json")
+        recs = runs["runs"] if isinstance(runs, dict) and "runs" in runs else runs
+        flagged = sorted(r["run"] for r in (recs.values() if isinstance(recs, dict) else recs)
+                         if r["run"] in sm["runs"] and r["recomputed_equals_header"])
+        self.assertEqual(ro["runs"], flagged)
+        if len(ro["runs"]) >= 3:
+            self.assertIsNotNone(ro["day1"])
+            self.assertIsNotNone(ro["lead_hour_0"])
+            self.assertIn("ci90", ro["day1"])
+
+    def test_recent_reproduced_row_exists_only_when_runs_reproduce(self):
+        sm = jl("summary.json")
+        ro = sm["reproduced_only"]
+        led = jl("overview.json")["ledger"]["recent"]["reproduced"]
+        self.assertEqual(ro["runs"], sorted(led))
+        self.assertEqual(ro["runs_checked"], len(sm["runs"]))
+        if len(ro["runs"]) >= 3:
+            self.assertIsNotNone(ro["day1"])
+            self.assertIsNotNone(ro["lead_hour_0"])
+        else:
+            self.assertIsNone(ro["day1"])
+            self.assertIsNone(ro["lead_hour_0"])
+
+    def test_recent_start_date_interval_is_consistent(self):
+        sm = jl("summary.json")
+        dates = len({r[:8] for r in sm["runs"]})
+        blk = sm["bootstrap"]["start_date_blocks"]
+        self.assertEqual((blk["dates"], blk["runs"]), (dates, len(sm["runs"])))
+        for row in (sm["by_lead_day"][0], sm["lead_hour_0"]):
+            ci = row["ci90"]
+            if not blk["separate_interval"]:
+                self.assertNotIn("by_start_date", ci)
+                continue
+            bd = ci["by_start_date"]
+            self.assertEqual(bd["dates"], dates)
+            for key, a, b in (("gap_c", "ifs_mae_c", "zeus_mae_c"),
+                              ("gap_debiased_c", "ifs_mae_debiased_c", "zeus_mae_debiased_c")):
+                point = row[a] - row[b]
+                lo, hi = bd[key]
+                self.assertLessEqual(lo, point + 1e-9)
+                self.assertGreaterEqual(hi, point - 1e-9)
+                # loose agreement with the run interval
+                rlo, rhi = ci[key]
+                self.assertLess(abs(lo - rlo), 0.1)
+                self.assertLess(abs(hi - rhi), 0.1)
+
+    def test_seasonal_summary_has_no_start_date_interval(self):
+        sm = jl("summary-seasonal.json")
+        self.assertNotIn("by_start_date", json.dumps(sm))
+        blk = sm["bootstrap"]["start_date_blocks"]
+        self.assertFalse(blk["separate_interval"])
+        self.assertEqual(blk["dates"], blk["runs"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,11 +5,39 @@
   "note": "runs 6 hours apart share weather, so the intervals are narrower than they would be for independent runs",
   "resamples": 10000,
   "seed": 20261212,
+  "start_date_blocks": {
+   "dates": 4,
+   "note": "runs 6 hours apart share weather; the start-date interval keeps all runs of one date together and is a sensitivity check beside the run interval, not a replacement; with few dates it is itself rough",
+   "runs": 14,
+   "separate_interval": true,
+   "unit": "UTC start date of the run (YYYYMMDD of model_start_utc)"
+  },
   "unit_resampled": "whole runs"
  },
  "by_lead_day": [
   {
    "ci90": {
+    "by_start_date": {
+     "dates": 4,
+     "gap_c": [
+      0.27532,
+      0.37375
+     ],
+     "gap_debiased_c": [
+      0.1359,
+      0.24817
+     ],
+     "gap_debiased_diurnal_c": [
+      0.03884,
+      0.12975
+     ],
+     "gap_debiased_diurnal_includes_zero": false,
+     "gap_debiased_includes_zero": false,
+     "gap_includes_zero": false,
+     "level": 0.9,
+     "method": "exact enumeration of all draws of start dates with replacement",
+     "unit_resampled": "start dates"
+    },
     "gap_c": [
      0.26804,
      0.35865
@@ -80,6 +108,27 @@
   },
   {
    "ci90": {
+    "by_start_date": {
+     "dates": 4,
+     "gap_c": [
+      0.30973,
+      0.43506
+     ],
+     "gap_debiased_c": [
+      0.18967,
+      0.34901
+     ],
+     "gap_debiased_diurnal_c": [
+      0.12882,
+      0.23977
+     ],
+     "gap_debiased_diurnal_includes_zero": false,
+     "gap_debiased_includes_zero": false,
+     "gap_includes_zero": false,
+     "level": 0.9,
+     "method": "exact enumeration of all draws of start dates with replacement",
+     "unit_resampled": "start dates"
+    },
     "gap_c": [
      0.3199,
      0.41981
@@ -150,6 +199,27 @@
   },
   {
    "ci90": {
+    "by_start_date": {
+     "dates": 4,
+     "gap_c": [
+      0.2915,
+      0.53192
+     ],
+     "gap_debiased_c": [
+      0.16819,
+      0.47358
+     ],
+     "gap_debiased_diurnal_c": [
+      0.07571,
+      0.39943
+     ],
+     "gap_debiased_diurnal_includes_zero": false,
+     "gap_debiased_includes_zero": false,
+     "gap_includes_zero": false,
+     "level": 0.9,
+     "method": "exact enumeration of all draws of start dates with replacement",
+     "unit_resampled": "start dates"
+    },
     "gap_c": [
      0.35347,
      0.52461
@@ -220,6 +290,27 @@
   },
   {
    "ci90": {
+    "by_start_date": {
+     "dates": 4,
+     "gap_c": [
+      0.4954,
+      0.52512
+     ],
+     "gap_debiased_c": [
+      0.36527,
+      0.41982
+     ],
+     "gap_debiased_diurnal_c": [
+      0.32198,
+      0.35083
+     ],
+     "gap_debiased_diurnal_includes_zero": false,
+     "gap_debiased_includes_zero": false,
+     "gap_includes_zero": false,
+     "level": 0.9,
+     "method": "exact enumeration of all draws of start dates with replacement",
+     "unit_resampled": "start dates"
+    },
     "gap_c": [
      0.48567,
      0.54686
@@ -647,7 +738,7 @@
   "through_lead_day": 4
  },
  "early_hours": 6,
- "generated_at_utc": "2026-12-11T23:49",
+ "generated_at_utc": "2026-12-12T04:18",
  "hash_check": {
   "header_matches_chain": 14,
   "note": "header_matches_chain: the hash in the file header equals the on-chain commitment. published_values_reproduce_hash: recompressing the published values gives that hash. Both counts cover the runs of this set only and the second is decided run by run: each run it is false for has published values this project cannot tie to its commitment (runs.json names them).",
@@ -656,6 +747,27 @@
  },
  "lead_hour_0": {
   "ci90": {
+   "by_start_date": {
+    "dates": 4,
+    "gap_c": [
+     0.36257,
+     0.49452
+    ],
+    "gap_debiased_c": [
+     0.20521,
+     0.35879
+    ],
+    "gap_debiased_diurnal_c": [
+     0.09419,
+     0.25097
+    ],
+    "gap_debiased_diurnal_includes_zero": false,
+    "gap_debiased_includes_zero": false,
+    "gap_includes_zero": false,
+    "level": 0.9,
+    "method": "exact enumeration of all draws of start dates with replacement",
+    "unit_resampled": "start dates"
+   },
    "gap_c": [
     0.35778,
     0.4625
@@ -719,6 +831,27 @@
  },
  "lead_hours_early": {
   "ci90": {
+   "by_start_date": {
+    "dates": 4,
+    "gap_c": [
+     0.25407,
+     0.37871
+    ],
+    "gap_debiased_c": [
+     0.09415,
+     0.26383
+    ],
+    "gap_debiased_diurnal_c": [
+     -0.01103,
+     0.1305
+    ],
+    "gap_debiased_diurnal_includes_zero": true,
+    "gap_debiased_includes_zero": false,
+    "gap_includes_zero": false,
+    "level": 0.9,
+    "method": "exact enumeration of all draws of start dates with replacement",
+    "unit_resampled": "start dates"
+   },
    "gap_c": [
     0.25815,
     0.36033
@@ -782,6 +915,15 @@
  },
  "min_runs_shown_by_default": 3,
  "places": 42,
+ "reproduced_only": {
+  "day1": null,
+  "lead_hour_0": null,
+  "offsets": "re-estimated from these runs only (leave one run out within them)",
+  "rule": "runs whose recomputed hash equals the header hash (the Zeus recipe), runs.json recomputed_equals_header",
+  "runs": [],
+  "runs_checked": 14,
+  "runs_reproduced": 0
+ },
  "runs": [
   "2026120112",
   "2026120118",
