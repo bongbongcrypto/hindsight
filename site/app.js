@@ -254,7 +254,9 @@
     }
     var a = part(ro.day1), b = part(ro.lead_hour_0);
     var what = a.dd ? "with an offset that depends on the hour of day removed" : "with a constant offset removed";
-    return sp + "On the " + ro.runs_reproduced + " of " + ro.runs_checked + " runs whose hash the Zeus team\u2019s recipe reproduces, with offsets estimated from those runs alone: day 1 gap " + a.text.replace("with the same offset removed", what) + "; at lead hour 0 " + b.text + ".";
+    /* a proper subset is not a random draw: which runs reproduce cannot be separated from date and miner key (data/README, hash check) */
+    var tied = ro.runs_reproduced < ro.runs_checked ? " Which runs reproduce goes together with their dates and miner keys here, so this is not a test of the hash alone." : "";
+    return sp + "On the " + ro.runs_reproduced + " of " + ro.runs_checked + " runs whose hash the Zeus team\u2019s recipe reproduces, with offsets estimated from those runs alone: day 1 gap " + a.text.replace("with the same offset removed", what) + "; at lead hour 0 " + b.text + "." + tied;
   }
   function renderHero() {
     var k = heroSet(), v = D.ov.sets[k].verdict, d1 = v.day1, l0 = v.lead_hour_0, hl = v.headline, ids = D.sets[k].runIds;

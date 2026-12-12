@@ -63,7 +63,8 @@ HARMONIC_MIN_HOURS = 12
 # lead hours 0..360 span lead days 1..16; day 16 holds one hour only
 MAX_COMMON_DAY = 15
 # start dates up to which the start-date interval is enumerated exactly
-# (d^d draws counted as multisets: 6,435 at 8 dates)
+# (d^d draws counted as multisets: 6,435 at 8 dates); with more dates it
+# uses BOOTSTRAP_RESAMPLES seeded resamples of the dates instead
 MAX_BLOCK_DATES = 8
 SET_NAMES = ("recent", "seasonal")
 # Variables in the on-chain commitment, in the order the subnet hashes them
@@ -630,11 +631,11 @@ _CI_FIELDS = ("n", "az", "af", "cz", "cf", "cn", "dz", "df", "dn")
 
 
 def block_dates_usable(run_list, dates):
-    """True when a separate start-date interval applies: at least 2 and at
-    most MAX_BLOCK_DATES distinct start dates, and fewer dates than runs
-    (with one run per date the blocks are the runs)."""
+    """True when a separate start-date interval applies: at least 2 distinct
+    start dates and fewer dates than runs (with one run per date the blocks
+    are the runs)."""
     d = len(set(dates))
-    return 2 <= d <= MAX_BLOCK_DATES and d < len(run_list)
+    return 2 <= d < len(run_list)
 
 
 def _weighted_quantile(pairs, q):
@@ -652,10 +653,13 @@ def _weighted_quantile(pairs, q):
 
 def date_block_ci(run_list, accs, dates, level=CI_LEVEL):
     """Sensitivity interval that keeps the runs of one UTC start date
-    together: whole start dates are drawn with replacement and ALL d^d draws
-    are counted exactly (as multisets with multinomial weights), so there is
-    no seed. dates: the start date of each run, in run_list order. Returns
-    None when a separate interval does not apply (see block_dates_usable)."""
+    together: whole start dates are drawn with replacement. Up to
+    MAX_BLOCK_DATES dates ALL d^d draws are counted exactly (as multisets
+    with multinomial weights), so there is no seed; with more dates the
+    draws are BOOTSTRAP_RESAMPLES seeded resamples of the dates (run_draws),
+    read with the percentile rule of the run interval. dates: the start date
+    of each run, in run_list order. Returns None when a separate interval
+    does not apply (see block_dates_usable)."""
     if not block_dates_usable(run_list, dates):
         return None
     names = sorted(set(dates))
@@ -666,15 +670,33 @@ def date_block_ci(run_list, accs, dates, level=CI_LEVEL):
         if r in accs:
             for f in _CI_FIELDS:
                 sums[idx[dt]][f] += accs[r][f]
-    fact = math.factorial
+    # as in the run interval, all dates of the set are drawn, including dates
+    # whose runs do not reach this row (a draw with none of them is dropped);
+    # but with fewer than 2 dates reaching it every draw gives the same gap,
+    # which would look decided. Counted per series: the offset-removed gaps
+    # can rest on fewer dates than the raw one.
+    reach = {key: sum(1 for x in sums if x[key]) for key in ("n", "cn", "dn")}
+    if reach["n"] < 2:
+        return None
+    exact = d <= MAX_BLOCK_DATES
+    if exact:
+        fact = math.factorial
+
+        def draws():
+            for combo in itertools.combinations_with_replacement(range(d), d):
+                mult = [0] * d
+                for i in combo:
+                    mult[i] += 1
+                w = fact(d)
+                for m in mult:
+                    w //= fact(m)
+                yield mult, w
+    else:
+        def draws():
+            for mult in run_draws(d, BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED):
+                yield mult, 1
     series = {"gap": [], "gap_c": [], "gap_d": []}
-    for combo in itertools.combinations_with_replacement(range(d), d):
-        mult = [0] * d
-        for i in combo:
-            mult[i] += 1
-        w = fact(d)
-        for m in mult:
-            w //= fact(m)
+    for mult, w in draws():
         tot = {f: sum(m * s[f] for m, s in zip(mult, sums))
                for f in _CI_FIELDS}
         if tot["n"]:
@@ -685,18 +707,24 @@ def date_block_ci(run_list, accs, dates, level=CI_LEVEL):
             series["gap_d"].append(((tot["df"] - tot["dz"]) / tot["dn"], w))
     lo_q, hi_q = (1.0 - level) / 2.0, (1.0 + level) / 2.0
 
-    def ci(pairs):
-        if not pairs:
+    def ci(pairs, key):
+        if not pairs or reach[key] < 2:
             return None
+        if not exact:
+            return percentile_ci([v for v, _ in pairs], level)
         return [r3(_weighted_quantile(pairs, lo_q)),
                 r3(_weighted_quantile(pairs, hi_q))]
-    out = {"unit_resampled": "start dates",
-           "method": "exact enumeration of all draws of start dates with "
-                     "replacement",
-           "dates": d, "level": level,
-           "gap_c": ci(series["gap"]),
-           "gap_debiased_c": ci(series["gap_c"]),
-           "gap_debiased_diurnal_c": ci(series["gap_d"])}
+    out = {"unit_resampled": "start dates", "dates": d, "level": level}
+    if exact:
+        out["method"] = ("exact enumeration of all draws of start dates with "
+                         "replacement")
+    else:
+        out["method"] = "percentile bootstrap over start dates"
+        out["resamples"] = len(series["gap"])
+        out["seed"] = BOOTSTRAP_SEED
+    out.update({"gap_c": ci(series["gap"], "n"),
+                "gap_debiased_c": ci(series["gap_c"], "cn"),
+                "gap_debiased_diurnal_c": ci(series["gap_d"], "dn")})
     for name in ("gap_c", "gap_debiased_c", "gap_debiased_diurnal_c"):
         c = out[name]
         out[name.replace("_c", "") + "_includes_zero"] = (
@@ -718,8 +746,6 @@ def start_date_blocks_note(run_list, dates):
     elif d >= k:
         out["note"] = ("one run per start date, so start-date blocks equal "
                        "runs and the run interval is the start-date interval")
-    elif d > MAX_BLOCK_DATES:
-        out["note"] = "more than 8 start dates: not computed"
     else:
         out["note"] = "fewer than 2 start dates: not computed"
     return out
@@ -738,7 +764,7 @@ def bootstrap_row(run_list, accs, dates=None):
     series = {k: [] for k in ("zeus", "ifs", "gap", "zeus_c", "ifs_c",
                               "gap_c", "zeus_d", "ifs_d", "gap_d")}
     mul = operator.mul
-    for mult in run_draws(len(run_list)):
+    for mult in run_draws(len(run_list), BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED):
         n = sum(map(mul, mult, vec["n"]))
         if not n:
             continue
@@ -785,7 +811,7 @@ def growth_rows(run_list, by_run, max_day):
     if len(lead0) < MIN_RUNS_SHOWN:
         return []
     mul = operator.mul
-    draws = run_draws(len(run_list))
+    draws = run_draws(len(run_list), BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED)
 
     def vec(accs, field):
         return [accs[r][field] if r in accs else 0 for r in run_list]

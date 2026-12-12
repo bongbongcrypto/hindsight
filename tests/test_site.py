@@ -170,6 +170,15 @@ class StartDateAndReproducedTextTests(unittest.TestCase):
         self.assertLess(body.index("with the same offset removed"), body.index('" raw"'))
         self.assertIn("lead hour 0", body)
         self.assertIn("reproduces none of", body)
+        # a proper subset is not a random draw: the sentence says so, without naming a date boundary
+        self.assertIn("goes together with their dates and miner keys", body)
+        self.assertIn("not a test of the hash alone", body)
+        # only for a proper subset
+        self.assertRegex(body, r'runs_reproduced < ro\.runs_checked \? " Which runs reproduce')
+        for bad in ("earliest", "latest", "span of dates"):
+            self.assertNotIn(bad, body)
+        # the method list states both ways of counting the start-date interval
+        self.assertIn("with up to 8 dates every draw is counted exactly", read("index.html"))
 
     def test_new_text_makes_no_intent_claims(self):
         for rel in self.NEW_FILES:

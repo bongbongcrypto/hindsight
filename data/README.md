@@ -148,11 +148,19 @@ value that is missing stays missing and is counted as missing.
     matters little. As a sensitivity check the pooled summary rows (each lead
     day, `lead_hour_0`, `lead_hours_early`) of a set with several runs per
     start date also have `ci90.by_start_date`: the same gaps, with whole UTC
-    start dates drawn with replacement (all d^d draws counted exactly, for up
-    to 8 dates, no seed; lo is the smallest value with cumulative weight at
-    least 5 %, hi the smallest with at least 95 %). It is not a better
-    interval but a different resampling unit, and with a handful of dates it
-    is itself rough; its quantile rule also differs slightly from the
+    start dates drawn with replacement (up to 8 dates all d^d draws are
+    counted exactly, no seed, and lo is the smallest value with cumulative
+    weight at least 5 %, hi the smallest with at least 95 %; with more dates
+    10,000 resamples of the dates with the fixed seed and the percentile rule
+    of the run interval, `method`, `resamples` and `seed` in the field). As
+    in the run interval, a row draws all dates of the set, including dates
+    whose runs do not reach that lead day, and a draw that holds none of the
+    dates reaching it is dropped (so `resamples` can be well below 10,000 on
+    a row few dates reach); a row that runs of fewer than 2 dates reach has
+    no `by_start_date`, and an offset-removed gap that rests on fewer than 2
+    dates is null. It is not a better interval but a
+    different resampling unit, and with a handful of dates it is itself
+    rough; up to 8 dates its quantile rule also differs slightly from the
     percentile rule of the run interval, so the two are not like for like in
     the third decimal. `bootstrap.start_date_blocks` says how many dates and
     runs there are; for the seasonal set start dates equal runs, so there is
@@ -176,8 +184,12 @@ value that is missing stays missing and is counted as missing.
     from those runs only, and the rows have the same shape and the same
     interval method as the summary rows (`day1` is the lead day 1 row,
     `lead_hour_0` the lead hour 0 row). Both are null when fewer than 3 runs
-    reproduce, which is the case for a set where none do. This block makes
-    no claim about why the other runs do not reproduce.
+    reproduce, which is the case for a set where none do. Which runs
+    reproduce cannot be separated from their dates and miner keys (see "What
+    the hash check proves" below: miner key and date are confounded), so the
+    subset is not a random draw of the set, and its gaps can differ from the
+    full set for that reason alone. This block makes no claim about why the
+    other runs do not reproduce.
 12. **Commitment.** `runs.json` holds, per run, the miner hotkey, the hash
     and block number from the file header, and the on-chain value of
     `Commitments.CommitmentOf(18, hotkey)` read at that block: either from a

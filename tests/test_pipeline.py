@@ -757,25 +757,154 @@ class OutOfSampleAndBootstrapTests(unittest.TestCase):
         self.assertEqual(got, [lo, hi])
         self.assertEqual(got, [1.5, 3.5])    # smallest value with >=5% / >=95%
 
-    def test_few_or_many_dates_give_no_field(self):
+    def test_one_date_gives_no_field(self):
         # all runs on one date
         points, obs = self.four_runs_per_date([1.0], dates=["20261204"])
         _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
         self.assertNotIn("by_start_date", s["by_lead_day"][0]["ci90"])
         self.assertIn("fewer than 2", s["bootstrap"]["start_date_blocks"]["note"])
-        # nine dates, two runs each
+
+    def nine_dates(self, n_dates, value=float):
+        """n_dates dates, two runs each (00 and 12 UTC); IFS error =
+        value(day of month), Zeus 0, so the raw gap on a date is that value."""
         specs = {}
-        for d in range(1, 10):
+        for d in range(1, n_dates + 1):
             for h in (0, 12):
                 specs["202612%02d%02d" % (d, h)] = (lambda x: 0.0,
-                                                    lambda x, v=float(d): v)
-        points, obs = self.make(specs)
+                                                    lambda x, v=value(d): v)
+        return self.make(specs)
+
+    def test_more_than_max_dates_switches_to_seeded_resamples(self):
+        # the recent set keeps growing: past MAX_BLOCK_DATES the field must
+        # stay, computed from seeded resamples of the dates
+        n = pl.MAX_BLOCK_DATES + 1
+        points, obs = self.nine_dates(n)
         _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
-        self.assertNotIn("by_start_date", s["by_lead_day"][0]["ci90"])
         blk = s["bootstrap"]["start_date_blocks"]
-        self.assertFalse(blk["separate_interval"])
-        self.assertEqual(blk["dates"], 9)
-        self.assertIn("more than 8", blk["note"])
+        self.assertTrue(blk["separate_interval"])
+        self.assertEqual((blk["dates"], blk["runs"]), (n, 2 * n))
+        for row in (s["by_lead_day"][0], s["lead_hour_0"],
+                    s["lead_hours_early"]):
+            bd = row["ci90"]["by_start_date"]
+            self.assertEqual(bd["dates"], n)
+            self.assertEqual(bd["method"],
+                             "percentile bootstrap over start dates")
+            self.assertEqual(bd["seed"], pl.BOOTSTRAP_SEED)
+            self.assertEqual(bd["resamples"], pl.BOOTSTRAP_RESAMPLES)
+        bd = s["by_lead_day"][0]["ci90"]["by_start_date"]
+        lo, hi = bd["gap_c"]
+        # the mean of the day numbers is (n + 1) / 2; the date interval
+        # brackets it and is wider than the run interval
+        self.assertLess(lo, (n + 1) / 2.0)
+        self.assertGreater(hi, (n + 1) / 2.0)
+        rlo, rhi = s["by_lead_day"][0]["ci90"]["gap_c"]
+        self.assertGreater(hi - lo, rhi - rlo)
+        # deterministic, also with the draw cache emptied
+        pl._DRAWS.clear()
+        _, s2, _ = pl.build_scores(self.PL, set(points), points, obs)
+        self.assertEqual(s2["by_lead_day"][0]["ci90"]["by_start_date"], bd)
+
+    def test_seeded_date_interval_recomputed_independently(self):
+        # lead hour 0: one hour per run, two runs per date, raw gap on a date
+        # = v(d), off any lattice so that the seed and the quantile rule both
+        # change the result; each seeded draw of the n dates gives the mean of
+        # v weighted by the multiplicities
+        v = lambda d: round(1.37 * math.sqrt(d) + 0.113 * d, 6)
+        n = pl.MAX_BLOCK_DATES + 1
+        points, obs = self.nine_dates(n, v)
+        _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
+        bd = s["lead_hour_0"]["ci90"]["by_start_date"]
+        got = bd["gap_c"]
+
+        def means(draws):
+            return [sum(m * v(i + 1) for i, m in enumerate(mult)) / float(n)
+                    for mult in draws]
+        draws = pl.run_draws(n, pl.BOOTSTRAP_RESAMPLES, pl.BOOTSTRAP_SEED)
+        self.assertEqual(got, pl.percentile_ci(means(draws)))
+        self.assertEqual(bd["seed"], pl.BOOTSTRAP_SEED)
+        # the fixture can tell the seed and the rule apart
+        other = pl.run_draws(n, pl.BOOTSTRAP_RESAMPLES, pl.BOOTSTRAP_SEED + 1)
+        self.assertNotEqual(got, pl.percentile_ci(means(other)))
+        pairs = [(x, 1) for x in means(draws)]
+        self.assertNotEqual(got, [pl.r3(pl._weighted_quantile(pairs, 0.05)),
+                                  pl.r3(pl._weighted_quantile(pairs, 0.95))])
+        # drawing over runs instead of dates gives another interval
+        wrong = pl.run_draws(2 * n, pl.BOOTSTRAP_RESAMPLES, pl.BOOTSTRAP_SEED)
+        alt = [sum(m * v(i + 1) for i, m in enumerate(mult[:n])) /
+               float(sum(mult[:n])) for mult in wrong if sum(mult[:n])]
+        self.assertNotEqual(got, pl.percentile_ci(alt))
+
+    @staticmethod
+    def _acc(n=1, gap=2.0, cn=1, dn=1):
+        a = {f: 0 for f in pl._CI_FIELDS}
+        a.update({"n": n, "af": gap * n, "cn": cn, "cf": gap * cn,
+                  "dn": dn, "df": gap * dn})
+        return a
+
+    def test_seeded_resamples_count_only_kept_draws(self):
+        # nine dates, two runs each; only the runs of the first two dates
+        # reach the row, so a draw with neither date holds no hours
+        n = pl.MAX_BLOCK_DATES + 1
+        run_list = ["202612%02d%02d" % (d, h) for d in range(1, n + 1)
+                    for h in (0, 12)]
+        dates = [r[:8] for r in run_list]
+        accs = {r: self._acc(gap=float(r[6:8])) for r in run_list[:4]}
+        out = pl.date_block_ci(run_list, accs, dates)
+        draws = pl.run_draws(n, pl.BOOTSTRAP_RESAMPLES, pl.BOOTSTRAP_SEED)
+        kept = sum(1 for m in draws if m[0] + m[1])
+        self.assertLess(kept, pl.BOOTSTRAP_RESAMPLES)
+        self.assertEqual(out["resamples"], kept)
+
+    def test_series_reached_by_one_date_is_null(self):
+        # both dates reach the row, but only 2026-12-04 has hours with a
+        # diurnal offset: that series would give one value in every draw
+        run_list = ["2026120400", "2026120412", "2026120500", "2026120512"]
+        dates = [r[:8] for r in run_list]
+        accs = {"2026120400": self._acc(gap=1.0),
+                "2026120412": self._acc(gap=2.0),
+                "2026120500": self._acc(gap=3.0, dn=0),
+                "2026120512": self._acc(gap=5.0, dn=0)}
+        out = pl.date_block_ci(run_list, accs, dates)
+        self.assertIsNotNone(out["gap_c"])
+        self.assertIsNotNone(out["gap_debiased_c"])
+        self.assertIsNone(out["gap_debiased_diurnal_c"])
+        self.assertIsNone(out["gap_debiased_diurnal_includes_zero"])
+        self.assertLess(out["gap_c"][0], out["gap_c"][1])
+
+    def test_row_reached_by_one_date_has_no_date_interval(self):
+        # four runs: three on 2026-12-04 reach the row, the run of
+        # 2026-12-05 does not; every draw would give the same gap
+        run_list = ["2026120400", "2026120406", "2026120412", "2026120500"]
+        dates = [r[:8] for r in run_list]
+        accs = {}
+        for r in run_list[:3]:
+            a = {f: 0 for f in pl._CI_FIELDS}
+            a.update({"n": 1, "af": 2.0, "cn": 1, "cf": 2.0, "dn": 1,
+                      "df": 2.0})
+            accs[r] = a
+        self.assertTrue(pl.block_dates_usable(run_list, dates))
+        self.assertIsNone(pl.date_block_ci(run_list, accs, dates))
+        row = pl.bootstrap_row(run_list, accs, dates)
+        self.assertNotIn("by_start_date", row)
+
+    def test_max_dates_is_still_exact_and_close_to_seeded(self):
+        n = pl.MAX_BLOCK_DATES
+        points, obs = self.nine_dates(n)
+        _, s, _ = pl.build_scores(self.PL, set(points), points, obs)
+        bd = s["by_lead_day"][0]["ci90"]["by_start_date"]
+        self.assertTrue(bd["method"].startswith("exact enumeration"))
+        self.assertNotIn("seed", bd)
+        # the seeded path on the same dates agrees with the exact count
+        old = pl.MAX_BLOCK_DATES
+        pl.MAX_BLOCK_DATES = n - 1
+        try:
+            _, t, _ = pl.build_scores(self.PL, set(points), points, obs)
+        finally:
+            pl.MAX_BLOCK_DATES = old
+        sb = t["by_lead_day"][0]["ci90"]["by_start_date"]
+        self.assertIn("seed", sb)
+        for a, b in zip(bd["gap_c"], sb["gap_c"]):
+            self.assertAlmostEqual(a, b, delta=0.15)
 
     # ------------------------------------------------- reproduced only
 
