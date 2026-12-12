@@ -107,7 +107,7 @@
       "type": "scroll",
       "url": "{pageUrl}?place=london",
       "scrollTop": true,
-      "to": { "selector": "#h-panel", "align": "top", "offset": 72 },
+      "to": { "selector": "#place-panel h3", "text": "Error by lead day", "align": "top", "offset": 72 },
       "holdBefore": 2.5,
       "scrollSeconds": 2,
       "seconds": 11,
