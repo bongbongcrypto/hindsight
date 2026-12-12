@@ -146,6 +146,7 @@ jobs:
             build/video/capture/manifest.json
             build/video/capture/record.log
             build/video/capture/debug/
+            build/video/capture/*/zoom.png
             build/video/voice/timings.json
           if-no-files-found: warn
           retention-days: 14
