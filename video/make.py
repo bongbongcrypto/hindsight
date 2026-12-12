@@ -277,17 +277,17 @@ def write_captions(res, rows, timings, total, out):
 
 # ---------- clips and assembly ----------
 
-VF = (f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
+# Scale, then pad and convert to yuv420p in one step from rgb24. Without the rgb24 step the scaler converts the
+# image to YUV on its own path and the pad colour takes another, which leaves a faint edge (two levels off) where
+# the image meets the padding.
+VF = (f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgb24,"
       f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={PAPER_HEX},setsar=1,format=yuv420p")
 # A zoom cut tight to its element (fit "tight" in the script) sits in the band between the shot label at the top
-# and the two caption lines at the bottom, so neither covers it; the rest of the frame is paper.
-# The paper around it is the image's own top-left corner (page background: video/record.mjs masks the margin),
-# stretched to the frame so paper and image share one conversion path. A separate pad colour left a faint edge
-# (two levels off) around one zoom.
+# and the two caption lines at the bottom, so neither covers it; the rest of the frame is paper. video/record.mjs
+# masks the margin around the element in the page background, which is PAPER_HEX.
 BAND_TOP, BAND_W, BAND_H = 100, 1760, 780
-VF_BAND = (f"split[img][corner];[corner]crop=4:4:0:0,scale={W}:{H}[paper];"
-           f"[img]scale={BAND_W}:{BAND_H}:force_original_aspect_ratio=decrease:flags=lanczos[fit];"
-           f"[paper][fit]overlay=(W-w)/2:{BAND_TOP}+({BAND_H}-h)/2,setsar=1,format=yuv420p")
+VF_BAND = (f"scale={BAND_W}:{BAND_H}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgb24,"
+           f"pad={W}:{H}:(ow-iw)/2:{BAND_TOP}+({BAND_H}-ih)/2:color={PAPER_HEX},setsar=1,format=yuv420p")
 ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-r", str(FPS), "-an"]
 
 
