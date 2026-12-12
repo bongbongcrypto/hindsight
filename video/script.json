@@ -140,7 +140,7 @@
       "seconds": 8,
       "label": "Live page · seasonal set",
       "lines": [
-        "A seasonal set of {seasonal_runs} weekly runs reaches lead day {seasonal_maxday}. Both keeps the two sets apart."
+        "A seasonal set of {seasonal_runs} weekly runs reaches lead day {seasonal_maxday}; the Both view keeps them apart."
       ]
     },
     {
@@ -191,11 +191,11 @@
       "fresh": true,
       "wait": { "textAll": ["commitment-witness"], "notText": ["Page not found"] },
       "waitSeconds": 60,
-      "scrollTop": true,
+      "target": { "selector": "input[placeholder=\"Search runs\"]", "align": "top", "offset": 88, "required": false },
       "seconds": 7,
-      "label": "github.com · runs of the commitment witness",
+      "label": "github.com · witness runs",
       "lines": [
-        "Its scheduled and manual runs are public on GitHub Actions; each snapshot stays in the repo."
+        "Its runs are public on GitHub Actions, and each snapshot stays in the repo."
       ]
     },
     {
@@ -209,8 +209,8 @@
       "to": { "selector": "article h2", "text": "Commitment witness", "align": "top", "offset": 72 },
       "holdBefore": 2.5,
       "scrollSeconds": 3,
-      "seconds": 9,
-      "label": "github.com · README",
+      "seconds": 8,
+      "label": "github.com · repository README",
       "lines": [
         "The README sets out the method, the sources and the limits; the page is static."
       ]
