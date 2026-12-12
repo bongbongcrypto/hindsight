@@ -1,17 +1,19 @@
 # Hindsight
 
 How SN18 Zeus temperature forecasts held up, place by place, against the
-weather that happened (ERA5) and against the free ECMWF IFS forecast, with
-each published forecast file checked against the hash its miner committed on
-chain.
+weather that happened (ERA5) and against the free ECMWF IFS forecast. The
+hash printed in each scored forecast file is checked against the hash its
+miner committed on chain, and for a sample of runs the values are rehashed
+with the Zeus recipe to see whether they reproduce it.
 
 **Live page: <https://bongbongcrypto.github.io/hindsight/>**
 
 Built for the 2026 Bittensor Global Hackathon, Track 3 (Build with Bittensor
 Subnets). All code here was written for this entry; the first commit is
 2026-12-09 UTC. Subnets used: SN18 Zeus (the forecasts, and the miners' hash
-commitments on chain) and SN19 (the public RPC through which those
-commitments are recorded every hour).
+commitments on chain) and SN19 (the public RPC through which a recurring
+job records those commitments; the snapshots land at irregular times, not
+every hour).
 
 ## Run it
 
@@ -26,6 +28,12 @@ commitments are recorded every hour).
   `hash-matrix.yml` recompute file hashes, and `commitment-witness.yml`
   records the commitments. Their Python dependencies are pinned in
   `pipeline/requirements.txt`.
+- Demo video: `video.yml` (manual) records the live page and this
+  repository on GitHub's runner from `video/script.json`, and uploads the
+  mp4 with its captions as an artifact. Every number it speaks is read from
+  `data/` and checked against the text of the page each shot captured; the
+  voice is synthetic. Its checker's tests: `python3 -I -m unittest discover
+  -s video`.
 
 ## Licence
 
