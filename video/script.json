@@ -125,7 +125,7 @@
       "seconds": 7,
       "label": "Live page · hourly chart of one run",
       "lines": [
-        "Each run has an hourly chart; only the hours that ERA5 already covers are scored."
+        "Each run has an hourly chart; only hours ERA5 already covers are scored."
       ]
     },
     {
@@ -138,9 +138,9 @@
       "captureSeconds": 6,
       "maxCaptureSeconds": 10,
       "seconds": 8,
-      "label": "Live page · switching to the seasonal set",
+      "label": "Live page · seasonal set",
       "lines": [
-        "A seasonal set of {seasonal_runs} weekly runs reaches lead day {seasonal_maxday}. The two sets are never pooled."
+        "A seasonal set of {seasonal_runs} weekly runs reaches lead day {seasonal_maxday}. Both keeps the two sets apart."
       ]
     },
     {
@@ -181,7 +181,7 @@
       "label": "Live page · SN18 commitments recorded through SN19",
       "lines": [
         "SN18 gives the forecast files and their commitments; the chain keeps each miner's latest.",
-        "The SN19 public RPC serves only recent state, so a recurring job saves snapshots of them."
+        "We read them via SN19's public RPC, which keeps only recent state, so a job saves snapshots."
       ]
     },
     {
@@ -195,7 +195,7 @@
       "seconds": 7,
       "label": "github.com · runs of the commitment witness",
       "lines": [
-        "Its runs are public on GitHub Actions, and every snapshot is committed to the repository."
+        "Its scheduled and manual runs are public on GitHub Actions; each snapshot stays in the repo."
       ]
     },
     {

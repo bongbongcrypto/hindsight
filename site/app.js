@@ -641,7 +641,7 @@
     active().forEach(function (k) {
       var lz = leadZero(S.place, k), lc = leadChart(S.place, k, lz, w);
       html += '<h4 class="setname">' + esc(setTitle(k)) + "</h4>" +
-        (lz ? '<p>At the model start hour (lead hour 0) the error at this place is ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS (" + plural(lz.runs, "run", "runs") + "); " + (lz.zeus < lz.ifs ? "Zeus starts ahead" : lz.ifs < lz.zeus ? "IFS starts ahead" : "the two start level") + ". Read the lead-day rows against that starting point.</p>" : "") +
+        (lz ? '<p>At the model start hour (lead hour 0) the error at this place is ' + fmt(lz.zeus) + " °C for Zeus and " + fmt(lz.ifs) + " °C for IFS (" + plural(lz.runs, "run", "runs") + "); " + (+fmt(lz.zeus) < +fmt(lz.ifs) ? "Zeus starts ahead" : +fmt(lz.ifs) < +fmt(lz.zeus) ? "IFS starts ahead" : "the two start level at two decimals") + ". Read the lead-day rows against that starting point.</p>" : "") +
         leadTable(S.place, k, lz) +
         (k === heroSet() ? '<p class="small">The chart for this set is at the top of the page.</p>' :
           '<figure><div class="chart" id="lead-chart-' + k + '">' + lc.html + "</div>" + Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]) + "<figcaption>" + lc.label + "</figcaption></figure>");
