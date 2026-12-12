@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Hindsight end card</title>
+<!-- The last shot of the demo video. video/record.mjs opens this file, calls fillCard() with the card of the plan
+     (video/script.json, resolved by video/check.py) and takes one screenshot at 1280x720. It loads nothing: the
+     fonts are the page's own stacks, which fall back to DejaVu on the runner. The bottom 120 px stay clear for the
+     captions and the top right for the voice tag. -->
+<style>
+  :root {
+    --paper: #F4F0E6; --band: #EAE4D4; --ink: #1C1B18; --ink-muted: #524F46; --accent: #A52E0E;
+    --rule-strong: #857E69; --rule: #CFC7B3;
+    --serif: "Newsreader", Georgia, "DejaVu Serif", serif;
+    --mono: "IBM Plex Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--paper); color: var(--ink); }
+  body { font-family: var(--serif); }
+  .sheet { position: absolute; left: 96px; right: 96px; top: 72px; }
+  .mast { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--ink);
+    padding-bottom: 8px; font-family: var(--mono); font-size: 14px; color: var(--ink-muted); }
+  h1 { font-size: 64px; line-height: 1.05; font-weight: 600; letter-spacing: -.01em; margin: 22px 0 10px; }
+  .sentence { font-size: 23px; line-height: 1.4; max-width: 900px; margin: 0 0 22px; }
+  .key { display: flex; gap: 28px; font-family: var(--mono); font-size: 13px; color: var(--ink-muted); margin: 0 0 18px; }
+  .key span { display: inline-flex; align-items: center; gap: 8px; }
+  .key svg { width: 34px; height: 8px; }
+  table { border-collapse: collapse; width: 100%; border-top: 3px double var(--rule-strong); }
+  th, td { text-align: left; vertical-align: baseline; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  th { width: 190px; font-family: var(--mono); font-size: 14px; font-weight: 500; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--ink-muted); }
+  td { font-family: var(--mono); font-size: 19px; }
+  .note { font-size: 20px; margin: 16px 0 0; }
+  .foot { font-family: var(--mono); font-size: 14px; color: var(--ink-muted); margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="mast"><span>SN18 Zeus forecasts, checked</span><span>bongbongcrypto.github.io/hindsight</span></div>
+  <h1 id="title">Hindsight</h1>
+  <p class="sentence" id="sentence"></p>
+  <p class="key" aria-hidden="true">
+    <span><svg viewBox="0 0 34 8"><line x1="0" y1="4" x2="34" y2="4" stroke="#1C1B18" stroke-width="1.5"/></svg>observed (ERA5)</span>
+    <span><svg viewBox="0 0 34 8"><line x1="0" y1="4" x2="34" y2="4" stroke="#524F46" stroke-width="1.5" stroke-dasharray="5 4"/></svg>ECMWF IFS</span>
+    <span><svg viewBox="0 0 34 8"><line x1="0" y1="4" x2="34" y2="4" stroke="#A52E0E" stroke-width="3.5"/></svg>SN18 Zeus</span>
+  </p>
+  <table><tbody id="rows"></tbody></table>
+  <p class="note" id="note"></p>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+  /* d: { title, sentence, rows: [[label, value], ...], note, foot }; text only, never markup */
+  window.fillCard = function (d) {
+    var set = function (id, s) { document.getElementById(id).textContent = s || ""; };
+    set("title", d.title);
+    set("sentence", d.sentence);
+    set("note", d.note);
+    set("foot", d.foot);
+    var body = document.getElementById("rows");
+    while (body.firstChild) { body.removeChild(body.firstChild); }
+    (d.rows || []).forEach(function (r) {
+      var tr = document.createElement("tr"), th = document.createElement("th"), td = document.createElement("td");
+      th.scope = "row";
+      th.textContent = r[0];
+      td.textContent = r[1];
+      tr.appendChild(th);
+      tr.appendChild(td);
+      body.appendChild(tr);
+    });
+  };
+</script>
+</body>
+</html>

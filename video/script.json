@@ -1,0 +1,237 @@
+{
+  "_about": [
+    "The demo video's one source: what is on screen, for how long, and the narration. Each line is one caption and one spoken line (video/make.py speaks it).",
+    "No number is typed here. A {name} in a line is a placeholder: a JSON path in a file under data/ plus a format (video/check.py). Digits outside placeholders fail the check, except the names in ALLOW in video/check.py.",
+    "The asserts guard the words around the numbers ('closer', 'already', 'all') against a data refresh; video/check.py --plan fails when one no longer holds.",
+    "seconds is the planned length of a shot; a shot grows to fit its lines. A realtime shot plays at the speed it was captured."
+  ],
+  "pageUrl": "https://bongbongcrypto.github.io/hindsight/",
+  "repoUrl": "https://github.com/bongbongcrypto/hindsight",
+  "viewport": { "width": 1280, "height": 720, "scale": 1.5 },
+  "limits": { "minSeconds": 120, "aimSeconds": 165, "maxSeconds": 180 },
+  "voice": {
+    "edgeRate": "+5%",
+    "espeakVoice": "en-us",
+    "espeakSpeed": 155,
+    "tag": "Voice: synthetic (text to speech)",
+    "pronounce": {
+      "SN18": "S N 18",
+      "SN19": "S N 19",
+      "ERA5": "E R A 5",
+      "ECMWF": "E C M W F",
+      "IFS": "I F S",
+      "RPC": "R P C",
+      "UTC": "U T C",
+      "README": "read me"
+    }
+  },
+  "pageReady": "!!(document.querySelector('#hero-figs li') && document.getElementById('h-panel') && document.getElementById('hourly-chart') && document.querySelector('#repro-chart svg') && document.querySelector('#witness-body table') && !/^\\s*Loading/.test(document.getElementById('check-lead').textContent))",
+  "placeholders": {
+    "places": { "file": "data/places.json", "path": "places", "op": "len", "format": "int", "note": "number of preset places" },
+    "d1_deb": { "file": "data/overview.json", "path": "sets.recent.verdict.day1.deb_gap", "format": "abs2", "sign": "positive", "unit": "°C", "note": "recent set, lead day 1, all places, gap with each model's hour-of-day offset removed; positive means Zeus closer" },
+    "l0_deb": { "file": "data/overview.json", "path": "sets.recent.verdict.lead_hour_0.deb_gap", "format": "signed2", "unit": "°C", "note": "recent set, lead hour 0, same offset removed" },
+    "lon_d1_deb": { "file": "data/overview.json", "path": "sets.recent.places.london.days.1.deb_gap", "format": "abs2", "sign": "negative", "unit": "°C", "note": "London, recent set, lead day 1, offset-removed gap; negative means IFS closer" },
+    "seasonal_runs": { "file": "data/overview.json", "path": "sets.seasonal.run_ids", "op": "len", "format": "int", "note": "runs in the seasonal set" },
+    "seasonal_maxday": { "file": "data/overview.json", "path": "sets.seasonal.lead_days", "op": "max", "format": "int", "note": "longest lead day of the seasonal set" },
+    "chain_read": { "file": "data/overview.json", "path": "reproduction", "op": "count", "field": "header_equals_chain", "is": "notnull", "format": "int", "note": "checked runs whose commitment was read from the chain (the page counts the same rows)" },
+    "chain_equal": { "file": "data/overview.json", "path": "reproduction", "op": "count", "field": "header_equals_chain", "is": true, "format": "int", "note": "of those, header hash equals the commitment (used by an assert)" },
+    "reproduced": { "file": "data/overview.json", "path": "reproduction_summary.reproduced", "format": "int", "note": "checked runs whose hash the Zeus recipe reproduces" },
+    "checked": { "file": "data/overview.json", "path": "reproduction_summary.checked_runs", "format": "int", "note": "checked runs" },
+    "first_fail": { "file": "data/overview.json", "path": "reproduction_summary.first_not_reproduced_run", "format": "run_label", "note": "first checked run that does not reproduce" },
+    "last_ok": { "file": "data/overview.json", "path": "reproduction_summary.by_miner", "op": "max", "field": "last_reproduced_run", "format": "run_label", "note": "last checked run that reproduces (the latest last_reproduced_run of any key; the page says no checked run after it reproduces)" },
+    "last_checked": { "file": "data/overview.json", "path": "reproduction", "op": "max", "field": "run", "format": "run_label", "note": "last checked run (used by an assert)" }
+  },
+  "asserts": [
+    { "a": "data/overview.json#sets.recent.verdict.day1.deb_class", "op": "eq", "b": "zeus", "why": "S02 says Zeus is closer at lead day 1 with offsets removed (interval excludes 0)" },
+    { "a": "ph:d1_deb", "op": "le", "b": "ph:l0_deb", "why": "S02 says the gap is already there at lead hour 0" },
+    { "a": "data/overview.json#sets.recent.verdict.places", "op": "eq", "b": "ph:places", "why": "S02 says the headline covers every place" },
+    { "a": "data/overview.json#sets.recent.places.london.days.1.class", "op": "eq", "b": "ifs", "why": "S03 says IFS was closer in London at lead day 1 (interval excludes 0)" },
+    { "a": "ph:chain_equal", "op": "eq", "b": "ph:chain_read", "why": "S06 says the file hash equals the commitment for all runs read against the chain" },
+    { "a": "data/overview.json#ledger.recent.minutes_after_model_start_min", "op": "ge", "b": 20, "why": "S06 says about half an hour after the model start" },
+    { "a": "data/overview.json#ledger.seasonal.minutes_after_model_start_min", "op": "ge", "b": 20, "why": "S06 says about half an hour after the model start" },
+    { "a": "data/overview.json#ledger.recent.minutes_after_model_start_max", "op": "le", "b": 45, "why": "S06 says about half an hour after the model start" },
+    { "a": "data/overview.json#ledger.seasonal.minutes_after_model_start_max", "op": "le", "b": 45, "why": "S06 says about half an hour after the model start" },
+    { "a": "ph:reproduced", "op": "lt", "b": "ph:checked", "why": "S07 says some runs do not reproduce" },
+    { "a": "data/overview.json#reproduction_summary.date_separates", "op": "eq", "b": false, "why": "S07 says that from the first failure some keys still reproduce" },
+    { "a": "ph:first_fail", "op": "lt", "b": "ph:last_ok", "why": "S07 says some keys still reproduce after the first failure, up to the last run that reproduces" },
+    { "a": "ph:last_ok", "op": "lt", "b": "ph:last_checked", "why": "S07 says no checked run after the last run that reproduces does: there are checked runs after it" }
+  ],
+  "card": {
+    "title": "Hindsight",
+    "sentence": "How SN18 Zeus temperature forecasts held up against ERA5 and the free ECMWF IFS forecast, place by place, with each scored file's hash checked against its on-chain commitment.",
+    "rows": [
+      ["Live page", "{liveUrl}"],
+      ["Code and data", "github.com/bongbongcrypto/hindsight"],
+      ["Subnets used", "SN18 Zeus: forecasts and commitments · SN19: public RPC for the commitment snapshots"]
+    ],
+    "note": "Built for the 2026 Bittensor Global Hackathon, Track 3",
+    "footVoice": "Voice: synthetic (text to speech) · Built by Bongbong (@bongbongcrypto)",
+    "footNoVoice": "Captions only, no voice · Built by Bongbong (@bongbongcrypto)"
+  },
+  "shots": [
+    {
+      "id": "S01",
+      "type": "still",
+      "url": "{pageUrl}?place=london",
+      "fresh": true,
+      "wait": { "pageReady": true, "textAll": ["London, United Kingdom"], "notText": ["Could not load the data files"] },
+      "waitSeconds": 90,
+      "timeout": 150,
+      "scrollTop": true,
+      "seconds": 9,
+      "label": "Live page · first screen",
+      "lines": [
+        "Voice: synthetic. SN18, Zeus, is a Bittensor subnet whose miners forecast the weather.",
+        "Hindsight compares them place by place with the free ECMWF IFS forecast,",
+        "and checks the hash in each scored file against the one its miner committed on chain."
+      ]
+    },
+    {
+      "id": "S02",
+      "type": "zoom",
+      "url": "{pageUrl}?place=london",
+      "target": { "selector": ".hero-text" },
+      "seconds": 14,
+      "label": "Live page · headline, recent set",
+      "lines": [
+        "ERA5 stands in for the observed weather; the gap is IFS error minus Zeus error.",
+        "Over {places} places at lead day 1, with offsets removed, Zeus is closer by {d1_deb}.",
+        "But at lead hour 0, the model start hour, that gap is already {l0_deb}."
+      ]
+    },
+    {
+      "id": "S03",
+      "type": "scroll",
+      "url": "{pageUrl}?place=london",
+      "scrollTop": true,
+      "to": { "selector": "#h-panel", "align": "top", "offset": 16 },
+      "holdBefore": 2.5,
+      "scrollSeconds": 2,
+      "seconds": 11,
+      "label": "Live page · one place: London",
+      "lines": [
+        "In London, IFS was closer at lead day 1, by {lon_d1_deb} with offsets removed.",
+        "The table starts at lead hour 0, then lists each lead day."
+      ]
+    },
+    {
+      "id": "S04",
+      "type": "still",
+      "url": "{pageUrl}?place=london",
+      "target": { "selector": "#place-panel h3", "text": "Hourly values for one run", "align": "top", "offset": 16 },
+      "seconds": 7,
+      "label": "Live page · hourly chart of one run",
+      "lines": [
+        "Each run has an hourly chart; only the hours that ERA5 already covers are scored."
+      ]
+    },
+    {
+      "id": "S05",
+      "type": "realtime",
+      "url": "{pageUrl}?place=london",
+      "target": { "selector": ".sampler", "align": "center" },
+      "timed": [{ "at": 1.5, "click": ".sampler button[data-sample=\"seasonal\"]" }],
+      "untilJs": "document.querySelector('.sampler button[data-sample=\"seasonal\"]').getAttribute('aria-pressed') === 'true' && /Seasonal set/.test(document.getElementById('hero-cap').textContent) && /seasonal set/.test(document.querySelector('.hero-text').textContent) && !/Loading the/.test(document.getElementById('place-panel').textContent)",
+      "captureSeconds": 6,
+      "maxCaptureSeconds": 10,
+      "seconds": 8,
+      "label": "Live page · switching to the seasonal set",
+      "lines": [
+        "A seasonal set of {seasonal_runs} weekly runs reaches lead day {seasonal_maxday}. The two sets are never pooled."
+      ]
+    },
+    {
+      "id": "S06",
+      "type": "still",
+      "url": "{pageUrl}?place=london",
+      "target": { "selector": "#h-check", "align": "top", "offset": 16 },
+      "seconds": 9,
+      "label": "Live page · Can anyone check these files?",
+      "lines": [
+        "Each miner commits a hash of its file on chain about half an hour after the model start.",
+        "For all {chain_read} runs read against the chain, the hash in the file equals that commitment."
+      ]
+    },
+    {
+      "id": "S07",
+      "type": "zoom",
+      "url": "{pageUrl}?place=london",
+      "target": { "selector": "#repro-chart" },
+      "seconds": 12,
+      "label": "Live page · recipe check, one row per miner key",
+      "lines": [
+        "Rebuilt with the Zeus team's own recipe, the hash matches in {reproduced} of {checked} checked runs.",
+        "From {first_fail}, some keys reproduce and others do not.",
+        "No checked run after {last_ok} reproduces.",
+        "Key and date are confounded, and the cause is not established."
+      ]
+    },
+    {
+      "id": "S08",
+      "type": "still",
+      "url": "{pageUrl}?place=london",
+      "target": { "selector": "#h-wit", "align": "top", "offset": 16 },
+      "seconds": 10,
+      "label": "Live page · SN18 commitments recorded through SN19",
+      "lines": [
+        "SN18 gives the forecast files and their commitments; the chain keeps each miner's latest.",
+        "The SN19 public RPC serves only recent state, so a recurring job saves snapshots of them."
+      ]
+    },
+    {
+      "id": "S09",
+      "type": "still",
+      "url": "{repoUrl}/actions/workflows/commitment-witness.yml",
+      "fresh": true,
+      "wait": { "textAll": ["commitment-witness"], "notText": ["Page not found"] },
+      "waitSeconds": 60,
+      "scrollTop": true,
+      "seconds": 7,
+      "label": "github.com · runs of the commitment witness",
+      "lines": [
+        "Its runs are public on GitHub Actions, and every snapshot is committed to the repository."
+      ]
+    },
+    {
+      "id": "S10",
+      "type": "scroll",
+      "url": "{repoUrl}",
+      "fresh": true,
+      "wait": { "textAll": ["Commitment witness", "Run it"], "notText": ["Page not found"] },
+      "waitSeconds": 60,
+      "from": { "selector": "article h1", "text": "Hindsight", "align": "top", "offset": 16 },
+      "to": { "selector": "article h2", "text": "Commitment witness", "align": "top", "offset": 16 },
+      "holdBefore": 2.5,
+      "scrollSeconds": 3,
+      "seconds": 9,
+      "label": "github.com · README",
+      "lines": [
+        "The README sets out the method, the sources and the limits; the page is static."
+      ]
+    },
+    {
+      "id": "S11",
+      "type": "still",
+      "url": "{pageUrl}?place=london",
+      "fresh": true,
+      "wait": { "pageReady": true, "textAll": ["London, United Kingdom"], "notText": ["Could not load the data files"] },
+      "waitSeconds": 90,
+      "timeout": 150,
+      "target": { "selector": "#h-place", "align": "top", "offset": 16 },
+      "seconds": 7,
+      "label": "Live page · map of places",
+      "lines": [
+        "The map marks every place by its lead day 1 result, with offsets removed."
+      ]
+    },
+    {
+      "id": "S12",
+      "type": "card",
+      "seconds": 7,
+      "lines": [
+        "Hindsight is live, with its code and data on GitHub.",
+        "Built for the 2026 Bittensor Global Hackathon, Track 3."
+      ]
+    }
+  ]
+}
