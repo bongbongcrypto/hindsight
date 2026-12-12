@@ -41,6 +41,10 @@ LEAD, GAP, TAIL = 0.35, 0.3, 0.6   # as in video/make.py: silence before, betwee
 WPS, WPS_SLOW = 2.6, 2.2           # spoken words per second: a typical en-US neural voice, and a slow one
 MINUS, NBSP = "−", " "
 VOICE_CLAIM = "Voice: synthetic"
+# The shot label sits in the top 76 px of the 1920 x 1080 frame. An element jumped to with align "top" must start
+# below LABEL_CLEAR_PX of the frame, or the label covers its heading (a first-time viewer could not read them).
+LABEL_CLEAR_PX = 96
+DEFAULT_OFFSET = 72                # CSS px above a located element when the script gives none (video/record.mjs)
 
 # Digits that may stand in narration, labels and the end card without a placeholder: names, not measurements.
 # None of them can drift with the data.
@@ -476,6 +480,16 @@ def build_plan(script, data, base_url=None):
         if wait:
             p["wait"] = wait
         findings += check_actions(sid, shot.get("actions"))
+        if shot.get("label") and kind != "zoom":
+            vw = (script.get("viewport") or {}).get("width") or 1280
+            clear = LABEL_CLEAR_PX * vw / 1920
+            jumps = [(k, shot.get(k)) for k in ("target", "from", "to")]
+            jumps += [("action scrollTo", a.get("scrollTo")) for a in shot.get("actions") or [] if isinstance(a, dict)]
+            for key, t in jumps:
+                if isinstance(t, dict) and t.get("align", "top") == "top":
+                    off = t.get("offset", DEFAULT_OFFSET)
+                    if not (is_num(off) and off >= clear):
+                        findings.append(f"{sid}: {key} lands under the shot label; align top needs offset >= {clear:g} CSS px")
         if kind == "realtime":
             findings += check_actions(sid, shot.get("timed"), timed=True)
             cs, mx = shot.get("captureSeconds"), shot.get("maxCaptureSeconds", shot.get("captureSeconds"))

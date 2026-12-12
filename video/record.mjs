@@ -318,7 +318,7 @@ function locateJs(t) {
 async function locate(tab, t) {
   const r = await tab.eval(locateJs(t));
   if (!r) return null;
-  const off = t.offset ?? 24;
+  const off = t.offset ?? 72; /* CSS px above the element: clears the shot label (video/check.py LABEL_CLEAR_PX) */
   let y = r.y - off;
   if (t.align === 'bottom') y = r.y + r.h - r.vh + off;
   if (t.align === 'center') y = r.y + r.h / 2 - r.vh / 2;

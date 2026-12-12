@@ -411,6 +411,20 @@ class WordingRuleTests(unittest.TestCase):
         out = findings_of(["Voice: synthetic. Hello."], fit="tight")
         self.assertTrue(any("belong to zoom shots" in f for f in out), out)
 
+    def test_a_jump_to_the_top_clears_the_shot_label(self):
+        line = ["Voice: synthetic. Hello."]
+        low = {"selector": "#h", "align": "top", "offset": 16}
+        out = findings_of(line, label="Live page", target=low)
+        self.assertTrue(any("under the shot label" in f for f in out), out)
+        out = findings_of(line, label="Live page", type="scroll", to=low)
+        self.assertTrue(any("to lands under the shot label" in f for f in out), out)
+        out = findings_of(line, label="Live page", actions=[{"scrollTo": low}])
+        self.assertTrue(any("action scrollTo lands under" in f for f in out), out)
+        self.assertEqual(findings_of(line, label="Live page", target=dict(low, offset=72)), [])
+        self.assertEqual(findings_of(line, label="Live page", target={"selector": "#h"}), [])  # default offset
+        self.assertEqual(findings_of(line, label="Live page", target=dict(low, align="center")), [])
+        self.assertEqual(findings_of(line, target=low), [])  # no label, nothing to clear
+
 
 class CaptureTests(unittest.TestCase):
     def setUp(self):
