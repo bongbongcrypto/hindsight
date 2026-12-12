@@ -398,6 +398,19 @@ class WordingRuleTests(unittest.TestCase):
         out = findings_of(["Voice: synthetic. {d1_deb}."], ["d1_deb"], url=C.REPO_URL)
         self.assertTrue(any("github.com shot" in f for f in out), out)
 
+    def test_zoom_fit_through_and_margin_are_checked(self):
+        zoom = dict(type="zoom", target={"selector": "#a"})
+        self.assertEqual(findings_of(["Voice: synthetic. Hello."], **zoom), [])
+        self.assertEqual(findings_of(["Voice: synthetic. Hello."], through="#b", fit="tight", margin=24, **zoom), [])
+        out = findings_of(["Voice: synthetic. Hello."], fit="wide", **zoom)
+        self.assertTrue(any("fit is" in f for f in out), out)
+        out = findings_of(["Voice: synthetic. Hello."], through="", **zoom)
+        self.assertTrue(any("through is a CSS selector" in f for f in out), out)
+        out = findings_of(["Voice: synthetic. Hello."], margin=-1, **zoom)
+        self.assertTrue(any("margin is" in f for f in out), out)
+        out = findings_of(["Voice: synthetic. Hello."], fit="tight")
+        self.assertTrue(any("belong to zoom shots" in f for f in out), out)
+
 
 class CaptureTests(unittest.TestCase):
     def setUp(self):

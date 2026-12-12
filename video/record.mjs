@@ -9,7 +9,9 @@
    video/check.py --capture can find every number the narration speaks in the text of the page each shot captured
    (the whole page's text, not only the part in view or in a zoom's clip):
      still     one PNG of the viewport (after an optional jump to an element)
-     zoom      one PNG of one element's region, rendered at a higher scale (the region is widened to 16:9)
+     zoom      one PNG of one element's region (with through, the box from the target to a second element),
+               rendered at a higher scale; widened to 16:9, or with fit "tight" cut to the box and its margin
+               (video/make.py then sets it on paper between the label and the captions)
      scroll    a JPEG held for holdBefore seconds, then one JPEG per 1/30 s while the page scrolls to an element
      realtime  JPEGs as fast as Chrome returns them, each with its wall-clock time, so the clip plays at real speed;
                timed actions (a click on a button) run during the capture, which ends once untilJs holds
@@ -402,23 +404,41 @@ async function shotStill(tab, s, dir, entry, expect) {
 
 async function shotZoom(tab, s, dir, entry) {
   await prepare(tab, s, entry);
-  const r0 = await locate(tab, { ...s.target, align: 'center' });
-  if (!r0) throw new Error(`zoom target ${JSON.stringify(s.target)} not found`);
-  await scrollTo(tab, r0.scrollY);
+  /* the region: the target, or with s.through the box that runs from the target to a second element */
+  const region = async () => {
+    const a = await locate(tab, s.target);
+    if (!a) throw new Error(`zoom target ${JSON.stringify(s.target)} not found`);
+    if (!s.through) return a;
+    const b = await locate(tab, { selector: s.through });
+    if (!b) throw new Error(`zoom through ${JSON.stringify(s.through)} not found`);
+    const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+    const x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
+    return { ...a, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  const r0 = await region();
+  await scrollTo(tab, Math.max(0, Math.min(r0.y + r0.h / 2 - r0.vh / 2, r0.sh - r0.vh)));
   await tab.paint();
   await sleep((s.pause ?? 0.8) * 1000);
-  const r = await locate(tab, s.target);
+  const r = await region();
   const m = s.margin ?? 32;
-  let w = Math.max(r.w + 2 * m, ((r.h + 2 * m) * 16) / 9);
-  w = Math.min(w, r.vw);
-  const h = (w * 9) / 16;
+  let w, h, scale;
+  if (s.fit === 'tight') {
+    /* the box and its margin only; video/make.py fits it into the 1760 x 780 band between the label and the
+       captions of the 1920 x 1080 frame and pads the rest with paper, so it is rendered at least that sharp */
+    w = Math.min(r.w + 2 * m, r.vw);
+    h = Math.min(r.h + 2 * m, r.vh);
+    scale = Math.min(4, Math.max(1, Math.min(1760 / w, 780 / h)));
+  } else {
+    w = Math.min(Math.max(r.w + 2 * m, ((r.h + 2 * m) * 16) / 9), r.vw);
+    h = (w * 9) / 16;
+    /* rendered at least as sharp as a full frame (video/make.py scales the image into 1920x1080) */
+    scale = Math.min(4, Math.max(1, (r.vw * (tab.vp.scale || 1)) / w));
+  }
   /* document coordinates, kept inside the part of the page now on screen */
   const x = Math.max(0, Math.min(r.x + r.w / 2 - w / 2, r.vw - w));
   const y = Math.max(r.sy, Math.min(r.y + r.h / 2 - h / 2, r.sy + r.vh - h));
-  /* rendered at least as sharp as a full frame (video/make.py scales the image into 1920x1080) */
-  const scale = Math.min(4, Math.max(1, (r.vw * (tab.vp.scale || 1)) / w));
   const size = await tab.capture(join(dir, 'zoom.png'), { clip: { x, y, width: w, height: h, scale }, beyond: true });
-  entry.zoom = { x, y, w, h, scale, size };
+  entry.zoom = { x, y, w, h, scale, size, fit: s.fit === 'tight' ? 'tight' : '16:9' };
   return { files: ['zoom.png'] };
 }
 

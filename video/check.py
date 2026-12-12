@@ -485,6 +485,15 @@ def build_plan(script, data, base_url=None):
             findings.append(f"{sid}: a scroll shot needs to")
         if kind == "zoom" and not shot.get("target"):
             findings.append(f"{sid}: a zoom shot needs target")
+        if kind == "zoom":
+            if shot.get("fit") not in (None, "tight"):
+                findings.append(f"{sid}: fit is \"tight\" or left out (16:9)")
+            if "through" in shot and not (isinstance(shot["through"], str) and shot["through"].strip()):
+                findings.append(f"{sid}: through is a CSS selector")
+            if "margin" in shot and not (is_num(shot["margin"]) and 0 <= shot["margin"] <= 200):
+                findings.append(f"{sid}: margin is a number of CSS pixels from 0 to 200")
+        elif any(k in shot for k in ("fit", "through")):
+            findings.append(f"{sid}: fit and through belong to zoom shots")
         shots.append(p)
     if len(ids) != len(set(ids)):
         findings.append("shot ids are not unique")

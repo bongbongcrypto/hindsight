@@ -279,6 +279,11 @@ def write_captions(res, rows, timings, total, out):
 
 VF = (f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
       f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={PAPER_HEX},setsar=1,format=yuv420p")
+# A zoom cut tight to its element (fit "tight" in the script) sits in the band between the shot label at the top
+# and the two caption lines at the bottom, so neither covers it; the rest of the frame is paper.
+BAND_TOP, BAND_W, BAND_H = 100, 1760, 780
+VF_BAND = (f"scale={BAND_W}:{BAND_H}:force_original_aspect_ratio=decrease:flags=lanczos,"
+           f"pad={W}:{H}:(ow-iw)/2:{BAND_TOP}+({BAND_H}-ih)/2:color={PAPER_HEX},setsar=1,format=yuv420p")
 ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-r", str(FPS), "-an"]
 
 
@@ -313,7 +318,8 @@ def clip_for(s, r, cap_dir, work):
         files = cap.get("files") or []
         if not files:
             die(f"{s['id']}: no captured image")
-        ffmpeg(["-loop", "1", "-framerate", FPS, "-i", src / files[0], "-t", d, "-vf", VF, *ENC, out])
+        vf = VF_BAND if s["type"] == "zoom" and s.get("fit") == "tight" else VF
+        ffmpeg(["-loop", "1", "-framerate", FPS, "-i", src / files[0], "-t", d, "-vf", vf, *ENC, out])
     elif s["type"] in ("scroll", "realtime"):
         frames = cap.get("frames") or []
         if not frames:
