@@ -437,9 +437,38 @@ async function shotZoom(tab, s, dir, entry) {
   /* document coordinates, kept inside the part of the page now on screen */
   const x = Math.max(0, Math.min(r.x + r.w / 2 - w / 2, r.vw - w));
   const y = Math.max(r.sy, Math.min(r.y + r.h / 2 - h / 2, r.sy + r.vh - h));
-  const size = await tab.capture(join(dir, 'zoom.png'), { clip: { x, y, width: w, height: h, scale }, beyond: true });
-  entry.zoom = { x, y, w, h, scale, size, fit: s.fit === 'tight' ? 'tight' : '16:9' };
+  /* a tight zoom shows its box only: the margin around it is covered with the page background, so no cut line of
+     a neighbour shows at the edge and the corner pixel is the paper colour video/make.py pads with */
+  if (s.fit === 'tight') await tab.eval(maskJs({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }));
+  try {
+    const size = await tab.capture(join(dir, 'zoom.png'), { clip: { x, y, width: w, height: h, scale }, beyond: true });
+    entry.zoom = { x, y, w, h, scale, size, fit: s.fit === 'tight' ? 'tight' : '16:9' };
+  } finally {
+    if (s.fit === 'tight') await tab.eval(`document.querySelectorAll('.zoom-mask').forEach((e) => e.remove())`);
+  }
   return { files: ['zoom.png'] };
+}
+
+/* four blocks in the page background colour around the box b (document coordinates, whole pixels outward) */
+function maskJs(b) {
+  return `(function () {
+    const b = ${JSON.stringify({ x0: Math.floor(b.x0), y0: Math.floor(b.y0), x1: Math.ceil(b.x1), y1: Math.ceil(b.y1) })};
+    const bg = getComputedStyle(document.body).backgroundColor;
+    const W = Math.max(document.documentElement.scrollWidth, window.innerWidth);
+    const H = Math.max(document.documentElement.scrollHeight, window.innerHeight);
+    const add = (x, y, w, h) => {
+      const d = document.createElement('div');
+      d.className = 'zoom-mask';
+      d.style.cssText = 'position:absolute;margin:0;padding:0;border:0;pointer-events:none;z-index:2147483647;' +
+        'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;background:' + bg;
+      document.body.appendChild(d);
+    };
+    add(0, 0, W, b.y0);
+    add(0, b.y1, W, H - b.y1);
+    add(0, b.y0, b.x0, b.y1 - b.y0);
+    add(b.x1, b.y0, W - b.x1, b.y1 - b.y0);
+    return bg;
+  })()`;
 }
 
 async function shotScroll(tab, s, dir, entry, expect) {
