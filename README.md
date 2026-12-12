@@ -30,7 +30,8 @@ What the page shows (all numbers computed from the JSON):
   miner key, each with one mark per checked run on a shared time axis from June
   to December (broken at the start of the recent set so each of its runs has
   its own mark), filled where the Zeus
-  team's published verification recipe reproduces the committed hash and
+  team's published verification recipe reproduces the hash printed in the
+  file and
   hollow where it does not, with a last row for whether the header hash
   equals the chain commitment. The sentence above it is generated from
   `data/overview.json` and the per-run rows: it names the first run that does
@@ -211,8 +212,10 @@ only so far; one 1.5 GB file at a time, deleted after reading):
 - recomputes the file hash with the recipe of the Zeus source code
   (`compress_prediction` and `prediction_hash` in the subnet repository) and
   records every attempt. The published file holds the decompressed values,
-  not the miner's compressed bytes. The recompression reproduces the committed hash
-  for some checked runs and not for others. The counts (all checked runs, per
+  not the miner's compressed bytes. The recompression reproduces the hash
+  printed in the file for some checked runs and not for others (for the
+  scored runs that hash is also read against the chain; the spot checks are
+  compared with the file only). The counts (all checked runs, per
   set and per miner key) and the first run that does not reproduce are in
   `reproduction_summary` of `data/overview.json`; `summary.json` and
   `summary-seasonal.json`, `hash_check`, hold one count per set. Miner key and

@@ -93,8 +93,9 @@ value that is missing stays missing and is counted as missing.
       Because of that, the seasonal "debiased" gap is a constant fitted on
       hours 00 to 05 UTC and applied to all hours; it stays close to the raw
       gap at lead day 1 (+0.48 against +0.48) and at some places it is wider
-      than the raw gap. The seasonal result is therefore reported as a raw
-      gap.
+      than the raw gap. The page's seasonal first screen shows this
+      constant-offset gap with the raw gap beside it; the seasonal set
+      verdict under "Numbers in full" is the raw gap.
     - `*_mae_debiased_insample_c`: the earlier estimate, one constant per
       place and model from all runs including the scored one. Kept for
       comparison only; it is optimistic because the early hours it was
@@ -195,13 +196,16 @@ recorded separately:
 
 **The result is stated per miner key.** The checked runs are the seasonal
 runs, the recent runs and the spot checks of `data/hash-matrix/`; the
-recompression with blosc2 4.0.0 on one thread gives exactly the committed
-hash for some and not for others. The counts per set and per miner key (the
+recompression with blosc2 4.0.0 on one thread gives exactly the hash printed
+in the file for some and not for others. For the seasonal and recent runs
+that hash was also read against the chain; the spot checks were compared
+with the file only. The counts per set and per miner key (the
 key is in the file name), and whether a date separates the reproducing runs
 from the others inside one key, are not copied here because they change with
 every batch; read them from `reproduction_summary.by_set` and
 `reproduction_summary.by_miner` in `overview.json`. Where a run reproduces,
-the published values are byte-for-byte the committed tensor (after float16
+the published values are byte-for-byte the tensor whose hash the file
+carries, which for the runs read against the chain is the committed one (after float16
 conversion and compression with the subnet's recipe); where it does not,
 they are not tied. The runs are a sample, not every run, and the cause is
 not established; the strip on the page and `reproduction_summary` in
@@ -256,9 +260,10 @@ tampering of the header; it turns the workflow red.
   and over lead day 1 it is 0.69 and 1.02. Part of that is the offset
   between IFS's grid cell and ERA5's cell (Open-Meteo reports different cell
   elevations for the two models at the same point), which is not forecast
-  skill. With a constant per-place offset removed (other runs only, scored
-  day left out) the lead day 1 errors are 0.70 and 0.89, and with the
-  hour-of-day offset 0.72 and 0.81 (`summary.json`, `by_lead_day[0]`). For
+  skill. On those 12 runs, with a constant per-place offset removed (other
+  runs only, scored day left out), the lead day 1 errors are 0.70 and 0.89,
+  and with the hour-of-day offset 0.72 and 0.81 (current values in
+  `summary.json`, `by_lead_day[0]`). For
   the seasonal set the raw gap at lead hour 0 is +0.56 against +0.48 at lead
   day 1, so its lead day 1 gap is no larger than what is there at the
   start; the part that grows with lead time is the gap on the common 23
@@ -284,12 +289,14 @@ tampering of the header; it turns the workflow red.
 
 ## The Zeus value near 2026-12-07 00 UTC at Sydney
 
-The Sydney hourly series of the run 2026-12-01 12 UTC peaks at 25.85 degC at
-lead hour 132 (2026-12-07 00 UTC), against about 20 degC for IFS. It is not a
-stitching or file boundary: each of the first 12 runs of the recent set (to
-2026-12-04 06 UTC) reaches that hour (lead hours 66 to 132) and has Zeus
-between 21.6 and 25.85 degC there (25.1 and 24.1 in the last two of them), while the matching IFS runs have 18.9 to 21.9 degC, so
-the warm Zeus afternoon at that hour is in every run. A search over all 42
+In the Sydney hourly series of the run 2026-12-01 12 UTC, Zeus reaches
+25.85 degC at lead hour 132 (2026-12-07 00 UTC, 11:00 local time), the
+highest value of that lead day though not of the run, against about 20 degC
+for IFS. It is not a stitching or file boundary: each of the first 12 runs of
+the recent set (to 2026-12-04 06 UTC) reaches that hour (lead hours 66 to 132)
+and has Zeus between 21.6 and 25.85 degC there (24.1 and 25.1 in the last two
+of them), while the matching IFS runs have 18.9 to 21.9 degC, so the warm
+Zeus value at that hour is in every run. A search over all 42
 places and those 12 runs (hours where the Zeus hour-to-hour step differs from the
 IFS step by 2 degC or more, 712 cases) finds no common lead hour in Zeus;
 the lead hours that stand out in that comparison come from IFS, whose
