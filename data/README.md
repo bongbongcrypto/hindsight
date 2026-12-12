@@ -99,8 +99,10 @@ value that is missing stays missing and is counted as missing.
       place and model from all runs including the scored one. Kept for
       comparison only; it is optimistic because the early hours it was
       fitted on are scored again.
-    Diurnal findings (recent set, lead days 1 to 4, offsets from the other
-    runs with the scored day left out): the constant offset gives Zeus 0.720 /
+    Diurnal findings (measured on the first 12 runs of the recent set,
+    2026-12-01 12 UTC to 2026-12-04 06 UTC, lead days 1 to 4, offsets from the
+    other runs with the scored day left out; the current values are in
+    `summary.json`): the constant offset gives Zeus 0.720 /
     IFS 1.004, the diurnal offset 0.737 / 0.938, no offset 0.727 / 1.118. The
     IFS-minus-Zeus gap is 0.39 raw, 0.28 with the constant and 0.20 with the
     diurnal offset. The absolute debiased Zeus errors are no better than the
@@ -127,7 +129,9 @@ value that is missing stays missing and is counted as missing.
     do not.
 11b. **Intervals.** Every row with at least 3 runs has `ci90`: a 90 % percentile
     bootstrap interval, 10,000 resamples with a fixed seed, in which whole
-    runs (not hours) are drawn with replacement; the same draws are used for
+    runs (not hours) are drawn with replacement (a resample that draws no run
+    reaching the row's lead day is dropped for that row, so `ci90.resamples`
+    can be slightly below 10,000); the same draws are used for
     every place and lead day, so places are not independent of each other. It
     gives intervals for Zeus MAE, IFS MAE and the gap (IFS error minus Zeus
     error, positive = Zeus closer), raw and debiased (constant and diurnal),
@@ -139,9 +143,10 @@ value that is missing stays missing and is counted as missing.
     uncertainty of estimating it is not in the debiased intervals, and a
     place row resamples all runs of the set, including runs that do not reach
     that lead day. Lead days reached by fewer than 3 runs have `ci90: null`.
-    With 10,000 resamples the recent-set place counts at lead day 1 were
-    18 / 10 / 14 (Zeus closer / IFS closer / undecided) under two different
-    seeds; with 1000 resamples and the earlier offsets the counts moved by
+    With 10,000 resamples the place counts at lead day 1 on the first 12
+    recent runs (to 2026-12-04 06 UTC) were 18 / 10 / 14 (Zeus closer / IFS
+    closer / undecided) under two different seeds (the page shows the counts
+    for the current set); with 1000 resamples and the earlier offsets the counts moved by
     several places between draws, and with 90 % intervals about 4 of 42
     places would exclude 0 by chance alone.
 12. **Commitment.** `runs.json` holds, per run, the miner hotkey, the hash
@@ -245,7 +250,8 @@ tampering of the header; it turns the workflow red.
   scored on ERA5, which favours Zeus compared with a station comparison.
   Most of the gap to IFS exists at lead hour 0 already, the model start hour
   (for IFS its analysis, for Zeus the first hour of its output; this
-  project does not establish how either is made): for the 12 recent runs the
+  project does not establish how either is made): for the first 12 runs of
+  the recent set (to 2026-12-04 06 UTC; current values in `summary.json`) the
   lead-hour-0 mean absolute error is 0.61 degC for Zeus and 1.06 for IFS,
   and over lead day 1 it is 0.69 and 1.02. Part of that is the offset
   between IFS's grid cell and ERA5's cell (Open-Meteo reports different cell
@@ -280,11 +286,11 @@ tampering of the header; it turns the workflow red.
 
 The Sydney hourly series of the run 2026-12-01 12 UTC peaks at 25.85 degC at
 lead hour 132 (2026-12-07 00 UTC), against about 20 degC for IFS. It is not a
-stitching or file boundary: each of the 12 runs reaches that hour (lead hours
-66 to 132) and has Zeus between 21.6 and 25.85 degC there (25.1 and 24.1 in
-the two newest runs), while the matching IFS runs have 18.9 to 21.9 degC, so
+stitching or file boundary: each of the first 12 runs of the recent set (to
+2026-12-04 06 UTC) reaches that hour (lead hours 66 to 132) and has Zeus
+between 21.6 and 25.85 degC there (25.1 and 24.1 in the last two of them), while the matching IFS runs have 18.9 to 21.9 degC, so
 the warm Zeus afternoon at that hour is in every run. A search over all 42
-places and 12 runs (hours where the Zeus hour-to-hour step differs from the
+places and those 12 runs (hours where the Zeus hour-to-hour step differs from the
 IFS step by 2 degC or more, 712 cases) finds no common lead hour in Zeus;
 the lead hours that stand out in that comparison come from IFS, whose
 Open-Meteo series changes from 3-hourly to 6-hourly steps after lead hour

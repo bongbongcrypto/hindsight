@@ -21,8 +21,8 @@ What the page shows (all numbers computed from the JSON):
   result over all 42 places for the chosen sample, three figures (for the
   recent set the day-1 gap and the lead-hour-0 gap after removing each
   model's hour-of-day offset, then the raw day-1 gap; for the seasonal set the
-  raw day-1 and lead-hour-0 gaps, then the day-1 gap with a constant offset
-  removed; each with its 90% bootstrap interval), a place picker (a labelled
+  same three with a constant offset removed instead; each with its 90%
+  bootstrap interval), a place picker (a labelled
   select grouped by continent) and the chosen place's error by lead day for
   Zeus and ECMWF IFS. The default sample is the recent set. The longer
   statistical notes sit in "Numbers in full" further down.
