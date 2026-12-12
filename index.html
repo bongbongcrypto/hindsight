@@ -122,7 +122,7 @@
     <li>Each interval is a 90% percentile bootstrap over whole runs (10,000 resamples, fixed seed; where few runs reach a lead day, a resample that draws none of them is dropped, so the exact count is in the data files). Runs six hours apart share weather, so the intervals are narrower than they would be for independent runs. A gap whose interval includes 0 is called undecided. The growth of the gap from lead hour 0 to a later lead day uses the same resamples for both figures.</li>
     <li>The commitment of each run's miner is read from the chain at the block named in the file header and compared with the hash in that header.</li>
   </ol>
-  <p>Full method, units and limits: <a href="data/README.md">data/README.md</a>. Aggregates (the headline, the map, the all-places table and the checked-run counts) come from <a href="data/overview.json">overview.json</a>, which <code>pipeline/overview.py</code> builds from the score, points and observed files; the rest is computed in the browser from JSON files such as <a href="data/summary.json">summary.json</a> and <a href="data/runs.json">runs.json</a> in the data folder.</p>
+  <p>Full method, units and limits: <a href="https://github.com/bongbongcrypto/hindsight/blob/main/data/README.md">data/README.md</a>. Aggregates (the headline, the map, the all-places table and the checked-run counts) come from <a href="data/overview.json">overview.json</a>, which <code>pipeline/overview.py</code> builds from the score, points and observed files; the rest is computed in the browser from JSON files such as <a href="data/summary.json">summary.json</a> and <a href="data/runs.json">runs.json</a> in the data folder.</p>
 </section>
 
 <section id="witness" aria-labelledby="h-wit">

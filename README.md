@@ -1,6 +1,38 @@
 # Hindsight
 
-Work in progress.
+How SN18 Zeus temperature forecasts held up, place by place, against the
+weather that happened (ERA5) and against the free ECMWF IFS forecast, with
+each published forecast file checked against the hash its miner committed on
+chain.
+
+**Live page: <https://bongbongcrypto.github.io/hindsight/>**
+
+Built for the 2026 Bittensor Global Hackathon, Track 3 (Build with Bittensor
+Subnets). All code here was written for this entry; the first commit is
+2026-12-09 UTC. Subnets used: SN18 Zeus (the forecasts, and the miners' hash
+commitments on chain) and SN19 (the public RPC through which those
+commitments are recorded every hour).
+
+## Run it
+
+- Page: serve the repository root with any static file server, for example
+  `python -m http.server 8000`, and open <http://localhost:8000/>. There is
+  no build step and no library.
+- Tests: `python -m unittest discover -s tests` (Python 3.12, standard
+  library only; the five tests that need h5py, numpy and blosc2 are skipped
+  without them and run in the workflows).
+- Data: the GitHub Actions workflows refresh `data/`: `score-runs.yml`
+  downloads, scores and commits Zeus runs, `hash-batch.yml` and
+  `hash-matrix.yml` recompute file hashes, and `commitment-witness.yml`
+  records the commitments. Their Python dependencies are pinned in
+  `pipeline/requirements.txt`.
+
+## Licence
+
+Code: MIT, see `LICENSE`. The files in `data/` keep the licences of their
+sources (Zeus forecasts CC BY-SA 4.0, Open-Meteo CC BY 4.0, ERA5 Copernicus,
+ECMWF IFS CC BY 4.0); see "Sources, licences and attribution" in
+`data/README.md`.
 
 ## Page
 
