@@ -191,7 +191,7 @@ recorded separately:
   one recent run (`data/hash-matrix/`): blosc2 4.0.0, 3.12.2 and 4.17.0 on one
   thread (identical bytes in all three), latitude flipped, lead 0 dropped, and
   2 and 64 threads (several threads gave different bytes of equal length from
-  call to call). On a seasonal run of 2026-10-29, 18 other single-thread
+  call to call). On the seasonal run of 2026-10-29 00:00 UTC, 18 other single-thread
   settings (ZSTD levels 1 to 8, shuffle, no filter, typesize 4, LZ4, LZ4HC,
   BLOSCLZ, ZLIB and others) matched none. On a seasonal run of 2026-06-18,
   which reproduces, all three blosc2 versions reproduce it. The miner's

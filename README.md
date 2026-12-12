@@ -263,7 +263,7 @@ only so far; one 1.5 GB file at a time, deleted after reading):
   established. For every run
   that does not reproduce, the published values are **not tied** to the
   commitment by this project (see "What the hash check proves" in
-  `data/README.md`). Wider matrices were run on three runs (`data/hash-matrix/`): on 2026-12-04 06:00 UTC blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread (identical bytes), latitude flipped, lead 0 dropped, and 2 and 64 threads (repeated) matched none; on 2026-10-29 18 other single-thread settings (ZSTD levels 1 to 8, shuffle, no filter, typesize 4, LZ4, LZ4HC, BLOSCLZ, ZLIB and others) matched none; on 2026-06-18, a run that does reproduce, all three blosc2 versions reproduce it.
+  `data/README.md`). Wider matrices were run on three runs (`data/hash-matrix/`): on 2026-12-04 06:00 UTC blosc2 4.0.0, 3.12.2 and 4.17.0 on one thread (identical bytes), latitude flipped, lead 0 dropped, and 2 and 64 threads (repeated) matched none; on 2026-10-29 00:00 UTC, 18 other single-thread settings (ZSTD levels 1 to 8, shuffle, no filter, typesize 4, LZ4, LZ4HC, BLOSCLZ, ZLIB and others) matched none; on 2026-06-18, a run that does reproduce, all three blosc2 versions reproduce it.
 
 A run is skipped (not downloaded again) when `data/runs.json` already holds
 it; scores are always rebuilt from the stored values and a fresh ERA5 read, so
