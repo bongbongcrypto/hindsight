@@ -440,11 +440,14 @@ def ledger(runs, blocks, snap_times=None):
         for rid in ids:
             r = runs[rid]
             (rep if r["recomputed_equals_header"] else not_rep).append(rid)
-            c = r["commitment"]
-            if c["status"] == "header_matches_chain":
+            # a run whose chain read failed (status not_verified) has no
+            # source and no minutes: it is kept out of both
+            c = r.get("commitment") or {}
+            if c.get("status") == "header_matches_chain":
                 chain += 1
-            src[c["source"]] = src.get(c["source"], 0) + 1
-            read_snap = c["source"] == SNAPSHOT_LABEL
+            if c.get("source"):
+                src[c["source"]] = src.get(c["source"], 0) + 1
+            read_snap = c.get("source") == SNAPSHOT_LABEL
             if read_snap:
                 via_snap += 1
                 st = (c.get("archive_crosscheck") or {}).get("status")

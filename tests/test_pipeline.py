@@ -304,7 +304,11 @@ class ChainTests(unittest.TestCase):
                "entries": [{"account_ss58": self.HOTKEY, "decoded": dec}]}
         if chain_time is not None:
             doc["chain_time_utc"] = chain_time
-        if crosscheck is not None:
+        if crosscheck == "match":          # keys and values compared
+            doc["crosscheck"] = {"status": "match", "values_sha256": "ab" * 32}
+        elif crosscheck == "match_keys_only":   # a schema 1 file
+            doc["crosscheck"] = {"status": "match"}
+        elif crosscheck is not None:
             doc["crosscheck"] = {"status": crosscheck}
         return doc
 
@@ -448,6 +452,8 @@ class ChainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.write_snap(d, self.snap_doc(500, h, snap_block=600,
                                              crosscheck=None))
+            self.write_snap(d, self.snap_doc(500, h, snap_block=610,
+                                             crosscheck="match_keys_only"))
             self.write_snap(d, self.snap_doc(500, h, snap_block=620,
                                              crosscheck="unavailable"))
             self.write_snap(d, self.snap_doc(500, h, snap_block=700,
@@ -455,10 +461,14 @@ class ChainTests(unittest.TestCase):
             self.write_snap(d, self.snap_doc(500, h, snap_block=710,
                                              crosscheck="match"))
             res = pl.find_in_snapshots(d, self.HOTKEY, 500)
+            # a match that compared the values beats an earlier keys-only one
             self.assertEqual(res["snapshot_block"], 700)
             self.assertEqual(res["snapshot_crosscheck"], "match")
             os.remove(os.path.join(d, "block-0000000700.json"))
             os.remove(os.path.join(d, "block-0000000710.json"))
+            res = pl.find_in_snapshots(d, self.HOTKEY, 500)
+            self.assertEqual(res["snapshot_block"], 610)   # keys-only match
+            os.remove(os.path.join(d, "block-0000000610.json"))
             res = pl.find_in_snapshots(d, self.HOTKEY, 500)
             self.assertEqual(res["snapshot_block"], 600)   # earliest
 
@@ -550,6 +560,26 @@ class RealSnapshotTests(unittest.TestCase):
                 self.assertIsNotNone(res, (name, key))
                 self.assertEqual(res["source"], "SN19 witness snapshot")
         self.assertGreater(len(hashes), 100)
+        # a file whose cross-check compared the values wins over the older
+        # keys-only files (the first witnessed cycle is in both kinds)
+        shared = [k for k, v in idx.by_key.items()
+                  if any(c[0][0] == 0 for c in v) and any(c[0][0] == 1 for c in v)]
+        self.assertGreater(len(shared), 10)
+        for key in shared:
+            self.assertEqual(idx.find(*key)["snapshot_crosscheck"], "match")
+            self.assertEqual(
+                idx.find(*key)["snapshot_file"],
+                min(c[0] for c in idx.by_key[key] if c[0][0] == 0)[2])
+        first = os.path.join(real, "block-0009685828.json")
+        with open(first, encoding="utf-8") as fh:
+            old_doc = json.load(fh)
+        again = [e for e in old_doc["entries"] if e.get("decoded") and
+                 any(c[1]["snapshot_file"] == "block-0009685911.json" for c in
+                     idx.by_key[(e["account_ss58"], e["decoded"]["set_at_block"])])]
+        self.assertGreater(len(again), 10)
+        for e in again:
+            res = idx.find(e["account_ss58"], e["decoded"]["set_at_block"])
+            self.assertEqual(res["snapshot_file"], "block-0009685911.json")
         for key, found in hashes.items():
             self.assertEqual(len(found), 1, key)
             self.assertEqual(idx.find(*key)["on_chain_hash"],

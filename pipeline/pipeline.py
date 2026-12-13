@@ -281,8 +281,13 @@ def parse_chain_time(text):
 class SnapshotIndex:
     """Every commitment in the witness snapshots, keyed by (hotkey,
     set-at block). Built once per job: each snapshot file is read once, not
-    once per run. When several snapshots hold the same commitment, the one
-    whose own archive cross-check said 'match' wins, then the earliest."""
+    once per run, and only what a lookup needs is kept.
+
+    When several snapshots hold the same commitment the best one wins: first
+    a file whose archive cross-check compared the values as well as the keys
+    (crosscheck status 'match' with a values hash; schema 1 files compared
+    keys only), then one whose cross-check matched on keys, then any other,
+    each time the earliest block."""
 
     def __init__(self, snap_dir):
         self.by_key = {}
@@ -296,31 +301,37 @@ class SnapshotIndex:
                 doc = json.load(fh)
             self.files += 1
             check = doc.get("crosscheck")
-            status = check.get("status") if isinstance(check, dict) else None
+            check = check if isinstance(check, dict) else {}
+            status = check.get("status")
+            if status == "match" and check.get("values_sha256"):
+                tier = 0
+            elif status == "match":
+                tier = 1
+            else:
+                tier = 2
             for entry in doc.get("entries", []):
                 dec = entry.get("decoded")
                 if not dec or "set_at_block" not in dec:
                     continue
                 key = (entry.get("account_ss58"), dec["set_at_block"])
-                rank = (0 if status == "match" else 1,
-                        doc["block_number"], name)
-                self.by_key.setdefault(key, []).append((rank, name, doc, dec,
-                                                        status))
+                self.by_key.setdefault(key, []).append((
+                    (tier, doc["block_number"], name),
+                    {"source": SNAPSHOT_LABEL,
+                     "snapshot_file": name,
+                     "snapshot_block": doc["block_number"],
+                     "snapshot_chain_time_utc": doc.get("chain_time_utc"),
+                     "snapshot_crosscheck": status,
+                     "set_at_block": dec["set_at_block"],
+                     "on_chain_hash": commitment_hash_from_decoded(dec)}))
 
     def find(self, hotkey, block):
-        """A result dict for the best snapshot holding this commitment, or
-        None. A snapshot is matched only on hotkey and set-at block."""
+        """A result dict (a fresh copy) for the best snapshot holding this
+        commitment, or None. A snapshot is matched only on hotkey and
+        set-at block."""
         found = self.by_key.get((hotkey, block))
         if not found:
             return None
-        _, name, doc, dec, status = min(found, key=lambda c: c[0])
-        return {"source": SNAPSHOT_LABEL,
-                "snapshot_file": name,
-                "snapshot_block": doc["block_number"],
-                "snapshot_chain_time_utc": doc.get("chain_time_utc"),
-                "snapshot_crosscheck": status,
-                "set_at_block": block,
-                "on_chain_hash": commitment_hash_from_decoded(dec)}
+        return dict(min(found, key=lambda c: c[0])[1])
 
 
 def find_in_snapshots(snap_dir, hotkey, block):

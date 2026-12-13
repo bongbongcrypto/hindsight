@@ -107,6 +107,21 @@ class LedgerContractTests(unittest.TestCase):
         self.assertIsNone(out["recent"]["minutes_after_model_start_min"])
         self.assertIsNone(out["recent"]["minutes_after_model_start_max"])
 
+    def test_not_verified_run_has_no_source_and_does_not_raise(self):
+        # a chain read that failed leaves only status and reason (retried by
+        # the next scoring job); the ledger must still be built
+        nv = {"recomputed_equals_header": False,
+              "commitment": {"status": "not_verified", "reason": "no reply"}}
+        out = self.led([("2026120912", nv),
+                        ("2026120918", run("archive node", 31.0))])
+        r = out["recent"]
+        self.assertEqual(r["runs"], 2)
+        self.assertEqual(r["header_equals_chain"], 1)
+        self.assertEqual(r["sources"], {"archive node": 1})
+        self.assertEqual(r["read_via_snapshot"], 0)
+        self.assertEqual((r["minutes_after_model_start_min"],
+                          r["minutes_after_model_start_max"]), (31.0, 31.0))
+
     def test_eligible_comes_from_the_snapshot_times(self):
         # one snapshot 6 h 20 min after the 12 UTC start covers that cycle only
         times = [t("2026-12-11T18:20:00")]
