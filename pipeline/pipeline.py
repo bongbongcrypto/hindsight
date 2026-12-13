@@ -262,30 +262,75 @@ def commitment_hash_from_decoded(decoded, variable=VARIABLE):
     return raw[32 * k:32 * (k + 1)].hex()
 
 
+# Seconds per block on SN19's chain (measured 12.003 s over the witness
+# index); used only to estimate a block's time from a snapshot's chain time.
+SECONDS_PER_BLOCK = 12
+ESTIMATED_TIME_SOURCE = "estimated from snapshot (12 s per block)"
+
+
+def parse_chain_time(text):
+    """'2026-12-09T16:52:24.000Z' -> naive UTC datetime, or None."""
+    for fmt in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            return datetime.datetime.strptime(text, fmt)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+class SnapshotIndex:
+    """Every commitment in the witness snapshots, keyed by (hotkey,
+    set-at block). Built once per job: each snapshot file is read once, not
+    once per run. When several snapshots hold the same commitment, the one
+    whose own archive cross-check said 'match' wins, then the earliest."""
+
+    def __init__(self, snap_dir):
+        self.by_key = {}
+        self.files = 0
+        if not snap_dir or not os.path.isdir(snap_dir):
+            return
+        names = sorted(n for n in os.listdir(snap_dir)
+                       if n.startswith("block-") and n.endswith(".json"))
+        for name in names:
+            with open(os.path.join(snap_dir, name), encoding="utf-8") as fh:
+                doc = json.load(fh)
+            self.files += 1
+            check = doc.get("crosscheck")
+            status = check.get("status") if isinstance(check, dict) else None
+            for entry in doc.get("entries", []):
+                dec = entry.get("decoded")
+                if not dec or "set_at_block" not in dec:
+                    continue
+                key = (entry.get("account_ss58"), dec["set_at_block"])
+                rank = (0 if status == "match" else 1,
+                        doc["block_number"], name)
+                self.by_key.setdefault(key, []).append((rank, name, doc, dec,
+                                                        status))
+
+    def find(self, hotkey, block):
+        """A result dict for the best snapshot holding this commitment, or
+        None. A snapshot is matched only on hotkey and set-at block."""
+        found = self.by_key.get((hotkey, block))
+        if not found:
+            return None
+        _, name, doc, dec, status = min(found, key=lambda c: c[0])
+        return {"source": SNAPSHOT_LABEL,
+                "snapshot_file": name,
+                "snapshot_block": doc["block_number"],
+                "snapshot_chain_time_utc": doc.get("chain_time_utc"),
+                "snapshot_crosscheck": status,
+                "set_at_block": block,
+                "on_chain_hash": commitment_hash_from_decoded(dec)}
+
+
 def find_in_snapshots(snap_dir, hotkey, block):
     """Look for the commitment (set at `block`) in this repo's snapshots.
 
     Returns a result dict, or None when no snapshot holds that exact
-    commitment. A snapshot is matched only on hotkey and set-at block.
+    commitment. Builds the index each call; a job builds it once and uses
+    SnapshotIndex.find.
     """
-    if not os.path.isdir(snap_dir):
-        return None
-    names = sorted(n for n in os.listdir(snap_dir)
-                   if n.startswith("block-") and n.endswith(".json"))
-    for name in names:
-        with open(os.path.join(snap_dir, name), encoding="utf-8") as fh:
-            doc = json.load(fh)
-        for entry in doc.get("entries", []):
-            if entry.get("account_ss58") != hotkey:
-                continue
-            dec = entry.get("decoded")
-            if dec and dec.get("set_at_block") == block:
-                return {"source": SNAPSHOT_LABEL,
-                        "snapshot_file": name,
-                        "snapshot_block": doc["block_number"],
-                        "set_at_block": block,
-                        "on_chain_hash": commitment_hash_from_decoded(dec)}
-    return None
+    return SnapshotIndex(snap_dir).find(hotkey, block)
 
 
 def archive_commitment(rpc, hotkey, block):
@@ -327,28 +372,82 @@ def data_link_status(rec):
     return "not_reproduced"
 
 
-def verify_commitment(record, snap_dir, make_rpc, start_dt):
+def commitment_settled(rec):
+    """True when a stored commitment needs no further read. A snapshot-read
+    record whose archive cross-check was unavailable is retried in a later
+    job."""
+    c = rec.get("commitment", {})
+    status = c.get("status")
+    if status == "mismatch":
+        return True
+    if status == CHAIN_OK:
+        return (c.get("archive_crosscheck") or {}).get("status") != "unavailable"
+    return False
+
+
+def _fmt_time(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _snapshot_with_archive(res, hotkey, block, make_rpc):
+    """Cross-check a snapshot hit against the archive node (always read).
+
+    Sets res['archive_crosscheck'], the set block's time (read from the
+    archive node, or estimated from the snapshot's chain time when the
+    archive cannot be read) and witnessed_after_set_minutes."""
+    try:
+        arch = archive_commitment(make_rpc(), hotkey, block)
+    except (PipelineError, witness.WitnessError):
+        arch = None
+    snap_time = parse_chain_time(res.get("snapshot_chain_time_utc"))
+    if arch is None:
+        res["archive_crosscheck"] = {"status": "unavailable",
+                                     "archive_hash": None,
+                                     "archive_set_at_block": None}
+        if snap_time is None:
+            res["block_time_utc"] = None
+            res["block_time_source"] = "not verified: archive node read failed"
+            return
+        gap = res["snapshot_block"] - block
+        set_time = snap_time - datetime.timedelta(
+            seconds=SECONDS_PER_BLOCK * gap)
+        res["block_time_utc"] = _fmt_time(set_time)
+        res["block_time_source"] = ESTIMATED_TIME_SOURCE
+    else:
+        same = (arch["on_chain_hash"] == res["on_chain_hash"]
+                and arch["set_at_block"] == res["set_at_block"])
+        res["archive_crosscheck"] = {
+            "status": "match" if same else "differs",
+            "archive_hash": arch["on_chain_hash"],
+            "archive_set_at_block": arch["set_at_block"]}
+        res["block_time_utc"] = arch["block_time_utc"]
+        res["block_time_source"] = ARCHIVE_LABEL
+        set_time = parse_chain_time(arch["block_time_utc"])
+    if snap_time is not None and set_time is not None:
+        res["witnessed_after_set_minutes"] = round(
+            (snap_time - set_time).total_seconds() / 60.0, 1)
+
+
+def verify_commitment(record, snap_dir, make_rpc, start_dt, snap_index=None):
     """Fill record['commitment'] for one run. Never raises for a chain read
-    problem: that case is recorded as not_verified so a later job retries."""
+    problem: that case is recorded as not_verified so a later job retries.
+
+    A commitment found in a witness snapshot is always read again from the
+    archive node and compared (hash and set-at block); a difference makes
+    the status 'mismatch'. If the archive cannot be read the record is kept
+    with archive_crosscheck 'unavailable' and retried in a later job."""
     hotkey = record["miner_hotkey"]
     block = record["header"]["block_hash_committed_at"]
     header_hash = record["header"]["prediction_hash"]
+    if snap_index is None:
+        snap_index = SnapshotIndex(snap_dir)
     res = None
     try:
-        res = find_in_snapshots(snap_dir, hotkey, block)
-        rpc = None
+        res = snap_index.find(hotkey, block)
         if res is None:
-            rpc = make_rpc()
-            res = archive_commitment(rpc, hotkey, block)
-        elif "block_time_utc" not in res:
-            try:
-                rpc = make_rpc()
-                res["block_time_utc"] = archive_commitment(
-                    rpc, hotkey, block)["block_time_utc"]
-                res["block_time_source"] = ARCHIVE_LABEL
-            except (PipelineError, witness.WitnessError):
-                res["block_time_utc"] = None
-                res["block_time_source"] = "not verified: archive node read failed"
+            res = archive_commitment(make_rpc(), hotkey, block)
+        else:
+            _snapshot_with_archive(res, hotkey, block, make_rpc)
     except (PipelineError, witness.WitnessError) as exc:
         record["commitment"] = {"status": "not_verified",
                                 "reason": witness.clean_text(exc, 200)}
@@ -360,10 +459,11 @@ def verify_commitment(record, snap_dir, make_rpc, start_dt):
     res["equals_recomputed"] = (None if rh is None
                                 else res["on_chain_hash"] == rh)
     ok = res["equals_header"] and res["set_at_block_equals_header_block"]
+    differs = (res.get("archive_crosscheck") or {}).get("status") == "differs"
     # "header_matches_chain" says only that the header attribute equals the
     # on-chain value. It does not say the published values match it; that
     # is data_link_status().
-    res["status"] = "header_matches_chain" if ok else "mismatch"
+    res["status"] = "header_matches_chain" if ok and not differs else "mismatch"
     if res.get("block_time_utc"):
         t = datetime.datetime.strptime(res["block_time_utc"],
                                        "%Y-%m-%dT%H:%M:%SZ")
@@ -1760,8 +1860,14 @@ def classify(records, failures):
                         == "not_verified")
     recipe = sorted(r for r, rec in records.items()
                     if not rec["recomputed_equals_header"])
+    # read from a snapshot, archive node not reachable: kept, retried later
+    crosscheck_open = sorted(
+        r for r, rec in records.items()
+        if (rec.get("commitment", {}).get("archive_crosscheck") or {})
+        .get("status") == "unavailable")
     counts = {"commitment_mismatch": len(mismatch),
               "commitment_unverified": len(unverified),
+              "crosscheck_unavailable": len(crosscheck_open),
               "failed_runs": len(failures), "hash_problems": len(recipe)}
     if mismatch:
         rc = RC_MISMATCH
@@ -1772,7 +1878,7 @@ def classify(records, failures):
     else:
         rc = 0
     return rc, counts, {"mismatch": mismatch, "unverified": unverified,
-                        "recipe": recipe}
+                        "recipe": recipe, "crosscheck": crosscheck_open}
 
 
 def run_job(args, clock=time.monotonic):
@@ -1850,14 +1956,20 @@ def run_job(args, clock=time.monotonic):
         raise PipelineError("no run could be processed")
     # commitments: new runs and any earlier run still unverified
     snap_dir = os.path.join(data, "commitments")
+    snap_index = None
     for run in sorted(records):
         rec = records[run]
-        if rec.get("commitment", {}).get("status") in (CHAIN_OK, "mismatch"):
+        if commitment_settled(rec):
             continue
-        verify_commitment(rec, snap_dir, make_archive_rpc, parse_run(run))
+        if snap_index is None:
+            snap_index = SnapshotIndex(snap_dir)   # once per job
+        verify_commitment(rec, snap_dir, make_archive_rpc, parse_run(run),
+                          snap_index)
         c = rec["commitment"]
-        log("run %s: commitment %s (%s)" % (run, c["status"],
-                                            c.get("source", c.get("reason"))))
+        log("run %s: commitment %s (%s%s)" % (
+            run, c["status"], c.get("source", c.get("reason")),
+            ", archive cross-check " + c["archive_crosscheck"]["status"]
+            if c.get("archive_crosscheck") else ""))
     for rec in records.values():
         rec["data_link"] = data_link_status(rec)
     era5 = fetch_needed_era5(data, places, records,
@@ -1901,6 +2013,10 @@ def run_job(args, clock=time.monotonic):
     if which["unverified"]:
         log("COMMITMENT NOT VERIFIED (chain read failed; retried next job) "
             "for runs: " + " ".join(which["unverified"]))
+    if which["crosscheck"]:
+        log("ARCHIVE CROSS-CHECK UNAVAILABLE (read from a snapshot, archive "
+            "node not read; retried next job) for runs: "
+            + " ".join(which["crosscheck"]))
     if failures:
         log("FAILED RUNS: " + " ".join(sorted(failures)))
     if which["recipe"]:

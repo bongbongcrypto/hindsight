@@ -295,6 +295,187 @@ class ChainTests(unittest.TestCase):
             self.assertEqual(rec["commitment"]["status"],
                              "header_matches_chain")
 
+    # ---- snapshot path: archive cross-check, estimated time, file choice
+
+    def snap_doc(self, set_block, h, snap_block=927,
+                 chain_time="2026-12-02T13:00:24.000Z", crosscheck="match"):
+        dec, _ = pl.witness.decode_value(self.value(set_block, h), snap_block)
+        doc = {"block_number": snap_block,
+               "entries": [{"account_ss58": self.HOTKEY, "decoded": dec}]}
+        if chain_time is not None:
+            doc["chain_time_utc"] = chain_time
+        if crosscheck is not None:
+            doc["crosscheck"] = {"status": crosscheck}
+        return doc
+
+    def write_snap(self, d, doc, name=None):
+        name = name or "block-%010d.json" % doc["block_number"]
+        with open(os.path.join(d, name), "w") as fh:
+            json.dump(doc, fh)
+
+    def down_rpc(self):
+        def make():
+            def post(url, body, timeout):
+                return 200, {}, b"not json"
+            return pl.witness.Rpc("http://x", 1e18, post=post,
+                                  sleep=lambda s: None, min_interval=0,
+                                  max_attempts=1)
+        return make
+
+    START = datetime.datetime(2026, 12, 2, 12)
+
+    def test_snapshot_hit_is_always_crosschecked_against_the_archive(self):
+        h = "12" * 32
+        rec = self.record(500, h)
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            self.write_snap(d, self.snap_doc(500, h, snap_block=650))
+            pl.verify_commitment(rec, d, self.make_rpc(500, h, calls),
+                                 self.START)
+        c = rec["commitment"]
+        self.assertEqual(c["source"], "SN19 witness snapshot")
+        self.assertEqual(c["status"], "header_matches_chain")
+        self.assertEqual(c["archive_crosscheck"],
+                         {"status": "match", "archive_hash": h,
+                          "archive_set_at_block": 500})
+        self.assertIn("state_getStorage", calls)   # the archive was read
+        self.assertEqual(c["block_time_source"], "archive node")
+        self.assertEqual(c["minutes_after_model_start"], 30.4)
+        # snapshot taken 150 blocks (30 min) after the commitment was set
+        self.assertEqual(c["witnessed_after_set_minutes"], 30.0)
+
+    def test_archive_differs_is_a_mismatch_and_exit_code_5(self):
+        h = "12" * 32
+        rec = self.record(500, h)
+        with tempfile.TemporaryDirectory() as d:
+            self.write_snap(d, self.snap_doc(500, h, snap_block=650))
+            # the archive node holds another hash for the same set block
+            pl.verify_commitment(rec, d, self.make_rpc(500, "34" * 32, []),
+                                 self.START)
+        c = rec["commitment"]
+        self.assertEqual(c["source"], "SN19 witness snapshot")
+        self.assertEqual(c["status"], "mismatch")
+        self.assertEqual(c["archive_crosscheck"]["status"], "differs")
+        self.assertEqual(c["archive_crosscheck"]["archive_hash"], "34" * 32)
+        # the header equals the snapshot, so only the cross-check failed
+        self.assertTrue(c["equals_header"])
+        rec["recomputed_equals_header"] = True
+        self.assertEqual(pl.classify({"r": rec}, {})[0], pl.RC_MISMATCH)
+        self.assertTrue(pl.commitment_settled(rec))
+
+    def test_archive_set_block_differs_is_a_mismatch(self):
+        h = "12" * 32
+        rec = self.record(500, h)
+        with tempfile.TemporaryDirectory() as d:
+            self.write_snap(d, self.snap_doc(500, h, snap_block=650))
+            # same hash, but the archive says it was set at another block
+            pl.verify_commitment(rec, d, self.make_rpc(499, h, []),
+                                 self.START)
+        c = rec["commitment"]
+        self.assertEqual(c["status"], "mismatch")
+        self.assertEqual(c["archive_crosscheck"]["status"], "differs")
+        self.assertEqual(c["archive_crosscheck"]["archive_set_at_block"], 499)
+
+    def test_archive_down_estimates_minutes_and_keeps_the_source(self):
+        h = "12" * 32
+        rec = self.record(500, h)
+        with tempfile.TemporaryDirectory() as d:
+            # snapshot 150 blocks after the set block, chain time 06:20:00
+            self.write_snap(d, self.snap_doc(
+                500, h, snap_block=650, chain_time="2026-12-02T12:50:00.000Z"))
+            pl.verify_commitment(rec, d, self.down_rpc(), self.START)
+        c = rec["commitment"]
+        self.assertEqual(c["source"], "SN19 witness snapshot")
+        self.assertEqual(c["status"], "header_matches_chain")
+        self.assertEqual(c["archive_crosscheck"],
+                         {"status": "unavailable", "archive_hash": None,
+                          "archive_set_at_block": None})
+        self.assertEqual(c["block_time_source"],
+                         "estimated from snapshot (12 s per block)")
+        # 12:50:00 minus 150 blocks of 12 s = 12:20:00, 20 min after start
+        self.assertEqual(c["block_time_utc"], "2026-12-02T12:20:00Z")
+        self.assertEqual(c["minutes_after_model_start"], 20.0)
+        self.assertEqual(c["witnessed_after_set_minutes"], 30.0)
+        self.assertFalse(pl.commitment_settled(rec))   # retried later
+        rc, counts, which = pl.classify({"r": dict(rec,
+            recomputed_equals_header=True)}, {})
+        self.assertEqual((rc, counts["crosscheck_unavailable"]), (0, 1))
+        self.assertEqual(which["crosscheck"], ["r"])
+
+    def test_archive_failure_without_snapshot_time_still_not_a_crash(self):
+        h = "12" * 32
+        rec = self.record(500, h)
+        with tempfile.TemporaryDirectory() as d:
+            self.write_snap(d, self.snap_doc(500, h, chain_time=None))
+            pl.verify_commitment(rec, d, self.down_rpc(), self.START)
+        c = rec["commitment"]
+        self.assertEqual(c["archive_crosscheck"]["status"], "unavailable")
+        self.assertNotIn("minutes_after_model_start", c)
+        self.assertFalse(pl.commitment_settled(rec))
+
+    def test_skip_rule(self):
+        def rec(status, cross=None):
+            c = {"status": status}
+            if cross:
+                c["archive_crosscheck"] = {"status": cross}
+            return {"commitment": c}
+        self.assertTrue(pl.commitment_settled(rec("header_matches_chain")))
+        self.assertTrue(pl.commitment_settled(
+            rec("header_matches_chain", "match")))
+        self.assertTrue(pl.commitment_settled(rec("mismatch")))
+        self.assertFalse(pl.commitment_settled(
+            rec("header_matches_chain", "unavailable")))
+        self.assertFalse(pl.commitment_settled(rec("not_verified")))
+        self.assertFalse(pl.commitment_settled({}))
+
+    def test_retry_replaces_an_unavailable_crosscheck(self):
+        h = "12" * 32
+        rec = self.record(500, h)
+        with tempfile.TemporaryDirectory() as d:
+            self.write_snap(d, self.snap_doc(500, h, snap_block=650))
+            pl.verify_commitment(rec, d, self.down_rpc(), self.START)
+            self.assertFalse(pl.commitment_settled(rec))
+            pl.verify_commitment(rec, d, self.make_rpc(500, h, []),
+                                 self.START)
+        self.assertEqual(rec["commitment"]["archive_crosscheck"]["status"],
+                         "match")
+        self.assertEqual(rec["commitment"]["block_time_source"],
+                         "archive node")
+        self.assertTrue(pl.commitment_settled(rec))
+
+    def test_crosscheck_match_file_is_preferred_then_earliest(self):
+        h = "12" * 32
+        with tempfile.TemporaryDirectory() as d:
+            self.write_snap(d, self.snap_doc(500, h, snap_block=600,
+                                             crosscheck=None))
+            self.write_snap(d, self.snap_doc(500, h, snap_block=620,
+                                             crosscheck="unavailable"))
+            self.write_snap(d, self.snap_doc(500, h, snap_block=700,
+                                             crosscheck="match"))
+            self.write_snap(d, self.snap_doc(500, h, snap_block=710,
+                                             crosscheck="match"))
+            res = pl.find_in_snapshots(d, self.HOTKEY, 500)
+            self.assertEqual(res["snapshot_block"], 700)
+            self.assertEqual(res["snapshot_crosscheck"], "match")
+            os.remove(os.path.join(d, "block-0000000700.json"))
+            os.remove(os.path.join(d, "block-0000000710.json"))
+            res = pl.find_in_snapshots(d, self.HOTKEY, 500)
+            self.assertEqual(res["snapshot_block"], 600)   # earliest
+
+    def test_index_is_built_once_and_reused(self):
+        h = "12" * 32
+        with tempfile.TemporaryDirectory() as d:
+            self.write_snap(d, self.snap_doc(500, h, snap_block=650))
+            idx = pl.SnapshotIndex(d)
+            self.assertEqual(idx.files, 1)
+        # the directory is gone: runs are resolved from the built index
+        rec = self.record(500, h)
+        pl.verify_commitment(rec, d, self.make_rpc(500, h, []), self.START,
+                             idx)
+        self.assertEqual(rec["commitment"]["source"], "SN19 witness snapshot")
+        self.assertIsNone(idx.find(self.HOTKEY, 501))
+        self.assertIsNone(pl.SnapshotIndex(d).find(self.HOTKEY, 500))
+
 
 class RealSnapshotTests(unittest.TestCase):
     """One real committed snapshot (taken from the SN19 state at block
@@ -345,6 +526,34 @@ class RealSnapshotTests(unittest.TestCase):
         self.assertEqual(res["on_chain_hash"],
                          "4faa3c646443f4dd6e19f5b26a882557"
                          "313abf4fc581bddf96a03d3269c0800b")
+
+    def test_every_set_block_in_the_real_directory_resolves(self):
+        # each (hotkey, set-at block) in each committed snapshot is found
+        # again through the index, and every snapshot that holds the same
+        # commitment holds the same hash (the covered commit cycles)
+        real = os.path.dirname(self.FILE)
+        idx = pl.SnapshotIndex(real)
+        self.assertGreater(idx.files, 5)
+        hashes = {}
+        for name in sorted(n for n in os.listdir(real)
+                           if n.startswith("block-") and n.endswith(".json")):
+            with open(os.path.join(real, name), encoding="utf-8") as fh:
+                doc = json.load(fh)
+            for e in doc["entries"]:
+                dec = e.get("decoded")
+                if not dec:
+                    continue
+                key = (e["account_ss58"], dec["set_at_block"])
+                h = pl.commitment_hash_from_decoded(dec)
+                hashes.setdefault(key, set()).add(h)
+                res = idx.find(*key)
+                self.assertIsNotNone(res, (name, key))
+                self.assertEqual(res["source"], "SN19 witness snapshot")
+        self.assertGreater(len(hashes), 100)
+        for key, found in hashes.items():
+            self.assertEqual(len(found), 1, key)
+            self.assertEqual(idx.find(*key)["on_chain_hash"],
+                             next(iter(found)))
 
     def test_every_real_snapshot_decodes(self):
         real = os.path.dirname(self.FILE)
@@ -1096,6 +1305,35 @@ class JobTests(unittest.TestCase):
         doc = pl.read_json(os.path.join(self.data, "runs.json"))
         self.assertEqual(doc["last_job"]["not_started_for_time"],
                          ["2026120412"])
+
+    def test_unavailable_crosscheck_is_retried_by_the_next_job(self):
+        from unittest import mock
+        runs = ["2026120400", "2026120406"]
+
+        def process(run, places, work, revision, data):
+            rec, pts = self.fake_record(run)
+            if run == "2026120406":
+                rec["commitment"]["archive_crosscheck"] = {
+                    "status": "unavailable", "archive_hash": None,
+                    "archive_set_at_block": None}
+            return rec, pts
+
+        self.run_with(process, runs)
+        seen = []
+
+        def spy(rec, snap_dir, make_rpc, start_dt, snap_index=None):
+            seen.append((start_dt, snap_index is not None))
+            rec["commitment"]["archive_crosscheck"] = {"status": "match"}
+        with mock.patch.object(pl, "verify_commitment", spy):
+            self.run_with(process, runs)
+        # only the run whose cross-check was unavailable is read again, with
+        # a snapshot index built for the job; the stored one is left alone
+        self.assertEqual(seen, [(datetime.datetime(2026, 12, 4, 6), True)])
+        doc = pl.read_json(os.path.join(self.data, "runs.json"))
+        self.assertEqual(doc["runs"]["2026120406"]["commitment"]
+                         ["archive_crosscheck"]["status"], "match")
+        self.assertNotIn("archive_crosscheck",
+                         doc["runs"]["2026120400"]["commitment"])
 
     def test_explicit_runs_form_their_own_set(self):
         runs = ["2026120400", "2026120406", "2026120412"]
