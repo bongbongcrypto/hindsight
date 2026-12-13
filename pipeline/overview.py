@@ -374,12 +374,69 @@ def reproduction_summary(rows):
             "by_set": by_set}
 
 
-def ledger(runs, blocks):
-    """app.js hashFacts, per set, plus the miner counts of minerNote."""
+# Label the pipeline writes as commitment.source for a commitment read from a
+# witness snapshot (pipeline.py SNAPSHOT_LABEL).
+SNAPSHOT_LABEL = "SN19 witness snapshot"
+# A snapshot holds a run's whole commit cycle when it was taken after the
+# last commitment of that cycle (commits arrive up to about 48 minutes after
+# the model start) and before the next cycle's first one (6 h 30 min).
+WINDOW_FROM_MIN = 48
+WINDOW_TO_MIN = 6 * 60 + 29
+
+
+def parse_time(text):
+    """'2026-12-09T16:35:48.000Z' -> naive UTC datetime, or None."""
+    for fmt in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            return datetime.datetime.strptime(text, fmt)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def snapshot_times(data):
+    """Chain times of the witness snapshots in data/commitments/index.jsonl
+    (empty when the file is missing)."""
+    path = os.path.join(data, "commitments", "index.jsonl")
+    out = []
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            t = parse_time(json.loads(line).get("time"))
+            if t is not None:
+                out.append(t)
+    return sorted(out)
+
+
+def cycle_has_snapshot(run_id, times):
+    """Did a witness snapshot fall inside this run's commit window?"""
+    start = datetime.datetime.strptime(run_id, "%Y%m%d%H")
+    lo = start + datetime.timedelta(minutes=WINDOW_FROM_MIN)
+    hi = start + datetime.timedelta(minutes=WINDOW_TO_MIN)
+    return any(lo <= t < hi for t in times)
+
+
+def ledger(runs, blocks, snap_times=None):
+    """app.js hashFacts, per set, plus the miner counts of minerNote.
+
+    Per set, besides the header-equals-chain and reproduction counts:
+    sources (commitment.source -> runs), read_via_snapshot (runs read from
+    the SN19 witness snapshot), snapshot_eligible (runs whose start cycle had
+    a snapshot in its commit window according to index.jsonl, plus any run
+    that was read from one) and archive_crosscheck (match / differs /
+    unavailable over the snapshot-read runs; a snapshot-read record without
+    the cross-check field counts as unavailable)."""
+    times = snap_times or []
     out = {}
     for k in SETS:
         ids = blocks[k]["run_ids"]
         rep, not_rep, chain, src, mins = [], [], 0, {}, []
+        via_snap, eligible = 0, 0
+        cross = {"match": 0, "differs": 0, "unavailable": 0}
         for rid in ids:
             r = runs[rid]
             (rep if r["recomputed_equals_header"] else not_rep).append(rid)
@@ -387,10 +444,22 @@ def ledger(runs, blocks):
             if c["status"] == "header_matches_chain":
                 chain += 1
             src[c["source"]] = src.get(c["source"], 0) + 1
-            mins.append(c["minutes_after_model_start"])
+            read_snap = c["source"] == SNAPSHOT_LABEL
+            if read_snap:
+                via_snap += 1
+                st = (c.get("archive_crosscheck") or {}).get("status")
+                cross[st if st in cross else "unavailable"] += 1
+            if read_snap or cycle_has_snapshot(rid, times):
+                eligible += 1
+            m = c.get("minutes_after_model_start")
+            if m is not None:
+                mins.append(m)
         out[k] = {"runs": len(ids), "header_equals_chain": chain, "reproduced": sorted(rep),
                   "not_reproduced": sorted(not_rep), "sources": src,
-                  "minutes_after_model_start_min": min(mins), "minutes_after_model_start_max": max(mins)}
+                  "read_via_snapshot": via_snap, "snapshot_eligible": eligible,
+                  "archive_crosscheck": cross,
+                  "minutes_after_model_start_min": min(mins) if mins else None,
+                  "minutes_after_model_start_max": max(mins) if mins else None}
     m = {}
     for r in runs.values():
         slot = m.setdefault(r["miner_hotkey"], [0, 0])
@@ -424,6 +493,9 @@ def build(data):
 
     for name in ("places.json", "runs.json", "summary.json", "summary-seasonal.json"):
         inputs["data/" + name] = sha256_file(os.path.join(data, name))
+    snap_index = os.path.join(data, "commitments", "index.jsonl")
+    if os.path.exists(snap_index):
+        inputs["data/commitments/index.jsonl"] = sha256_file(snap_index)
     scores = {"recent": {}, "seasonal": {}}
     for k, d in (("recent", "scores"), ("seasonal", "scores-seasonal")):
         for p in places:
@@ -447,7 +519,7 @@ def build(data):
         "place_ids": [p["id"] for p in places],
         "sets": blocks,
         "map_status": status_views(blocks, places),
-        "ledger": ledger(runs, blocks),
+        "ledger": ledger(runs, blocks, snapshot_times(data)),
         "reproduction": rows,
         "reproduction_summary": reproduction_summary(rows),
     }
