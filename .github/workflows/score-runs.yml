@@ -34,7 +34,7 @@ jobs:
     # The job pushes to main, so it only ever runs from main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 120
     permissions:
       contents: write
     env:
@@ -61,14 +61,6 @@ jobs:
             --require-hashes --only-binary :all: --no-deps \
             -r pipeline/requirements.txt
           "$RUNNER_TEMP/venv/bin/python" -m pip list --format=freeze
-
-      - name: Tests (no network)
-        env:
-          HINDSIGHT_REQUIRE_HEAVY: "1"
-        run: |
-          set -eu
-          "$RUNNER_TEMP/venv/bin/python" -I witness/witness.py --selftest
-          "$RUNNER_TEMP/venv/bin/python" -I -m unittest discover -s tests -v
 
       - name: Score runs
         id: score
@@ -117,12 +109,22 @@ jobs:
           dc=$(git rev-parse HEAD)
           for attempt in 1 2 3 4; do
             # overview.json is generated, so it is rebuilt on top of the
-            # current main each attempt and never rebased.
+            # current main each attempt and never rebased. If the rebuild
+            # fails, the scored data are still pushed (they cannot be
+            # scored again cheaply); the job is failed after the push.
             git reset -q --hard "$dc"
-            python3 -I pipeline/overview.py --data data || true
+            overview_failed=0
+            if ! python3 -I pipeline/overview.py --data data; then
+              overview_failed=1
+              echo "::warning::overview.json could not be rebuilt; pushing the scored data without it"
+            fi
             git add data/overview.json
             if ! git diff --cached --quiet; then git commit -q -m "data: overview"; fi
             if gitauth push origin HEAD:main; then
+              if [ "$overview_failed" = "1" ]; then
+                echo "::error::the data are pushed, but overview.json could not be rebuilt (see the log above)"
+                exit 1
+              fi
               exit 0
             fi
             sleep $((attempt * 5))
@@ -133,6 +135,18 @@ jobs:
           echo "::error::could not push the data"
           exit 1
 
+      - name: Tests (no network, after scoring and the push)
+        # Run after the data are committed: a test that cannot cope with new
+        # data must not stop the scored data from being saved. It still fails
+        # the job.
+        if: ${{ !cancelled() }}
+        env:
+          HINDSIGHT_REQUIRE_HEAVY: "1"
+        run: |
+          set -eu
+          "$RUNNER_TEMP/venv/bin/python" -I witness/witness.py --selftest
+          "$RUNNER_TEMP/venv/bin/python" -I -m unittest discover -s tests -v
+
       - name: Report problems
         if: ${{ !cancelled() }}
         env:
@@ -140,6 +154,7 @@ jobs:
           STRICT: ${{ inputs.strict_hash }}
           MISMATCH: ${{ steps.score.outputs.commitment_mismatch }}
           UNVERIFIED: ${{ steps.score.outputs.commitment_unverified }}
+          CROSSCHECK: ${{ steps.score.outputs.crosscheck_unavailable }}
           FAILED: ${{ steps.score.outputs.failed_runs }}
           RECIPE: ${{ steps.score.outputs.hash_problems }}
         run: |
@@ -149,12 +164,16 @@ jobs:
             echo "- exit code: ${RC:-none}"
             echo "- runs whose header hash differs from the chain: ${MISMATCH:-0}"
             echo "- runs whose chain read failed (retried next job): ${UNVERIFIED:-0}"
+            echo "- runs read from a snapshot whose archive cross-check was unavailable (retried next job): ${CROSSCHECK:-0}"
             echo "- runs that failed and were skipped: ${FAILED:-0}"
             echo "- runs whose recomputed hash differs from the header: ${RECIPE:-0}"
           } >> "$GITHUB_STEP_SUMMARY"
           bad=0
           if [ "${UNVERIFIED:-0}" != "0" ]; then
             echo "::warning::${UNVERIFIED} run(s) have no chain read (status not_verified); the next job retries them"
+          fi
+          if [ "${CROSSCHECK:-0}" != "0" ]; then
+            echo "::warning::${CROSSCHECK} run(s) were read from a snapshot but the archive node could not be read for the cross-check; the next job retries them"
           fi
           if [ -z "${RC:-}" ]; then
             echo "::error::the scoring step did not finish"
