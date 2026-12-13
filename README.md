@@ -8,6 +8,8 @@ with the Zeus recipe to see whether they reproduce it.
 
 **Live page: <https://bongbongcrypto.github.io/hindsight/>**
 
+**Demo video (synthetic voice, captions): <https://bongbongcrypto.github.io/hindsight/video/hindsight-demo.mp4>**
+
 Built for the 2026 Bittensor Global Hackathon, Track 3 (Build with Bittensor
 Subnets). All code here was written for this entry; the first commit is
 2026-12-09 UTC. Subnets used: SN18 Zeus (the forecasts, and the miners' hash
@@ -30,7 +32,8 @@ every hour).
   `pipeline/requirements.txt`.
 - Demo video: `video.yml` (manual) records the live page and this
   repository on GitHub's runner from `video/script.json`, and uploads the
-  mp4 with its captions as an artifact. Every number it speaks is read from
+  mp4 with its captions as an artifact; the current take is committed as
+  `video/hindsight-demo.mp4`. Every number it speaks is read from
   `data/` and checked against the text of the page each shot captured; the
   voice is synthetic. Its checker's tests: `python3 -I -m unittest discover
   -s video`.
