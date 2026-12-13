@@ -60,15 +60,26 @@ There are no libraries and no front-end build step. The visual rules are in `DES
 
 What the page shows (all numbers computed from the JSON):
 
-- The first screen holds the title, one plain sentence with the lead-day-1
-  result over all 42 places for the chosen sample, three figures (for the
-  recent set the day-1 gap and the lead-hour-0 gap after removing each
-  model's hour-of-day offset, then the raw day-1 gap; for the seasonal set the
-  same three with a constant offset removed instead; each with its 90%
-  bootstrap interval), a place picker (a labelled
-  select grouped by continent) and the chosen place's error by lead day for
-  Zeus and ECMWF IFS. The default sample is the recent set. The longer
-  statistical notes sit in "Numbers in full" further down.
+- The first screen holds, in this order: the title; one generated sentence
+  with the lead-day-1 result over all places for the chosen sample (the
+  gap with each model's offset removed, always followed by lead hour 0 on
+  the same measure, and worded as undecided when the interval includes 0); a
+  scope line (set, runs, dates, places, and that ERA5 is a reanalysis that Zeus is
+  trained on); three figures with their 90% bootstrap intervals (for the
+  recent set the day-1 and lead-hour-0 gaps after removing each model's
+  hour-of-day offset, then the raw day-1 gap; for the seasonal set the same
+  three with a constant offset removed instead); one note on the gap sign and
+  on the start-date resampling check; a hash line (what the printed hash
+  equals on chain and how many scored runs and spot checks the Zeus recipe
+  reproduces, always with the caveat that this goes together with dates and
+  miner keys and that the cause is not established); and a commitments line
+  that reads the subnet 19 snapshot fields of `overview.json` when they are
+  there. Beside the chart are the place select and the sample buttons, and
+  the chosen place's error by lead day for Zeus and ECMWF IFS. The default
+  sample is the recent set. The statistical notes (the full sentence, the
+  raw lead-hour-0 gap, the other set, the reproduced-runs-only figures) sit
+  in a collapsed block under the chart, and the longer notes in "Numbers in
+  full" further down. Every number is computed from the JSON files.
 - The 90% intervals resample whole runs. For a set where runs share start
   dates, the summary also holds an interval that resamples start dates
   (`ci90.by_start_date`, counted exactly up to 8 dates, seeded resamples
@@ -100,7 +111,10 @@ What the page shows (all numbers computed from the JSON):
   its own run count, offsets and intervals.
 - Map dots coloured by the lead-day-1 result (accent circle: Zeus closer; grey
   diamond: IFS closer; hollow circle: interval includes 0; hollow square: the
-  two sets differ). A text list of the same result sits under the map.
+  two sets differ). A text list of the same result sits under the map. The
+  counts are counts of places, not wins; the map note says how many places
+  would exclude 0 by chance, and where removing the offset raises Zeus's or IFS's
+  error (described, not explained).
 - The map and the all-places table read `data/overview.json` (built by
   `pipeline/overview.py`); the per-place score files are read only for the
   chosen place, so the first load makes about ten JSON requests.
