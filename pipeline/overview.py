@@ -406,7 +406,10 @@ def snapshot_times(data):
             line = line.strip()
             if not line:
                 continue
-            t = parse_time(json.loads(line).get("time"))
+            try:
+                t = parse_time(json.loads(line).get("time"))
+            except (ValueError, AttributeError):
+                continue      # a malformed line is skipped, not fatal
             if t is not None:
                 out.append(t)
     return sorted(out)
@@ -414,7 +417,10 @@ def snapshot_times(data):
 
 def cycle_has_snapshot(run_id, times):
     """Did a witness snapshot fall inside this run's commit window?"""
-    start = datetime.datetime.strptime(run_id, "%Y%m%d%H")
+    try:
+        start = datetime.datetime.strptime(run_id, "%Y%m%d%H")
+    except (TypeError, ValueError):
+        return False          # not a run id: not eligible
     lo = start + datetime.timedelta(minutes=WINDOW_FROM_MIN)
     hi = start + datetime.timedelta(minutes=WINDOW_TO_MIN)
     return any(lo <= t < hi for t in times)

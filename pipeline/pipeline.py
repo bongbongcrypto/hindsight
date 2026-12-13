@@ -314,6 +314,9 @@ class SnapshotIndex:
                 if not dec or "set_at_block" not in dec:
                     continue
                 key = (entry.get("account_ss58"), dec["set_at_block"])
+                # the hash is taken in find(), for the chosen entry only: an
+                # entry of another hotkey with an odd shape must not stop
+                # the whole index from building
                 self.by_key.setdefault(key, []).append((
                     (tier, doc["block_number"], name),
                     {"source": SNAPSHOT_LABEL,
@@ -321,8 +324,8 @@ class SnapshotIndex:
                      "snapshot_block": doc["block_number"],
                      "snapshot_chain_time_utc": doc.get("chain_time_utc"),
                      "snapshot_crosscheck": status,
-                     "set_at_block": dec["set_at_block"],
-                     "on_chain_hash": commitment_hash_from_decoded(dec)}))
+                     "set_at_block": dec["set_at_block"]},
+                    dec))
 
     def find(self, hotkey, block):
         """A result dict (a fresh copy) for the best snapshot holding this
@@ -331,7 +334,15 @@ class SnapshotIndex:
         found = self.by_key.get((hotkey, block))
         if not found:
             return None
-        return dict(min(found, key=lambda c: c[0])[1])
+        for _, base, dec in sorted(found, key=lambda c: c[0]):
+            try:
+                hash_hex = commitment_hash_from_decoded(dec)
+            except PipelineError:
+                continue    # a malformed entry is skipped, a good one wins
+            res = dict(base)
+            res["on_chain_hash"] = hash_hex
+            return res
+        return None
 
 
 def find_in_snapshots(snap_dir, hotkey, block):
@@ -412,6 +423,10 @@ def _snapshot_with_archive(res, hotkey, block, make_rpc):
         arch = None
     snap_time = parse_chain_time(res.get("snapshot_chain_time_utc"))
     if arch is None:
+        # Every failed read stays 'unavailable' and is retried, also an
+        # archive answer with no usable commitment: one null from a lagging
+        # node is not proof of a disagreement, and 'differs' would settle
+        # the record as a mismatch for good.
         res["archive_crosscheck"] = {"status": "unavailable",
                                      "archive_hash": None,
                                      "archive_set_at_block": None}

@@ -154,6 +154,10 @@ class LedgerContractTests(unittest.TestCase):
         self.assertFalse(edge("2026121112", times))
         self.assertTrue(edge("2026121118", [t("2026-12-11T19:00:00")]))
 
+    def test_bad_run_id_is_not_eligible(self):
+        self.assertFalse(OV.cycle_has_snapshot("not-a-run", [t("2026-12-11T13:00:00")]))
+        self.assertFalse(OV.cycle_has_snapshot(None, [t("2026-12-11T13:00:00")]))
+
 
 class SnapshotTimesTests(unittest.TestCase):
 
@@ -170,6 +174,14 @@ class SnapshotTimesTests(unittest.TestCase):
                 fh.write(json.dumps({"block": 3, "time": "bad"}) + "\n")
             self.assertEqual(OV.snapshot_times(d), [t("2026-12-09T16:35:48"),
                                                     t("2026-12-10T09:00:12")])
+
+    def test_malformed_line_is_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "commitments"))
+            with open(os.path.join(d, "commitments", "index.jsonl"), "w") as fh:
+                fh.write("{not json\n[1, 2]\n")
+                fh.write(json.dumps({"block": 1, "time": "2026-12-09T16:35:48.000Z"}) + "\n")
+            self.assertEqual(OV.snapshot_times(d), [t("2026-12-09T16:35:48")])
 
 
 class RealDataLedgerTests(unittest.TestCase):

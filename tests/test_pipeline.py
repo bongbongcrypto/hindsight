@@ -472,6 +472,32 @@ class ChainTests(unittest.TestCase):
             res = pl.find_in_snapshots(d, self.HOTKEY, 500)
             self.assertEqual(res["snapshot_block"], 600)   # earliest
 
+    def test_malformed_entry_does_not_stop_the_index(self):
+        h = "12" * 32
+        with tempfile.TemporaryDirectory() as d:
+            good = self.snap_doc(500, h, snap_block=650)
+            bad = self.snap_doc(500, h, snap_block=640)
+            other = json.loads(json.dumps(bad["entries"][0]))
+            other["account_ss58"] = "5Other"
+            other["decoded"]["fields"][0]["hex"] = "00"   # 1 byte, not 128
+            # the same hotkey and block, malformed, in an earlier snapshot
+            twin = json.loads(json.dumps(other))
+            twin["account_ss58"] = self.HOTKEY
+            bad["entries"] = [other, twin]
+            self.write_snap(d, bad)
+            self.write_snap(d, good)
+            idx = pl.SnapshotIndex(d)             # must not raise
+            self.assertEqual(idx.files, 2)
+            res = idx.find(self.HOTKEY, 500)
+            # the malformed copy is skipped, the good one resolves
+            self.assertEqual(res["snapshot_block"], 650)
+            self.assertEqual(res["on_chain_hash"], h)
+            self.assertIsNone(idx.find("5Other", 500))
+            rec = self.record(500, h)
+            pl.verify_commitment(rec, d, self.make_rpc(500, h, []), self.START)
+            self.assertEqual(rec["commitment"]["status"],
+                             "header_matches_chain")
+
     def test_index_is_built_once_and_reused(self):
         h = "12" * 32
         with tempfile.TemporaryDirectory() as d:
@@ -538,6 +564,9 @@ class RealSnapshotTests(unittest.TestCase):
                          "313abf4fc581bddf96a03d3269c0800b")
 
     def test_every_set_block_in_the_real_directory_resolves(self):
+        # Limit: this walks the snapshot entries themselves, so it checks
+        # the index and the hash, not run records (data/runs.json has no run
+        # in a covered cycle yet).
         # each (hotkey, set-at block) in each committed snapshot is found
         # again through the index, and every snapshot that holds the same
         # commitment holds the same hash (the covered commit cycles)
