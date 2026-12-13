@@ -302,7 +302,7 @@
     $("figs-sd").textContent = "";
     if (hasDeb && sd1 && sd0 && sd1[sdKey] && sd0[sdKey]) {
       $("figs-sd").textContent = " Resampling start dates instead of runs: " + ciText(sd1[sdKey]) + " at day 1.";
-      $("figs-raw0").textContent += (share === null ? "" : " ") + "Resampling whole start dates instead of runs gives " + ciText(sd1[sdKey]) + " at day 1 and " + ciText(sd0[sdKey]) + " at lead hour 0 with the same offset removed, a sensitivity check that is itself rough with " + sd1.dates + " dates.";
+      $("figs-raw0").textContent += (share === null ? "" : " ") + "Resampling whole start dates instead of runs gives " + ciText(sd1[sdKey]) + " at day 1 and " + ciText(sd0[sdKey]) + " at lead hour 0 with the same offset removed. This is a sensitivity check over " + sd1.dates + " start dates; with few dates it is itself rough.";
     }
     var other = k === "seasonal" ? "recent" : "seasonal", ov = D.ov.sets[other].verdict, oids = D.sets[other].runIds;
     var ovar = ov.variant === "diurnal" ? "an offset that depends on the hour of day" : "a constant offset";

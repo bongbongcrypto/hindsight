@@ -319,6 +319,13 @@ class CopyFixTests(unittest.TestCase):
         self.assertNotIn("data to", js.lower())
         self.assertIn("mast-data", js)
 
+    def test_start_date_note_stays_true_as_dates_grow(self):
+        # "itself rough with 40 dates" would be wrong once the recent set grows;
+        # the count is stated, the caveat stays general.
+        js = self.js
+        self.assertNotIn('itself rough with " + sd1.dates', js)
+        self.assertIn('a sensitivity check over " + sd1.dates + " start dates; with few dates it is itself rough.', js)
+
 
 if __name__ == "__main__":
     unittest.main()
