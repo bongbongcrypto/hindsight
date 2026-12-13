@@ -240,6 +240,17 @@ section.hero { margin-top: var(--s4); border-top: 0; padding-top: 0; }
 .hero-verdict { margin-top: 0; padding: var(--s2) 0; }
 .hero-verdict p { font-size: 1.0625rem; line-height: 1.4; }
 @media (min-width: 640px) { .hero-verdict p { font-size: 1.1875rem; } }
+.hero-verdict .vline { font-size: 1.25rem; line-height: 1.3; }
+@media (min-width: 640px) { .hero-verdict .vline { font-size: 1.375rem; } }
+.hero-scope { margin: var(--s2) 0 0; font-family: var(--mono); color: var(--ink-muted); line-height: 1.4; }
+.hero-proof { margin-top: var(--s3); border-top: 1px solid var(--ink); padding-top: var(--s2); }
+.hero-proof p { margin: 0 0 var(--s2); font-family: var(--mono); line-height: 1.45; }
+.hero-proof p:last-child { margin-bottom: 0; color: var(--ink-muted); }
+.hero-more { grid-column: 1 / -1; margin-top: 0; }
+.hero-chart .hero-tools { margin-top: 0; margin-bottom: var(--s3); }
+.hero-more .verdict { margin-top: var(--s2); }
+.hero-more .verdict p { font-size: .9375rem; }
+.hero-more > p { margin: var(--s2) 0 0; }
 .figs { list-style: none; padding: 0; margin: var(--s3) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); max-width: none; font-family: var(--mono); }
 .figs li { margin: 0; border-top: 1px solid var(--ink); padding-top: var(--s1); display: flex; flex-direction: column; min-width: 0; }
 .figs .fl { font-size: .8125rem; line-height: 1.25; color: var(--ink); }
@@ -258,7 +269,6 @@ section.hero { margin-top: var(--s4); border-top: 0; padding-top: 0; }
 @media (max-width: 639px) { .hero-tools .sampler { width: 100%; } #sample-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 .figs .fl { min-height: 2.5em; }
 .figs .fs .nw { white-space: nowrap; }
-#hero-note { margin-top: var(--s1); }
 
 /* reproduction strip */
 .repro-legend { flex-direction: column; gap: var(--s1); }
@@ -300,7 +310,10 @@ footer p { max-width: var(--measure); }
   .mast-bar > span:nth-of-type(1) { order: 3; }
   .mast-bar .mast-data { display: none; }
   .hero-verdict p { font-size: 1rem; line-height: 1.35; }
+  .hero-verdict .vline { font-size: 1.125rem; line-height: 1.3; }
   .hero-verdict { padding: var(--s1) 0; }
+  .hero-scope, .hero-proof p { font-size: .75rem; line-height: 1.35; }
+  .hero-proof { margin-top: var(--s2); padding-top: var(--s1); }
   .hero-tools { margin-top: var(--s2); gap: var(--s2); }
   .figs-note, .figs-set2 { font-size: .75rem; line-height: 1.3; }
 }

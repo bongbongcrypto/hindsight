@@ -190,5 +190,135 @@ class StartDateAndReproducedTextTests(unittest.TestCase):
                 self.assertNotIn(bad, text, "%s contains %r" % (rel, bad))
 
 
+def between(text, start, end):
+    """The text from the line that starts a named function to the next named function."""
+    i = text.index(start)
+    return text[i:text.index(end, i)]
+
+
+class FirstScreenStructureTests(unittest.TestCase):
+    """The first screen: one-line verdict, scope line, three figures, hash and subnet 19 lines; notes collapsed."""
+
+    def setUp(self):
+        html = read("index.html")
+        first = html.index('<section id="hero"')
+        self.hero = html[first:html.index("</section>", first)]
+
+    def test_new_blocks_exist_and_order_holds(self):
+        h = self.hero
+        for needle in ('id="hero-scope"', 'id="hero-hash"', 'id="hero-sn19"', '<details id="hero-more"', 'id="figs-sd"'):
+            self.assertIn(needle, h)
+        order = [h.index(x) for x in ('id="hero-verdict"', 'id="hero-scope"', 'id="hero-figs"', 'class="small figs-note"',
+                                      'id="hero-hash"', 'id="hero-sn19"', 'id="place-select"', 'id="hero-chart"')]
+        self.assertEqual(order, sorted(order))
+
+    def test_verdict_figures_and_hash_are_not_inside_a_disclosure(self):
+        h = self.hero
+        more = h.index('<details id="hero-more"')
+        for needle in ('id="hero-verdict"', 'id="hero-scope"', 'id="hero-figs"', "figs-note", 'id="hero-hash"', 'id="hero-sn19"'):
+            self.assertLess(h.index(needle), more, needle)
+
+    def test_statistical_notes_sit_in_the_collapsed_block(self):
+        h = self.hero
+        more = h[h.index('<details id="hero-more"'):h.index("</details>", h.index('<details id="hero-more"'))]
+        for needle in ('id="hero-full"', 'id="figs-raw0"', 'id="hero-set2"', 'id="hero-note"'):
+            self.assertIn(needle, more)
+            self.assertEqual(h.count(needle), 1, needle)
+        self.assertIn("start-date resampling", more)
+        # one visible clause about the start-date resampling stays next to the figures
+        self.assertIn('id="figs-sd"', h[:h.index('<details id="hero-more"')])
+
+    def test_proof_lines_stay_outside_the_aria_live_node(self):
+        h = self.hero
+        live = h[h.index('id="hero-verdict"'):h.index("</div>", h.index('id="hero-verdict"'))]
+        self.assertIn('aria-live="polite"', live)
+        self.assertNotIn("hero-hash", live)
+        self.assertNotIn("hero-sn19", live)
+
+    def test_new_functions_come_after_render_hero(self):
+        js = read("site/app.js")
+        i = js.index("function renderHero")
+        for fn in ("verdictLine", "scopeLine", "hashLine", "sn19Line"):
+            self.assertGreater(js.index("function " + fn), i, fn)
+
+
+class VerdictLineRuleTests(unittest.TestCase):
+    def setUp(self):
+        js = read("site/app.js")
+        self.body = between(js, "function verdictLine", "function scopeLine")
+
+    def test_reads_the_fields_and_compares_rounded_values(self):
+        for needle in ("deb_class", "deb_gap", "deb_ci", "lead_hour_0", "raw_gap", "+fmt("):
+            self.assertIn(needle, self.body)
+        # "already" needs the lead hour 0 interval to exclude 0 on the same side
+        self.assertIn("ci0[0] > 0 || ci0[1] < 0", self.body)
+        self.assertIn("was already", self.body)
+
+    def test_branch_wording(self):
+        for needle in ("do not show which model is closer", "at the model start hour", "no offset removed",
+                       "(interval includes 0)", "same as at the model start hour", "more than the"):
+            self.assertIn(needle, self.body)
+
+    def test_no_typed_numbers_and_no_banned_wording(self):
+        self.assertNotRegex(self.body, r"\d\.\d\d")
+        js = read("site/app.js")
+        text = (self.body + between(js, "function scopeLine", "function renderPlaceSelect")).lower()
+        for banned in ("about even", "before the weather", "the miner, not the date", "cheat"):
+            self.assertNotIn(banned, text, banned)
+        self.assertNotIn("about even", js.lower())
+
+
+class HashAndSn19LineRuleTests(unittest.TestCase):
+    def setUp(self):
+        js = read("site/app.js")
+        self.hash = between(js, "function hashLine", "function sn19Line")
+        self.sn19 = between(js, "function sn19Line", "function renderPlaceSelect")
+
+    def test_hash_line_names_both_denominators_and_the_caveat(self):
+        for needle in ("by_set", "check_only", "scored run", "spot check", "#check",
+                       "goes together with dates and miner keys", "cause not established"):
+            self.assertIn(needle, self.hash)
+
+    def test_hash_line_has_no_boundary_or_certainty_words(self):
+        body = self.hash.lower()
+        self.assertNotRegex(body, r"\bonly\b")
+        self.assertNotRegex(body, r"\bsince\b")
+        self.assertNotRegex(body, r"\b(before|after)\b")
+        for banned in ("verified", "untampered", "last_reproduced_run", "boundary", "the miner, not the date"):
+            self.assertNotIn(banned, body, banned)
+        self.assertNotRegex(self.hash, r"\d{4}-\d\d")
+
+    def test_sn19_line_reads_the_contract_and_falls_back(self):
+        for needle in ("read_via_snapshot", "snapshot_eligible", "archive_crosscheck", "snapshotRuns()", "total > 0"):
+            self.assertIn(needle, self.sn19)
+        self.assertNotRegex(self.sn19, r"\d\.\d")
+
+
+class CopyFixTests(unittest.TestCase):
+    def setUp(self):
+        self.js = read("site/app.js")
+
+    def test_zeus_side_offset_notes_describe_without_explaining(self):
+        js = self.js
+        for needle in ("function offsetRise", "Zeus\\u2019s error on lead", "IFS\\u2019s error on lead",
+                       "Removing the offset raises Zeus\\u2019s error here", "moves the gap towards IFS",
+                       "the cause of the rise is not established", "the cause is not established, and the place tables show both errors"):
+            self.assertIn(needle, js)
+
+    def test_map_counts_are_places_not_wins(self):
+        js = self.js
+        self.assertIn("These are counts of places, not wins", js)
+        self.assertIn('" places)"', js)
+        self.assertIn("90% interval above 0", js)
+        self.assertIn("90% interval below 0", js)
+
+    def test_masthead_names_the_run_start_and_the_era5_end(self):
+        js = self.js
+        self.assertIn("newest run started", js)
+        self.assertIn("ERA5 to ", js)
+        self.assertNotIn("data to", js.lower())
+        self.assertIn("mast-data", js)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -79,7 +79,7 @@
   function ovDay(k, place, day) {
     var pl = D.ov.sets[k].places[place], r = pl && pl.days[String(day)];
     if (!r) { return null; }
-    return { z: r.deb_zeus, i: r.deb_ifs, gap: r.deb_gap, ci: r.deb_ci, cls: r.class, rawGap: r.raw_gap, rawCi: r.raw_ci, row: { hours: r.hours, runs: r.runs } };
+    return { z: r.deb_zeus, i: r.deb_ifs, gap: r.deb_gap, ci: r.deb_ci, cls: r.class, rawGap: r.raw_gap, rawCi: r.raw_ci, rawZ: r.zeus_mae, rawI: r.ifs_mae, row: { hours: r.hours, runs: r.runs } };
   }
   function placeResult(k, place) { return ovDay(k, place, 1); }
   /* one status per place for the map and the text list */
@@ -280,7 +280,7 @@
     } else {
       basis = " on raw errors" + (cls === "zeus" && l0.raw_gap >= d1.raw_gap ? ", no more than the " + sgn(l0.raw_gap) + U + " gap already present at lead hour 0" : "");
     }
-    $("hero-verdict").innerHTML = "<p>At lead day 1, over " + v.places + " places and the " + SETNAME[k].toLowerCase() + " (" + plural(ids.length, "run", "runs") + ", " + nw(runDate(ids[0])) + " to " + nw(runDate(ids[ids.length - 1])) + "), " + esc(lead) + basis + ".</p>";
+    $("hero-full").innerHTML = "<p>At lead day 1, over " + v.places + " places and the " + SETNAME[k].toLowerCase() + " (" + plural(ids.length, "run", "runs") + ", " + nw(runDate(ids[0])) + " to " + nw(runDate(ids[ids.length - 1])) + "), " + esc(lead) + basis + ".</p>";
     var off = diurnal ? "offset removed" : "constant offset removed";
     var figs = hasDeb ? [
       ["Day 1, " + off, d1.deb_gap, d1.deb_ci],
@@ -295,19 +295,102 @@
       return '<li><span class="fl">' + esc(f[0]) + '</span><span class="fv">' + sgn(f[1]) + ' <small>\u00b0C</small></span><span class="fs"><span class="nw">' + ciText(f[2]) + "</span></span></li>";
     }).join("");
     var share = l0.raw_gap > 0 && l0.deb_gap !== null && l0.deb_gap !== undefined ? (l0.raw_gap - l0.deb_gap) / l0.raw_gap : null;
-    $("figs-raw0").textContent = !hasDeb || share === null ? "" : " Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + ", of which " + sgn(l0.raw_gap - l0.deb_gap) + U + " goes when each model\u2019s offset is removed.";
+    $("figs-raw0").textContent = !hasDeb || share === null ? "" : "Raw gap at lead hour 0: " + sgn(l0.raw_gap) + U + ", of which " + sgn(l0.raw_gap - l0.deb_gap) + U + " goes when each model\u2019s offset is removed.";
     /* sensitivity check: whole start dates resampled instead of runs (no field when one run per date) */
     var sd = D.sets[k].summary, sdKey = diurnal ? "gap_debiased_diurnal_c" : "gap_debiased_c";
     var sd1 = sd.by_lead_day[0] && sd.by_lead_day[0].ci90 && sd.by_lead_day[0].ci90.by_start_date, sd0 = sd.lead_hour_0 && sd.lead_hour_0.ci90 && sd.lead_hour_0.ci90.by_start_date;
+    $("figs-sd").textContent = "";
     if (hasDeb && sd1 && sd0 && sd1[sdKey] && sd0[sdKey]) {
-      $("figs-raw0").textContent += " Resampling whole start dates instead of runs gives " + ciText(sd1[sdKey]) + " at day 1 and " + ciText(sd0[sdKey]) + " at lead hour 0 with the same offset removed, a sensitivity check that is itself rough with " + sd1.dates + " dates.";
+      $("figs-sd").textContent = " Resampling start dates instead of runs: " + ciText(sd1[sdKey]) + " at day 1.";
+      $("figs-raw0").textContent += (share === null ? "" : " ") + "Resampling whole start dates instead of runs gives " + ciText(sd1[sdKey]) + " at day 1 and " + ciText(sd0[sdKey]) + " at lead hour 0 with the same offset removed, a sensitivity check that is itself rough with " + sd1.dates + " dates.";
     }
     var other = k === "seasonal" ? "recent" : "seasonal", ov = D.ov.sets[other].verdict, oids = D.sets[other].runIds;
     var ovar = ov.variant === "diurnal" ? "an offset that depends on the hour of day" : "a constant offset";
     $("hero-set2").textContent = !oids.length ? "" : SETNAME[other] + ", all " + D.places.length + " places" + (other === "seasonal" ? " (" + oids.length + " weekly 00 UTC runs, " : " (" + plural(oids.length, "run", "runs") + ", ") + runDate(oids[0]) + " to " + runDate(oids[oids.length - 1]) + "): day 1 gap " + sgn(ov.day1.deb_gap) + " " + ciText(ov.day1.deb_ci) + " with " + ovar + " removed" + (ov.lead_hour_0 && ov.lead_hour_0.deb_gap !== null && ov.lead_hour_0.deb_gap !== undefined ? ", " + sgn(ov.lead_hour_0.deb_gap) + " at lead hour 0 with the same offset removed" : "") + ".";
-    $("hero-note").textContent = (S.sample === "all" ?"Both sets are selected: this block shows the recent set, the sections below show both." : "") + reproducedSentence(k);
-    var last = Object.keys(D.runs).concat(ids, oids).sort().pop(), gen = [D.sets.recent.summary.generated_at_utc, D.sets.seasonal.summary.generated_at_utc].filter(Boolean).sort().pop();
-    $("mast-scored").innerHTML = (gen ? "Scored " + esc(gen.slice(0, 10)) : "") + (last ? (gen ? '<span class="mast-data"> \u00b7 data to ' : '<span class="mast-data">Data to ') + esc(runDate(last)) + "</span>" : "");
+    $("hero-note").textContent = reproducedSentence(k).trim();
+    $("hero-verdict").innerHTML = '<p class="vline">' + esc(verdictLine(v)) + "</p>";
+    $("hero-scope").textContent = scopeLine(k, v);
+    hashLine(); sn19Line();
+    /* masthead: scoring date, newest run start, and where the observed (ERA5) hours end */
+    var last = Object.keys(D.runs).concat(ids, oids).sort().pop(), gen = [D.sets.recent.summary.generated_at_utc, D.sets.seasonal.summary.generated_at_utc].filter(Boolean).sort().pop(), era = eraEnd();
+    var tail = (last ? "newest run started " + runDate(last) : "") + (last && era ? " \u00b7 " : "") + (era ? "ERA5 to " + utc(era) : "");
+    $("mast-scored").innerHTML = (gen ? "Scored " + esc(gen.slice(0, 10)) : "") + (tail ? '<span class="mast-data">' + (gen ? " \u00b7 " : "") + esc(tail) + "</span>" : "");
+  }
+  /* the one-line result of the first screen. v is D.ov.sets[k].verdict. Rules: the day 1 figure is offset removed when the file has it, and is
+     always followed by lead hour 0 on the same measure; "already" only when the lead hour 0 interval excludes 0 on the same side; no raw gap alone;
+     "the runs do not show which model is closer" when the day 1 interval includes 0, never a phrase that implies a tie */
+  function verdictLine(v) {
+    var d1 = v.day1, l0 = v.lead_hour_0 || {}, hl = v.headline || {}, U = "\u00a0\u00b0C", P = v.places;
+    var hasDeb = d1.deb_gap !== null && d1.deb_gap !== undefined;
+    var g1 = hasDeb ? d1.deb_gap : hl.gap, cls = hasDeb && d1.deb_class ? d1.deb_class : hl.class;
+    var g0 = hasDeb ? l0.deb_gap : l0.raw_gap, ci0 = hasDeb ? l0.deb_ci : l0.raw_ci;
+    var basis = !hasDeb ? "with no offset removed" : v.variant === "diurnal" ? "with each model\u2019s offset removed" : "with each model\u2019s constant offset removed";
+    var head = "Over " + P + " places at day 1, " + (cls === "zeus" ? "Zeus is " + fmt(g1) + U + " closer to ERA5 than IFS " : cls === "ifs" ? "IFS is " + fmt(-g1) + U + " closer to ERA5 than Zeus " : "the runs do not show which model is closer to ERA5 ") + basis;
+    if (g0 === null || g0 === undefined || !isFinite(g0)) {
+      var raw0 = hasDeb ? l0.raw_gap : null;
+      return head + (raw0 === null || raw0 === undefined ? "; this file has no lead hour 0 value." : "; at the model start hour the gap with no offset removed was " + sgn(raw0) + U + ".");
+    }
+    var r1 = +fmt(g1), r0 = +fmt(g0), side0 = r0 > 0 ? "zeus" : r0 < 0 ? "ifs" : null, sure0 = !!ci0 && side0 !== null && (ci0[0] > 0 || ci0[1] < 0);
+    var name = { zeus: "Zeus", ifs: "IFS" };
+    if (!ci0) { return head + "; at the model start hour the gap is " + sgn(g0) + U + " (no interval)."; }
+    if (!sure0) { return head + "; at the model start hour the gap is " + sgn(g0) + U + " (interval includes 0)."; }
+    if (cls === side0) {
+      if (Math.abs(r1) < Math.abs(r0)) { return head + "; at the model start hour " + name[side0] + " was already " + fmt(Math.abs(g0)) + U + " closer."; }
+      if (Math.abs(r1) === Math.abs(r0)) { return head + ", the same as at the model start hour."; }
+      return head + ", more than the " + fmt(Math.abs(g0)) + U + " at the model start hour.";
+    }
+    return head + "; at the model start hour " + name[side0] + " was " + fmt(Math.abs(g0)) + U + " closer.";
+  }
+  /* what the numbers cover: set, runs, dates, places, and what ERA5 is */
+  function scopeLine(k, v) {
+    var ids = D.sets[k].runIds, both = S.sample === "all" ? " Both is selected; this block shows the recent set." : "";
+    return SETNAME[k] + ": " + plural(ids.length, "run", "runs") + ", " + plural(v.places, "place", "places") + ", " + runDate(ids[0]) + " to " + runDate(ids[ids.length - 1]) +
+      ". ERA5, the observed weather, is a reanalysis Zeus is trained on." + both;
+  }
+  /* hash result on the first screen, with the two groups named: scored runs (the two sets) and spot checks (outside both sets) */
+  function hashLine() {
+    var c = reproChecks(), rs = c.rs, bs = rs.by_set || {}, recent = bs.recent || { checked: 0, reproduced: 0 }, seasonal = bs.seasonal || { checked: 0, reproduced: 0 }, spot = bs.check_only || { checked: 0, reproduced: 0 };
+    var scoredN = recent.checked + seasonal.checked, scoredRep = recent.reproduced + seasonal.reproduced;
+    var sc = c.rows.filter(function (r) { return r.set === "recent" || r.set === "seasonal"; });
+    var read = sc.filter(function (r) { return r.header_equals_chain !== null && r.header_equals_chain !== undefined; }).length, eq = sc.filter(function (r) { return r.header_equals_chain === true; }).length;
+    var allChain = !!read && eq === read && read === scoredN;
+    var chain = !read ? "" : allChain ? "printed hash = on-chain commitment for all " + scoredN + " scored runs"
+      : "printed hash = on-chain commitment for " + eq + " of " + plural(read, "scored run", "scored runs") + " read against the chain";
+    var recentTxt = recent.checked > 0 && recent.reproduced === 0 ? " (none of the " + recent.checked + " recent)" : recent.checked > 0 && recent.reproduced === recent.checked ? " (all " + recent.checked + " recent)" : "";
+    var recipe = scoredN ? "the Zeus team\u2019s recipe rebuilds it for " + scoredRep + (allChain ? " of them" : " of " + scoredN + " scored runs") + recentTxt + (spot.checked ? " and " + spot.reproduced + " of " + plural(spot.checked, "spot check", "spot checks") : "") : "";
+    var first = [chain, recipe].filter(Boolean).join("; ");
+    if (!first) { $("hero-hash").textContent = ""; return; }
+    $("hero-hash").innerHTML = "Hash check: " + esc(first) + ". <a href=\"#check\">Which runs reproduce</a> goes together with dates and miner keys; cause not established.";
+  }
+  /* subnet 19 line: reads the ledger fields read_via_snapshot, snapshot_eligible and archive_crosscheck when overview.json has them, else today's wording */
+  function sn19Line() {
+    var L = D.ov.ledger || {}, total = 0, read = 0, elig = 0, has = true, cc = { match: 0, differs: 0, unavailable: 0 }, haveCc = true, seen = 0;
+    SETS.forEach(function (k) {
+      var x = L[k];
+      if (!x) { return; }
+      seen++; total += x.runs || 0;
+      if (typeof x.read_via_snapshot !== "number" || typeof x.snapshot_eligible !== "number") { has = false; return; }
+      read += x.read_via_snapshot; elig += x.snapshot_eligible;
+      if (x.archive_crosscheck && typeof x.archive_crosscheck.match === "number") { cc.match += x.archive_crosscheck.match; cc.differs += x.archive_crosscheck.differs || 0; cc.unavailable += x.archive_crosscheck.unavailable || 0; } else { haveCc = false; }
+    });
+    var link = '<a href="#witness">subnet 19 witness snapshot</a>', t;
+    if (has && seen && total > 0) {
+      elig = Math.max(elig, read);
+      if (read > 0) {
+        t = "Commitments: " + read + " of " + plural(total, "scored run was", "scored runs were") + " read through a " + link + (elig > read ? " (" + elig + " are covered by one)" : "") + ", the rest from the archive node" +
+          (haveCc ? "; cross-checked against the archive node: " + cc.match + " match, " + cc.differs + " differ, " + cc.unavailable + " unavailable" : "") + ".";
+      } else if (elig > 0) {
+        t = "Commitments: " + elig + " of " + plural(total, "scored run is", "scored runs are") + " covered by a " + link + ", but none was read through one yet; all " + total + " were read from the archive node.";
+      } else {
+        t = "Commitments: none of the " + plural(total, "scored run is", "scored runs are") + " covered by a " + link + " yet; all were read from the archive node.";
+      }
+    } else {
+      var sn = snapshotRuns();
+      t = sn.used === 0
+        ? "Commitments: all " + sn.total + " scored runs were read from the archive node, none through a " + link + " yet."
+        : "Commitments: " + sn.used + " of " + sn.total + " scored runs were read through a " + link + ", " + (sn.total - sn.used) + " from the archive node.";
+    }
+    $("hero-sn19").innerHTML = t;
   }
   function renderPlaceSelect() {
     $("place-select").innerHTML = REGIONS.map(function (rg) {
@@ -336,7 +419,7 @@
     var w = Math.floor(box.clientWidth || 600), lz = leadZero(S.place, k), lc = leadChart(S.place, k, lz, w, w < 520 ? 220 : 270, rows);
     box.innerHTML = lc.html;
     $("hero-legend").innerHTML = Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]);
-    $("hero-cap").textContent = placeLabel(p) + ", " + setTitle(k) + ". Mean absolute error against ERA5 in \u00b0C, lower is closer, by lead day; lead hour 0 is drawn apart from the lead-day line.";
+    $("hero-cap").textContent = placeLabel(p) + ", " + setTitle(k) + ". Mean absolute error against ERA5 in \u00b0C by lead day, lower is closer; lead hour 0 is drawn apart.";
     $("hero-place").textContent = placeLine(S.place, k);
     var h = '<div class="scroll" role="region" tabindex="0" aria-label="Values behind the chart, scrollable table"><table><caption>' + esc(placeLabel(p)) + ", " + esc(setTitle(k)) + ". Mean absolute error in degrees Celsius. Gap = IFS minus Zeus. Offset removed: " + esc(VAR[D.ov.sets[k].variant].name) + " of each model, estimated from the other runs; at lead hour 0 it is computed only for all places together (given at the top), not per place.</caption><thead><tr><th class=\"l\" scope=\"col\">Lead</th><th scope=\"col\" class=\"zeus\">Zeus MAE (\u00b0C)</th><th scope=\"col\">IFS MAE (\u00b0C)</th><th scope=\"col\">Raw gap (\u00b0C)</th><th scope=\"col\">Offset-removed gap (\u00b0C)<span class=\"sub\">90% interval</span></th></tr></thead><tbody>";
     if (lz) { h += '<tr class="h0"><th scope="row">Lead hour 0</th><td class="zeus">' + fmt(lz.zeus) + "</td><td>" + fmt(lz.ifs) + "</td><td>" + sgn(lz.ifs - lz.zeus) + '</td><td class="muted">n/a</td></tr>'; }
@@ -421,20 +504,33 @@
     var multi = S.sample === "all";
     var groups = { zeus: [], ifs: [], unclear: [], differ: [] };
     D.places.forEach(function (p) { groups[placeStatus(p.id)].push(p.name); });
+    var nP = D.places.length, cnt = function (g) { return " (" + g.length + " of " + nP + " places)"; };
     var items = [
-      [sw('<circle class="dot z" cx="6" cy="6" r="4"/>'), "Zeus closer" + (multi ? " in both sets" : "") + " (" + groups.zeus.length + ")"],
-      [sw('<rect class="dot i" x="2.5" y="2.5" width="7" height="7" transform="rotate(45 6 6)"/>'), "IFS closer" + (multi ? " in both sets" : "") + " (" + groups.ifs.length + ")"],
-      [sw('<circle class="dot u" cx="6" cy="6" r="4"/>'), "undecided: the 90% interval includes 0" + (multi ? " in both sets" : "") + " (" + groups.unclear.length + ")"]
+      [sw('<circle class="dot z" cx="6" cy="6" r="4"/>'), "Zeus closer: 90% interval above 0" + (multi ? " in both sets" : "") + cnt(groups.zeus)],
+      [sw('<rect class="dot i" x="2.5" y="2.5" width="7" height="7" transform="rotate(45 6 6)"/>'), "IFS closer: 90% interval below 0" + (multi ? " in both sets" : "") + cnt(groups.ifs)],
+      [sw('<circle class="dot u" cx="6" cy="6" r="4"/>'), "undecided: 90% interval includes 0" + (multi ? " in both sets" : "") + cnt(groups.unclear)]
     ];
-    if (multi) { items.push([sw('<rect class="dot x" x="2.5" y="2.5" width="7" height="7"/>'), "sets differ: the two sets give different results (" + groups.differ.length + ")"]); }
+    if (multi) { items.push([sw('<rect class="dot x" x="2.5" y="2.5" width="7" height="7"/>'), "sets differ: the two sets give different results" + cnt(groups.differ)]); }
     $("map-legend").innerHTML = items.map(function (it) { return "<li>" + it[0] + "<span>" + esc(it[1]) + "</span></li>"; }).join("");
-    var k0 = mapSets()[0], wideBy = {}, wideIds = {};
-    mapSets().forEach(function (k) { wideBy[k] = 0; D.places.forEach(function (p) { var q = placeResult(k, p.id); if (q && q.gap !== null && q.gap - q.rawGap > 0.05) { wideBy[k]++; wideIds[p.id] = 1; } }); });
+    var k0 = mapSets()[0], wideBy = {}, wideIds = {}, riseZ = {}, riseI = {};
+    mapSets().forEach(function (k) {
+      wideBy[k] = 0; riseZ[k] = 0; riseI[k] = 0;
+      D.places.forEach(function (p) {
+        var q = placeResult(k, p.id);
+        if (q && q.gap !== null && q.gap - q.rawGap > 0.05) { wideBy[k]++; wideIds[p.id] = 1; }
+        if (q && q.z !== null && q.z !== undefined && q.rawZ !== null && q.rawZ !== undefined && q.z - q.rawZ > 0.05) { riseZ[k]++; }
+        if (q && q.i !== null && q.i !== undefined && q.rawI !== null && q.rawI !== undefined && q.i - q.rawI > 0.05) { riseI[k]++; }
+      });
+    });
     var wide = Object.keys(wideIds).length;
-    $("map-note").textContent = "Dot shape and colour: the lead day 1 gap after removing each model's offset out of sample (" + (multi ? "the recent set uses an hour-of-day offset, the seasonal set a constant" : VAR[D.sets[k0].variant].name) + "), IFS error minus Zeus error. Accent circle: Zeus closer. Grey diamond: IFS closer. Hollow circle: undecided." + (multi ? " Hollow square: the sets differ." : "") +
-      (wide ? " At " + plural(wide, "place", "places") + (multi ? " (" + mapSets().map(function (k) { return wideBy[k] + " in the " + SETNAME[k].toLowerCase(); }).join(", ") + ")" : "") + " removing the offset moves the gap more than 0.05 \u00b0C towards Zeus compared with the raw gap; the place tables show both." : "");
+    var perSet = function (o) { return mapSets().map(function (k) { return plural(o[k], "place", "places") + (multi ? " in the " + SETNAME[k].toLowerCase() : ""); }).join(" and "); };
+    var runsTxt = multi ? "the same runs within each set" : "the same " + plural(D.sets[k0].runIds.length, "run", "runs");
+    $("map-note").textContent = "These are counts of places, not wins: every place is scored on " + runsTxt + ", and with 90% intervals about " + Math.round(nP * 0.1) + " of " + nP + " places would exclude 0 by chance even with no true difference. " +
+      "Dot shape and colour: the lead day 1 gap after removing each model's offset out of sample (" + (multi ? "the recent set uses an hour-of-day offset, the seasonal set a constant" : VAR[D.sets[k0].variant].name) + "), IFS error minus Zeus error. Accent circle: Zeus closer. Grey diamond: IFS closer. Hollow circle: undecided." + (multi ? " Hollow square: the sets differ." : "") +
+      (wide ? " At " + plural(wide, "place", "places") + (multi ? " (" + mapSets().map(function (k) { return wideBy[k] + " in the " + SETNAME[k].toLowerCase(); }).join(", ") + ")" : "") + " removing the offset moves the gap more than 0.05 °C towards Zeus compared with the raw gap; the place tables show both." : "") +
+      " Removing the offset raises Zeus’s lead day 1 error by more than 0.05 °C at " + perSet(riseZ) + " (IFS’s error: " + perSet(riseI) + "); the cause is not established, and the place tables show both errors.";
     $("map-text-body").innerHTML = ["zeus", "ifs", "unclear", "differ"].filter(function (c) { return c !== "differ" || multi; }).map(function (c) {
-      return "<p><strong>" + esc(STATUS_TEXT[c]) + " (" + groups[c].length + ")</strong>: " + (groups[c].length ? esc(groups[c].join(", ")) : "none") + ".</p>";
+      return "<p><strong>" + esc(STATUS_TEXT[c]) + " (" + groups[c].length + " of " + nP + " places)</strong>: " + (groups[c].length ? esc(groups[c].join(", ")) : "none") + ".</p>";
     }).join("");
   }
 
@@ -460,8 +556,18 @@
     var r = st.row, p = D.byId[place];
     var verdict = st.cls === "zeus" ? "Zeus is closer, and the interval excludes 0." : st.cls === "ifs" ? "IFS is closer, and the interval excludes 0." : st.ci ? "Undecided: the interval includes 0, so these runs do not show which model is closer here." : "There are too few runs for an interval.";
     if (st.gap !== null && st.gap - st.rawGap > 0.05) { verdict += " Removing the offset moves the gap towards Zeus; the raw gap here is " + sgn(st.rawGap) + " " + ciText(st.rawCi) + "."; }
+    else if (st.gap !== null && st.gap - st.rawGap < -0.05) { verdict += " Removing the offset moves the gap towards IFS; the raw gap here is " + sgn(st.rawGap) + " " + ciText(st.rawCi) + "."; }
+    if (st.z !== null && st.z !== undefined && st.rawZ !== null && st.rawZ !== undefined && st.z - st.rawZ > 0.05) { verdict += " Removing the offset raises Zeus\u2019s error here, from " + fmt(st.rawZ) + " to " + fmt(st.z) + " \u00b0C; the offset is fitted on other runs and the cause is not established."; }
     return "<p class=\"verdict-line\"><strong>" + esc(SETNAME[k]) + ", " + plural(s.runIds.length, "run", "runs") + ".</strong> " + esc(p.name) + " at lead day 1 (" + num(r.hours) + " h), with " + v.name + " removed from each model out of sample: " +
       '<span class="zeus">Zeus ' + fmt(st.z) + "</span> °C, IFS " + fmt(st.i) + " °C, gap " + sgn(st.gap) + " " + ciText(st.ci) + " °C (IFS minus Zeus). " + verdict + "</p>";
+  }
+  /* lead days where removing the fitted offset raises a model's error above its raw error: described, not explained */
+  function offsetRise(zd, id) {
+    var bits = [];
+    if (zd.length) { bits.push("Zeus\u2019s error on lead " + (zd.length === 1 ? "day " : "days ") + dayList(zd)); }
+    if (id.length) { bits.push("IFS\u2019s error on lead " + (id.length === 1 ? "day " : "days ") + dayList(id)); }
+    if (!bits.length) { return ""; }
+    return " Removing the offset raises " + bits.join(" and ") + " by more than 0.05\u00a0\u00b0C above the raw error; the offset is fitted on lead hours 0 to 5 of the other runs and the cause of the rise is not established, so read the raw MAE column there as well.";
   }
   function leadTable(place, k, lz) {
     var s = D.sets[k], v = VAR[s.variant], rows = rowsFor(place, k), hidden = hiddenCount(place, k);
@@ -471,15 +577,16 @@
     if (lz) {
       h += '<tr class="h0"><th scope="row">Lead hour 0<small class="sub">' + plural(lz.runs, "run", "runs") + "</small></th><td class=\"muted\">n/a</td><td class=\"muted\">n/a</td><td>" + pair(lz.zeus, lz.ifs) + "</td><td>" + closerCell(lz.zeusCloser, lz.hours) + "</td></tr>";
     }
-    var nRuns = (s.scores[place].runs || []).length || s.runIds.length, worse = [];
+    var nRuns = (s.scores[place].runs || []).length || s.runIds.length, worse = [], worseZ = [];
     rows.forEach(function (r) {
       var st = rowStats(r, k), ln = r.complete_days && r.runs >= nRuns ? "" : " <small>(partial)</small>";
       if (st && st.i !== null && st.i !== undefined && st.i - r.ifs_mae_c > 0.05) { worse.push(r.lead_day); }
+      if (st && st.z !== null && st.z !== undefined && st.z - r.zeus_mae_c > 0.05) { worseZ.push(r.lead_day); }
       h += '<tr><th scope="row">Day ' + r.lead_day + ln + '<small class="sub">' + plural(r.runs, "run", "runs") + ", " + num(r.hours) + " h</small></th><td>" + gapCell(st) + "</td><td>" + (st.z === null ? "n/a" : pair(st.z, st.i)) + "</td><td>" + pair(r.zeus_mae_c, r.ifs_mae_c) + "</td><td>" + closerCell(r.zeus_closer_share, r.hours) + "</td></tr>";
     });
     h += "</tbody></table></div>";
     h += '<p class="table-note">"Partial" means some hours of that lead day have no ERA5 value yet; a run with no ERA5 hour in that lead day is left out of the row’s run count.' +
-      (worse.length ? " On lead " + (worse.length === 1 ? "day " : "days ") + dayList(worse) + " removing the offset raises IFS’s error by more than 0.05 °C above its raw error; the offset is fitted on lead hours 0 to 5 of the other runs, so read the raw MAE column there as well." : "") + ' Lead hour 0 is one hour per run, so its percentage rests on only ' + (lz ? lz.hours : 0) + " hours and has no out-of-sample offset or interval at place level (the all-place lead-hour-0 numbers are at the top). Each row pools the runs that reach it, so rows rest on different runs and different weather; the next table uses the same runs for every day. Lead days with at least " + (s.summary.min_runs_shown_by_default || 3) + " runs are listed" + (function () { var mn = s.summary.min_runs_shown_by_default || 3, ok = rows.filter(function (r) { return r.runs >= mn; }); return ok.length ? " (here up to lead day " + ok[ok.length - 1].lead_day + ")" : ""; })() +
+      offsetRise(worseZ, worse) + ' Lead hour 0 is one hour per run, so its percentage rests on only ' + (lz ? lz.hours : 0) + " hours and has no out-of-sample offset or interval at place level (the all-place lead-hour-0 numbers are at the top). Each row pools the runs that reach it, so rows rest on different runs and different weather; the next table uses the same runs for every day. Lead days with at least " + (s.summary.min_runs_shown_by_default || 3) + " runs are listed" + (function () { var mn = s.summary.min_runs_shown_by_default || 3, ok = rows.filter(function (r) { return r.runs >= mn; }); return ok.length ? " (here up to lead day " + ok[ok.length - 1].lead_day + ")" : ""; })() +
       (s.scores[place].by_lead_day.some(function (r) { return r.lead_day > MAXDAY; }) ? "; lead day " + (MAXDAY + 1) + " holds only each run’s last hour (lead hour " + (24 * MAXDAY) + ") and is not listed" : "") + ".</p>";
     if (hidden || S.showAll) {
       h += '<p><button type="button" data-toggle-rows="' + k + '">' + (S.showAll ? "Hide" : "Show") + " lead days with fewer than " + (s.summary.min_runs_shown_by_default || 3) + " runs</button></p>";
