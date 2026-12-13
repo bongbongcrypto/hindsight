@@ -31,10 +31,13 @@ jobs:
         with:
           ref: main
 
+      # Only the witness tests run before the read: a missed hour cannot be
+      # read again later, so a failing test elsewhere in the repo must not
+      # stop the snapshot. The full suite runs last, after the commit.
       - name: Self-test (no network)
         run: |
           python3 -I witness/witness.py --selftest
-          python3 -I -m unittest discover -s tests
+          python3 -I -m unittest discover -s tests -p test_witness.py
 
       - name: Read commitments at one finalized block
         id: read
@@ -71,3 +74,8 @@ jobs:
         env:
           SNAPSHOT: ${{ steps.read.outputs.file }}
         run: python3 -I witness/witness.py --check-decoded "data/commitments/${SNAPSHOT}"
+
+      # Runs after the snapshot is pushed, so a red result here never costs
+      # a snapshot. Tests that need h5py, numpy or blosc2 skip themselves.
+      - name: Full test suite (after the snapshot is saved)
+        run: python3 -I -m unittest discover -s tests
