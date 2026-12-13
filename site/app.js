@@ -419,7 +419,7 @@
     var w = Math.floor(box.clientWidth || 600), lz = leadZero(S.place, k), lc = leadChart(S.place, k, lz, w, w < 520 ? 220 : 270, rows);
     box.innerHTML = lc.html;
     $("hero-legend").innerHTML = Charts.legend([{ cls: "zeus", text: "Zeus" }, { cls: "ifs", text: "ECMWF IFS" }]);
-    $("hero-cap").textContent = placeLabel(p) + ", " + setTitle(k) + ". Mean absolute error against ERA5 in \u00b0C by lead day, lower is closer; lead hour 0 is drawn apart.";
+    $("hero-cap").textContent = placeLabel(p) + ", " + setTitle(k) + ". Mean absolute error against ERA5 in \u00b0C, lower is closer; lead hour 0 is drawn apart.";
     $("hero-place").textContent = placeLine(S.place, k);
     var h = '<div class="scroll" role="region" tabindex="0" aria-label="Values behind the chart, scrollable table"><table><caption>' + esc(placeLabel(p)) + ", " + esc(setTitle(k)) + ". Mean absolute error in degrees Celsius. Gap = IFS minus Zeus. Offset removed: " + esc(VAR[D.ov.sets[k].variant].name) + " of each model, estimated from the other runs; at lead hour 0 it is computed only for all places together (given at the top), not per place.</caption><thead><tr><th class=\"l\" scope=\"col\">Lead</th><th scope=\"col\" class=\"zeus\">Zeus MAE (\u00b0C)</th><th scope=\"col\">IFS MAE (\u00b0C)</th><th scope=\"col\">Raw gap (\u00b0C)</th><th scope=\"col\">Offset-removed gap (\u00b0C)<span class=\"sub\">90% interval</span></th></tr></thead><tbody>";
     if (lz) { h += '<tr class="h0"><th scope="row">Lead hour 0</th><td class="zeus">' + fmt(lz.zeus) + "</td><td>" + fmt(lz.ifs) + "</td><td>" + sgn(lz.ifs - lz.zeus) + '</td><td class="muted">n/a</td></tr>'; }

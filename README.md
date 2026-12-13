@@ -63,7 +63,7 @@ What the page shows (all numbers computed from the JSON):
 - The first screen holds, in this order: the title; one generated sentence
   with the lead-day-1 result over all places for the chosen sample (the
   gap with each model's offset removed, always followed by lead hour 0 on
-  the same measure, and worded as undecided when the interval includes 0); a
+  the same measure, and worded as "the runs do not show which model is closer" when the interval includes 0); a
   scope line (set, runs, dates, places, and that ERA5 is a reanalysis that Zeus is
   trained on); three figures with their 90% bootstrap intervals (for the
   recent set the day-1 and lead-hour-0 gaps after removing each model's
