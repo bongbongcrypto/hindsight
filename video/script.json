@@ -25,7 +25,7 @@
       "README": "read me"
     }
   },
-  "pageReady": "!!(document.querySelector('#hero-figs li') && document.getElementById('h-panel') && document.getElementById('hourly-chart') && document.querySelector('#repro-chart svg') && document.querySelector('#witness-body table') && !/^\\s*Loading/.test(document.getElementById('check-lead').textContent))",
+  "pageReady": "!!(document.querySelector('#hero-figs li') && document.getElementById('h-panel') && document.getElementById('hourly-chart') && document.querySelector('#repro-chart svg') && document.querySelector('#witness-body table') && !/^\\s*Loading/.test(document.getElementById('check-lead').textContent) && document.getElementById('hero-scope').textContent.trim() && document.getElementById('hero-hash').textContent.trim())",
   "placeholders": {
     "places": { "file": "data/places.json", "path": "places", "op": "len", "format": "int", "note": "number of preset places" },
     "d1_deb": { "file": "data/overview.json", "path": "sets.recent.verdict.day1.deb_gap", "format": "abs2", "sign": "positive", "unit": "°C", "note": "recent set, lead day 1, all places, gap with each model's hour-of-day offset removed; positive means Zeus closer" },
@@ -44,6 +44,7 @@
   "asserts": [
     { "a": "data/overview.json#sets.recent.verdict.day1.deb_class", "op": "eq", "b": "zeus", "why": "S02 says Zeus is closer at lead day 1 with offsets removed (interval excludes 0)" },
     { "a": "ph:d1_deb", "op": "le", "b": "ph:l0_deb", "why": "S02 says the gap is already there at lead hour 0" },
+    { "a": "data/overview.json#sets.recent.verdict.lead_hour_0.deb_ci.0", "op": "gt", "b": 0, "why": "S02 says 'already' for lead hour 0: its interval must exclude 0 on the Zeus side, as the page verdict line requires" },
     { "a": "data/overview.json#sets.recent.verdict.places", "op": "eq", "b": "ph:places", "why": "S02 says the headline covers every place" },
     { "a": "data/overview.json#sets.recent.places.london.days.1.class", "op": "eq", "b": "ifs", "why": "S03 says IFS was closer in London at lead day 1 (interval excludes 0)" },
     { "a": "ph:chain_equal", "op": "eq", "b": "ph:chain_read", "why": "S06 says the file hash equals the commitment for all runs read against the chain" },
@@ -97,7 +98,7 @@
       "seconds": 14,
       "label": "Live page · headline, recent set",
       "lines": [
-        "ERA5 stands in for the observed weather; the gap is IFS error minus Zeus error.",
+        "ERA5, a reanalysis, stands in for observed weather; the gap is IFS error minus Zeus error.",
         "Over {places} places at lead day 1, with offsets removed, Zeus is closer by {d1_deb}.",
         "But at lead hour 0, the model start hour, that gap is already {l0_deb}."
       ]
@@ -134,13 +135,13 @@
       "url": "{pageUrl}?place=london",
       "scrollTop": true,
       "timed": [{ "at": 1.5, "click": ".sampler button[data-sample=\"seasonal\"]" }],
-      "untilJs": "document.querySelector('.sampler button[data-sample=\"seasonal\"]').getAttribute('aria-pressed') === 'true' && /Seasonal set/.test(document.getElementById('hero-cap').textContent) && /seasonal set/.test(document.querySelector('.hero-text').textContent) && !/Loading the/.test(document.getElementById('place-panel').textContent)",
+      "untilJs": "document.querySelector('.sampler button[data-sample=\"seasonal\"]').getAttribute('aria-pressed') === 'true' && /Seasonal set/.test(document.getElementById('hero-cap').textContent) && /^Seasonal set/.test(document.getElementById('hero-scope').textContent) && !/Loading the/.test(document.getElementById('place-panel').textContent)",
       "captureSeconds": 6,
       "maxCaptureSeconds": 10,
       "seconds": 8,
       "label": "Live page · seasonal set",
       "lines": [
-        "A seasonal set of {seasonal_runs} weekly runs reaches lead day {seasonal_maxday}; the Both view keeps them apart."
+        "A seasonal set of {seasonal_runs} weekly runs reaches lead day {seasonal_maxday}."
       ]
     },
     {

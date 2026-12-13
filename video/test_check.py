@@ -501,5 +501,47 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(self.plan, before)
 
 
+class ScriptSelectorsExistTests(unittest.TestCase):
+    """Every page element the script points at is still named in index.html or site/app.js (record.mjs throws when a target is missing)."""
+
+    @staticmethod
+    def page_text():
+        out = ""
+        for rel in ("index.html", os.path.join("site", "app.js")):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                out += f.read()
+        return out
+
+    @staticmethod
+    def names(selector):
+        selector = re.sub(r"\[[^\]]*\]", "", selector)
+        return re.findall(r"[#.]([A-Za-z][\w-]*)", selector)
+
+    def test_selectors_and_ids_of_page_shots_exist(self):
+        script = read_json("video/script.json")
+        text = self.page_text()
+        found = []
+        for key in ("pageReady", "untilJs"):
+            blobs = [script.get(key, "")] + [s.get(key, "") for s in script["shots"]]
+            for b in blobs:
+                found += [("id", m) for m in re.findall(r"getElementById\('([^']+)'\)", b)]
+                found += [("sel", m) for m in re.findall(r"querySelector(?:All)?\('((?:[^'\\]|\\.)*)'\)", b)]
+        for s in script["shots"]:
+            if not str(s.get("url", "")).startswith("{pageUrl}"):
+                continue
+            for field in ("target", "from", "to"):
+                if isinstance(s.get(field), dict) and s[field].get("selector"):
+                    found.append(("sel", s[field]["selector"]))
+            if s.get("through"):
+                found.append(("sel", s["through"]))
+            for t in s.get("timed") or []:
+                if t.get("click"):
+                    found.append(("sel", t["click"]))
+        self.assertTrue(found)
+        for kind, value in found:
+            for name in ([value] if kind == "id" else self.names(value.replace('\\"', '"'))):
+                self.assertRegex(text, r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", f"{kind} {value!r}: {name!r} is not in index.html or app.js")
+
+
 if __name__ == "__main__":
     unittest.main()
