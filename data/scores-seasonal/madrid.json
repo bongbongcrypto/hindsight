@@ -593,24 +593,24 @@
   {
    "ci90": {
     "gap_c": [
-     0.18776,
-     1.22778
+     0.19609,
+     1.19523
     ],
     "gap_debiased_c": [
-     0.20436,
-     1.26086
+     0.22605,
+     1.23692
     ],
     "gap_debiased_diurnal_c": null,
     "gap_debiased_diurnal_includes_zero": null,
     "gap_debiased_includes_zero": false,
     "gap_includes_zero": false,
     "ifs_mae_c": [
-     2.04792,
-     3.04659
+     2.01302,
+     2.97812
     ],
     "ifs_mae_debiased_c": [
-     2.03343,
-     3.09944
+     2.01604,
+     3.03757
     ],
     "ifs_mae_debiased_diurnal_c": null,
     "level": 0.9,
@@ -618,58 +618,58 @@
     "resamples": 10000,
     "seed": 20261212,
     "zeus_mae_c": [
-     1.523,
-     2.15299
+     1.49306,
+     2.10451
     ],
     "zeus_mae_debiased_c": [
-     1.53168,
-     2.13873
+     1.50509,
+     2.09305
     ],
     "zeus_mae_debiased_diurnal_c": null
    },
    "complete_days": true,
-   "hours": 552,
-   "ifs_closer_hours": 208,
-   "ifs_mae_c": 2.52899,
-   "ifs_mae_debiased_c": 2.55224,
+   "hours": 576,
+   "ifs_closer_hours": 212,
+   "ifs_mae_c": 2.47674,
+   "ifs_mae_debiased_c": 2.51441,
    "ifs_mae_debiased_diurnal_c": null,
-   "ifs_mae_debiased_insample_c": 2.53562,
-   "ifs_mean_c": 20.8788,
+   "ifs_mae_debiased_insample_c": 2.4987,
+   "ifs_mean_c": 20.24201,
    "lead_day": 11,
-   "observed_mean_c": 20.81105,
-   "place_runs": 23,
-   "runs": 23,
+   "observed_mean_c": 20.21285,
+   "place_runs": 24,
+   "runs": 24,
    "shown_by_default": true,
    "tie_hours": 5,
-   "zeus_closer_hours": 339,
-   "zeus_closer_share": 0.61413,
-   "zeus_mae_c": 1.83143,
-   "zeus_mae_debiased_c": 1.82913,
+   "zeus_closer_hours": 359,
+   "zeus_closer_share": 0.62326,
+   "zeus_mae_c": 1.7921,
+   "zeus_mae_debiased_c": 1.79323,
    "zeus_mae_debiased_diurnal_c": null,
-   "zeus_mae_debiased_insample_c": 1.83537,
-   "zeus_mean_c": 21.03795
+   "zeus_mae_debiased_insample_c": 1.7992,
+   "zeus_mean_c": 20.40252
   },
   {
    "ci90": {
     "gap_c": [
-     0.0538,
-     0.82083
+     0.07196,
+     0.80807
     ],
     "gap_debiased_c": [
-     0.11355,
-     0.88305
+     0.14722,
+     0.88555
     ],
     "gap_debiased_diurnal_c": null,
     "gap_debiased_diurnal_includes_zero": null,
     "gap_debiased_includes_zero": false,
     "gap_includes_zero": false,
     "ifs_mae_c": [
-     2.26649,
-     3.05091
+     2.27726,
+     3.02674
     ],
     "ifs_mae_debiased_c": [
-     2.28884,
-     3.12237
+     2.31496,
+     3.11432
     ],
     "ifs_mae_debiased_diurnal_c": null,
     "level": 0.9,
@@ -677,36 +677,36 @@
     "resamples": 10000,
     "seed": 20261212,
     "zeus_mae_c": [
-     1.88485,
-     2.55127
+     1.88672,
+     2.52587
     ],
     "zeus_mae_debiased_c": [
-     1.86908,
-     2.53034
+     1.87552,
+     2.50757
     ],
     "zeus_mae_debiased_diurnal_c": null
    },
    "complete_days": true,
-   "hours": 552,
-   "ifs_closer_hours": 216,
-   "ifs_mae_c": 2.64855,
-   "ifs_mae_debiased_c": 2.6996,
+   "hours": 576,
+   "ifs_closer_hours": 226,
+   "ifs_mae_c": 2.64045,
+   "ifs_mae_debiased_c": 2.70998,
    "ifs_mae_debiased_diurnal_c": null,
-   "ifs_mae_debiased_insample_c": 2.69925,
-   "ifs_mean_c": 20.59457,
+   "ifs_mae_debiased_insample_c": 2.70993,
+   "ifs_mean_c": 19.95503,
    "lead_day": 12,
-   "observed_mean_c": 20.48913,
-   "place_runs": 23,
-   "runs": 23,
+   "observed_mean_c": 19.94861,
+   "place_runs": 24,
+   "runs": 24,
    "shown_by_default": true,
    "tie_hours": 7,
-   "zeus_closer_hours": 329,
-   "zeus_closer_share": 0.59601,
-   "zeus_mae_c": 2.21422,
-   "zeus_mae_debiased_c": 2.19892,
+   "zeus_closer_hours": 343,
+   "zeus_closer_share": 0.59549,
+   "zeus_mae_c": 2.2026,
+   "zeus_mae_debiased_c": 2.19087,
    "zeus_mae_debiased_diurnal_c": null,
-   "zeus_mae_debiased_insample_c": 2.20409,
-   "zeus_mean_c": 20.79248
+   "zeus_mae_debiased_insample_c": 2.19581,
+   "zeus_mean_c": 20.19028
   },
   {
    "ci90": {
@@ -8394,15 +8394,53 @@
      "zeus_mae_debiased_diurnal_c": null,
      "zeus_mae_debiased_insample_c": 0.7763,
      "zeus_mean_c": 5.92292
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 4,
+     "ifs_mae_c": 1.275,
+     "ifs_mae_debiased_c": 1.64444,
+     "ifs_mae_debiased_diurnal_c": null,
+     "ifs_mae_debiased_insample_c": 1.64954,
+     "ifs_mean_c": 5.59583,
+     "lead_day": 11,
+     "observed_mean_c": 6.45417,
+     "tie_hours": 0,
+     "zeus_closer_hours": 20,
+     "zeus_closer_share": 0.83333,
+     "zeus_mae_c": 0.8875,
+     "zeus_mae_debiased_c": 0.96769,
+     "zeus_mae_debiased_diurnal_c": null,
+     "zeus_mae_debiased_insample_c": 0.96736,
+     "zeus_mean_c": 5.7875
+    },
+    {
+     "hours": 24,
+     "ifs_closer_hours": 10,
+     "ifs_mae_c": 2.45417,
+     "ifs_mae_debiased_c": 2.94861,
+     "ifs_mae_debiased_diurnal_c": null,
+     "ifs_mae_debiased_insample_c": 2.95561,
+     "ifs_mean_c": 5.24583,
+     "lead_day": 12,
+     "observed_mean_c": 7.51667,
+     "tie_hours": 0,
+     "zeus_closer_hours": 14,
+     "zeus_closer_share": 0.58333,
+     "zeus_mae_c": 1.93542,
+     "zeus_mae_debiased_c": 2.00559,
+     "zeus_mae_debiased_diurnal_c": null,
+     "zeus_mae_debiased_insample_c": 2.0053,
+     "zeus_mean_c": 6.33958
     }
    ],
    "missing_hours": {
     "ifs": 0,
-    "observed": 121,
+    "observed": 73,
     "zeus": 0
    },
    "run": "2026112600",
-   "scored_hours": 240
+   "scored_hours": 288
   }
  ],
  "schema": 2,
