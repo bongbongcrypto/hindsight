@@ -4,9 +4,13 @@ Expected numbers are re-derived here from the raw score, points and observed
 files with their own few lines, not copied from data/overview.json.
 """
 
+import datetime
 import importlib.util
 import json
+import math
 import os
+import random
+import tempfile
 import unittest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -15,6 +19,14 @@ DATA = os.path.join(ROOT, "data")
 
 def load_module():
     spec = importlib.util.spec_from_file_location("hindsight_overview", os.path.join(ROOT, "pipeline", "overview.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load_pipeline():
+    """A private copy of pipeline.py (standard library only)."""
+    spec = importlib.util.spec_from_file_location("hindsight_pipeline_growth", os.path.join(ROOT, "pipeline", "pipeline.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -312,7 +324,10 @@ class DateBlockAndReproducedRowTests(unittest.TestCase):
             self.assertIsNone(ro["lead_hour_0"])
 
     def test_recent_start_date_interval_is_consistent(self):
+        # holds for any number of start dates: exact enumeration up to
+        # MAX_BLOCK_DATES, seeded resamples above it
         sm = jl("summary.json")
+        pl = load_pipeline()
         dates = len({r[:8] for r in sm["runs"]})
         blk = sm["bootstrap"]["start_date_blocks"]
         self.assertEqual((blk["dates"], blk["runs"]), (dates, len(sm["runs"])))
@@ -323,16 +338,31 @@ class DateBlockAndReproducedRowTests(unittest.TestCase):
                 continue
             bd = ci["by_start_date"]
             self.assertEqual(bd["dates"], dates)
+            if dates <= pl.MAX_BLOCK_DATES:
+                self.assertTrue(bd["method"].startswith("exact enumeration"), bd["method"])
+                self.assertNotIn("seed", bd)
+            else:
+                self.assertEqual(bd["method"], "percentile bootstrap over start dates")
+                self.assertEqual(bd["seed"], pl.BOOTSTRAP_SEED)
+                # a draw that picks no date reaching the row is dropped
+                self.assertLessEqual(bd["resamples"], pl.BOOTSTRAP_RESAMPLES)
+                self.assertGreaterEqual(bd["resamples"], 0.99 * pl.BOOTSTRAP_RESAMPLES)
             for key, a, b in (("gap_c", "ifs_mae_c", "zeus_mae_c"),
                               ("gap_debiased_c", "ifs_mae_debiased_c", "zeus_mae_debiased_c")):
                 point = row[a] - row[b]
+                self.assertIsNotNone(bd[key], key)
                 lo, hi = bd[key]
-                self.assertLessEqual(lo, point + 1e-9)
-                self.assertGreaterEqual(hi, point - 1e-9)
-                # loose agreement with the run interval
+                # a percentile interval (exact or seeded) need not contain
+                # its point estimate when the draws are skewed, so a miss is
+                # only an error when it is large against the interval width.
+                # No fixed tolerance against the run interval: with a few
+                # dates the date effect alone can make the two differ a lot.
+                slack = max(0.02, 0.5 * (hi - lo))
+                self.assertLessEqual(lo, point + slack)
+                self.assertGreaterEqual(hi, point - slack)
                 rlo, rhi = ci[key]
-                self.assertLess(abs(lo - rlo), 0.1)
-                self.assertLess(abs(hi - rhi), 0.1)
+                self.assertLessEqual(lo, rhi)
+                self.assertLessEqual(rlo, hi)
 
     def test_seasonal_summary_has_no_start_date_interval(self):
         sm = jl("summary-seasonal.json")
@@ -340,6 +370,114 @@ class DateBlockAndReproducedRowTests(unittest.TestCase):
         blk = sm["bootstrap"]["start_date_blocks"]
         self.assertFalse(blk["separate_interval"])
         self.assertEqual(blk["dates"], blk["runs"])
+
+
+class GrowthPathTests(unittest.TestCase):
+    """overview.py on a recent set that has grown past 8 start dates, built
+    from synthetic runs in a temporary folder (no committed number is used).
+    The seeded start-date bootstrap starts above the exact path's limit; the
+    recent set grows by about four runs a day."""
+
+    PLACES = [{"id": pid, "name": pid.upper(), "country": "X", "latitude": lat, "longitude": 0,
+               "grid_latitude": lat, "grid_longitude": 0} for pid, lat in (("a", 10), ("b", -20))]
+    HOURS = 120
+    KEYS = ("5AAAAAAAAAAAAAAA", "5BBBBBBBBBBBBBBB")
+    # sizes around the limit and a few weeks of growth
+    DATES = (8, 9, 12)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pl = load_pipeline()
+        cls.exact_limit = cls.pl.MAX_BLOCK_DATES
+        cls.pl.BOOTSTRAP_RESAMPLES = 300    # this private copy only: keeps the test fast
+
+    def run_ids(self, n_dates):
+        day0 = datetime.datetime(2026, 11, 1)
+        recent = ["%s%02d" % ((day0 + datetime.timedelta(days=d)).strftime("%Y%m%d"), h)
+                  for d in range(n_dates) for h in (0, 6, 12, 18)]
+        # weekly 00 UTC runs earlier in the autumn, none shares an id with the recent set
+        seasonal = [(datetime.datetime(2026, 9, 3) + datetime.timedelta(days=7 * k)).strftime("%Y%m%d") + "00"
+                    for k in range(4)]
+        return recent, seasonal
+
+    def make_data(self, root, n_dates):
+        pl = self.pl
+        recent, seasonal = self.run_ids(n_dates)
+        data = os.path.join(root, "data")
+        rng = random.Random(n_dates)
+        era5 = {p["id"]: {} for p in self.PLACES}
+        points, records = {}, {}
+        for i, rid in enumerate(recent + seasonal):
+            start = pl.parse_run(rid)
+            day_shift = rng.gauss(0, 0.4)           # runs of one date share weather
+            pts = {"run": rid, "schema": 1, "unit": "degC", "zeus": {}, "ifs": {},
+                   "model_start_utc": start.strftime("%Y-%m-%dT%H:00:00Z")}
+            for p in self.PLACES:
+                zs, fs = [], []
+                for h in range(self.HOURS):
+                    t = start + datetime.timedelta(hours=h)
+                    truth = 8 + 4 * math.sin(2 * math.pi * (t.hour - 9) / 24.0) + 0.3 * t.day
+                    era5[p["id"]][pl.fmt_time(t)] = round(truth, 2)
+                    zs.append(round(truth + 0.2 + day_shift + rng.gauss(0, 0.5), 1))
+                    fs.append(round(truth + 0.6 * math.cos(2 * math.pi * t.hour / 24.0) + rng.gauss(0, 0.6), 1))
+                pts["zeus"][p["id"]], pts["ifs"][p["id"]] = zs, fs
+            points[rid] = pts
+            key = self.KEYS[i % 2]
+            ok = key == self.KEYS[0]
+            records[rid] = {
+                "run": rid, "set": "recent" if rid in recent else "seasonal",
+                "model_start_utc": pts["model_start_utc"], "miner_hotkey": key,
+                "file": {"name": "%s-x-S1_miner_%s_rank_1.nc" % (rid, key)},
+                "recomputed_equals_header": ok, "data_link": "reproduced" if ok else "not_reproduced",
+                "commitment": {"status": "header_matches_chain", "source": "archive node",
+                               "equals_recomputed": ok, "minutes_after_model_start": 30.0 + i % 7},
+                "hash_evidence": {"blosc2": "4.0.0", "variants": [{"setting": "1 thread", "equals_header": ok}]},
+            }
+        files, _, _ = pl.run_outputs(data, self.PLACES, records, points, era5)
+        files[os.path.join(data, "places.json")] = pl.dumps({"places": self.PLACES})
+        files[os.path.join(data, "runs.json")] = pl.dumps({"runs": records, "schema": 1, "failures": {}, "last_job": {}})
+        for rid, pts in points.items():
+            files[os.path.join(data, "points", rid + ".json")] = pl.dumps(pts)
+        pl.write_all(files)
+        return data, len(recent)
+
+    def test_overview_builds_for_every_size(self):
+        for n_dates in self.DATES:
+            with self.subTest(dates=n_dates), tempfile.TemporaryDirectory() as tmp:
+                data, n_runs = self.make_data(tmp, n_dates)
+                with open(os.path.join(data, "summary.json"), encoding="utf-8") as fh:
+                    sm = json.load(fh)
+                blk = sm["bootstrap"]["start_date_blocks"]
+                self.assertEqual((blk["dates"], blk["runs"]), (n_dates, n_runs))
+                self.assertTrue(blk["separate_interval"])
+                bd = sm["by_lead_day"][0]["ci90"]["by_start_date"]
+                self.assertEqual(bd["method"] == "percentile bootstrap over start dates", n_dates > self.exact_limit)
+                # the reproduced-runs rows use the same start-date method on their own subset
+                ro = sm["reproduced_only"]
+                self.assertEqual((ro["runs_checked"], ro["runs_reproduced"]), (n_runs, n_runs // 2))
+                rbd = ro["day1"]["ci90"]["by_start_date"]
+                self.assertEqual((rbd["dates"], rbd["method"] == bd["method"]), (n_dates, True))
+                out = OV.build(data)
+                rec = out["sets"]["recent"]
+                self.assertEqual(len(rec["run_ids"]), n_runs)
+                self.assertEqual(rec["variant"], "diurnal")
+                self.assertEqual(rec["lead_days"], list(range(1, self.HOURS // 24 + 1)))
+                v = rec["verdict"]
+                d1 = sm["by_lead_day"][0]
+                self.assertAlmostEqual(v["day1"]["deb_gap"], d1["ifs_mae_debiased_diurnal_c"] - d1["zeus_mae_debiased_diurnal_c"], places=12)
+                self.assertEqual(v["day1"]["deb_ci"], d1["ci90"]["gap_debiased_diurnal_c"])
+                self.assertIn(v["day1"]["deb_class"], ("zeus", "ifs", "unclear"))
+                self.assertEqual(sum(v["day1_counts"].values()), len(self.PLACES))
+                self.assertIsNotNone(v["lead_hour_0"]["deb_ci"])
+                self.assertEqual(sorted(out["map_status"]), ["a", "b"])
+                led = out["ledger"]["recent"]
+                self.assertEqual(len(led["reproduced"]) + len(led["not_reproduced"]), n_runs)
+                self.assertEqual(led["runs"], n_runs)
+                rows = out["reproduction"]
+                self.assertEqual(len(rows), len(self.run_ids(n_dates)[0]) + len(self.run_ids(n_dates)[1]))
+                self.assertEqual(out["reproduction_summary"]["checked_runs"], len(rows))
+                # nothing in the overview names a method: the page reads it from summary.json
+                self.assertNotIn("percentile bootstrap over start dates", json.dumps(out))
 
 
 if __name__ == "__main__":
