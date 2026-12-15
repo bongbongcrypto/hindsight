@@ -811,24 +811,24 @@
   {
    "ci90": {
     "gap_c": [
-     0.73318,
-     0.86686
+     0.74801,
+     0.89337
     ],
     "gap_debiased_c": [
-     0.71105,
-     0.8578
+     0.72718,
+     0.88207
     ],
     "gap_debiased_diurnal_c": null,
     "gap_debiased_diurnal_includes_zero": null,
     "gap_debiased_includes_zero": false,
     "gap_includes_zero": false,
     "ifs_mae_c": [
-     2.48185,
-     2.66635
+     2.50318,
+     2.70415
     ],
     "ifs_mae_debiased_c": [
-     2.47483,
-     2.66321
+     2.49636,
+     2.70125
     ],
     "ifs_mae_debiased_diurnal_c": null,
     "level": 0.9,
@@ -836,38 +836,38 @@
     "resamples": 10000,
     "seed": 20261212,
     "zeus_mae_c": [
-     1.69669,
-     1.85183
+     1.70743,
+     1.85813
     ],
     "zeus_mae_debiased_c": [
-     1.70412,
-     1.86497
+     1.7157,
+     1.87302
     ],
     "zeus_mae_debiased_diurnal_c": null
    },
    "complete_days": true,
-   "hours": 23184,
-   "ifs_closer_hours": 8194,
-   "ifs_mae_c": 2.57355,
-   "ifs_mae_debiased_c": 2.5688,
+   "hours": 24192,
+   "ifs_closer_hours": 8524,
+   "ifs_mae_c": 2.60267,
+   "ifs_mae_debiased_c": 2.5987,
    "ifs_mae_debiased_diurnal_c": null,
-   "ifs_mae_debiased_insample_c": 2.56762,
-   "ifs_mae_minus_early_c": 1.52519,
-   "ifs_mean_c": 18.51819,
+   "ifs_mae_debiased_insample_c": 2.59733,
+   "ifs_mae_minus_early_c": 1.55431,
+   "ifs_mean_c": 18.29265,
    "lead_day": 14,
-   "observed_mean_c": 18.8025,
-   "place_runs": 966,
-   "runs": 23,
+   "observed_mean_c": 18.59057,
+   "place_runs": 1008,
+   "runs": 24,
    "shown_by_default": true,
-   "tie_hours": 286,
-   "zeus_closer_hours": 14704,
-   "zeus_closer_share": 0.63423,
-   "zeus_mae_c": 1.77369,
-   "zeus_mae_debiased_c": 1.78366,
+   "tie_hours": 295,
+   "zeus_closer_hours": 15373,
+   "zeus_closer_share": 0.63546,
+   "zeus_mae_c": 1.78227,
+   "zeus_mae_debiased_c": 1.79325,
    "zeus_mae_debiased_diurnal_c": null,
-   "zeus_mae_debiased_insample_c": 1.78338,
-   "zeus_mae_minus_early_c": 1.17868,
-   "zeus_mean_c": 18.74241
+   "zeus_mae_debiased_insample_c": 1.79286,
+   "zeus_mae_minus_early_c": 1.18726,
+   "zeus_mean_c": 18.50243
   },
   {
    "ci90": {
@@ -2075,7 +2075,7 @@
   "through_lead_day": 15
  },
  "early_hours": 6,
- "generated_at_utc": "2026-12-14T21:59",
+ "generated_at_utc": "2026-12-15T22:04",
  "hash_check": {
   "header_matches_chain": 24,
   "note": "header_matches_chain: the hash in the file header equals the on-chain commitment. published_values_reproduce_hash: recompressing the published values gives that hash. Both counts cover the runs of this set only and the second is decided run by run: each run it is false for has published values this project cannot tie to its commitment (runs.json names them).",
