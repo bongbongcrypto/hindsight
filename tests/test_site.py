@@ -330,6 +330,12 @@ class CopyFixTests(unittest.TestCase):
         # Cycles missed after the snapshots started also fall back to the archive node.
         self.assertIn("or their commitment cycle fell between two samples", self.js)
 
+    def test_ledger_explains_the_shorter_ifs_series(self):
+        self.assertIn("scored hours because the IFS series stored for them ends at lead hour ", self.js)
+
+    def test_readme_does_not_pin_the_snapshot_count(self):
+        self.assertNotIn("none from a snapshot", read("README.md"))
+
 
 if __name__ == "__main__":
     unittest.main()

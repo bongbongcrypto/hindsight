@@ -594,17 +594,17 @@
     return h;
   }
   function leadChart(place, k, lz, width, height, given) {
-    var rows = given || rowsFor(place, k), z = [], f = [], z0 = [], f0 = [], ticks = [], many = rows.length > 8;
+    var rows = given || rowsFor(place, k), z = [], f = [], z0 = [], f0 = [], ticks = [], many = rows.length > 8, counts = rows.length <= 10;
     if (lz) { z0.push([0, lz.zeus]); f0.push([0, lz.ifs]); ticks.push({ v: 0, l1: "h0", l2: many ? "" : plural(lz.runs, "run", "runs") }); }
     rows.forEach(function (r) {
       z.push([r.lead_day, r.zeus_mae_c]); f.push([r.lead_day, r.ifs_mae_c]);
-      if (!many || r.lead_day % 2 === 1) { ticks.push({ v: r.lead_day, l1: many ? "d" + r.lead_day : "day " + r.lead_day, l2: many ? "" : plural(r.runs, "run", "runs") }); }
+      if (!many || r.lead_day % 2 === 1) { ticks.push({ v: r.lead_day, l1: many ? "d" + r.lead_day : "day " + r.lead_day, l2: !counts ? "" : plural(r.runs, "run", "runs") }); }
     });
     var last = rows.length ? rows[rows.length - 1].lead_day : 1;
     var parts = rows.map(function (r) { return "Day " + r.lead_day + ": Zeus " + fmt(r.zeus_mae_c) + ", IFS " + fmt(r.ifs_mae_c); });
     var label = esc(SETNAME[k]) + ", " + plural(D.sets[k].runIds.length, "run", "runs") + ". Mean absolute error in degrees Celsius by lead. " + (lz ? "Lead hour 0: Zeus " + fmt(lz.zeus) + ", IFS " + fmt(lz.ifs) + ". " : "") + parts.join("; ") + ". Lead hour 0 is a single hour and is drawn apart from the lead-day line.";
-    var c = Charts.lineChart({ width: width, height: height || 260, twoLine: !many, xDomain: [-0.4, last + 0.4], yZero: true, xTicks: ticks,
-      series: [{ cls: "ifs", pts: f, markers: !many }, { cls: "zeus", pts: z, markers: !many }, { cls: "ifs", pts: f0, markers: true, noline: true }, { cls: "zeus", pts: z0, markers: true, noline: true }], yUnit: "°C", label: label });
+    var c = Charts.lineChart({ width: width, height: height || 260, twoLine: counts, xDomain: [-0.4, last + 0.4], yZero: true, xTicks: ticks,
+      series: [{ cls: "ifs", pts: f, markers: counts }, { cls: "zeus", pts: z, markers: counts }, { cls: "ifs", pts: f0, markers: true, noline: true }, { cls: "zeus", pts: z0, markers: true, noline: true }], yUnit: "°C", label: label });
     return { html: c.svg, label: label };
   }
   function commonTable(place, k) {
@@ -722,7 +722,10 @@
           '</td><td data-label="Published values reproduce hash">' + (r.recomputed_equals_header ? "yes" : "no") + '</td><td data-label="Scored hours here">' + (scored[id] === undefined ? "0" : scored[id]) + "</td></tr>";
       });
     });
-    return h + "</tbody></table></div>";
+    /* the stored IFS series of 06 and 18 UTC runs is shorter: say so when it caps several runs */
+    var half = Object.keys(scored).filter(function (id) { return /(06|18)$/.test(id); }).map(function (id) { return scored[id]; });
+    var cap = half.length ? Math.max.apply(null, half) : 0, capped = half.filter(function (n) { return n === cap; }).length;
+    return h + "</tbody></table></div>" + (capped > 2 ? '<p class="table-note">' + capped + " runs that start at 06 or 18 UTC stop at " + cap + " scored hours because the IFS series stored for them ends at lead hour " + (cap - 1) + "; later lead days rest on 00 and 12 UTC runs.</p>" : "");
   }
   function runDetail(run) {
     var r = D.runs[run], c = r.commitment;

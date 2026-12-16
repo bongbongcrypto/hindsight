@@ -1,7 +1,8 @@
 name: score-runs
 
 # Scores the newest published Zeus forecast runs against ERA5 and ECMWF IFS
-# and commits the result under data/. Manual only: each run downloads about
+# and commits the result under data/. Dispatch only (an
+# external task dispatches it once a day): each run downloads about
 # 1.5 GB per model run. Do not put this on a schedule more often than daily.
 on:
   workflow_dispatch:

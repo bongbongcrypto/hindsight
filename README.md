@@ -127,8 +127,7 @@ What the page shows (all numbers computed from the JSON):
 - The hourly chart shades the scored window (hours with ERA5) and says why
   scoring stops before day 15: ERA5 reaches Open-Meteo about 5 to 6 days late.
 - "Numbers in full" states how many scored runs had their commitment read
-  through a subnet 19 snapshot and how many from the archive node (currently
-  none from a snapshot). The hash sentences are computed per set from
+  through a subnet 19 snapshot and how many from the archive node. The hash sentences are computed per set from
   `runs.json` and `data/overview.json`: the counts are given per set
   (`by_set` in `data/overview.json`) and per miner key, so no single "0 of N"
   is claimed.
@@ -240,9 +239,9 @@ python3 -I witness/witness.py --out some/empty/dir
 ## Scoring pipeline
 
 `pipeline/pipeline.py` turns the public Zeus (subnet 18) forecast files into
-per-place scores. The workflow `score-runs` runs it by hand
-(`workflow_dispatch`, inputs `max_runs`, `runs` and `run_set`); it is not
-scheduled. Method, units,
+per-place scores. The workflow `score-runs` runs it on
+`workflow_dispatch` (inputs `max_runs`, `runs` and `run_set`). It has no GitHub
+schedule; an external task dispatches it once a day. Method, units,
 time alignment and limits are in [`data/README.md`](data/README.md).
 
 **What it does for each scored run** (the newest N published runs, or an explicit list of run ids) (2 m temperature
