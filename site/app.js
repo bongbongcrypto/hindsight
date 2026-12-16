@@ -377,7 +377,7 @@
     if (has && seen && total > 0) {
       elig = Math.max(elig, read);
       if (read > 0) {
-        t = "Commitments: " + read + " of " + plural(total, "scored run was", "scored runs were") + " read through a " + link + (elig > read ? " (" + elig + " are covered by one)" : "") + ", the rest from the archive node" +
+        t = "Commitments: " + read + " of " + plural(total, "scored run", "scored runs") + (read === 1 ? " was" : " were") + " read through a " + link + (elig > read ? " (" + elig + " are covered by one)" : "") + ", the rest from the archive node" +
           (haveCc ? "; cross-checked against the archive node: " + cc.match + " match, " + cc.differs + " differ, " + cc.unavailable + " unavailable" : "") + ".";
       } else if (elig > 0) {
         t = "Commitments: " + elig + " of " + plural(total, "scored run is", "scored runs are") + " covered by a " + link + ", but none was read through one yet; all " + total + " were read from the archive node.";
@@ -388,7 +388,7 @@
       var sn = snapshotRuns();
       t = sn.used === 0
         ? "Commitments: all " + sn.total + " scored runs were read from the archive node, none through a " + link + " yet."
-        : "Commitments: " + sn.used + " of " + sn.total + " scored runs were read through a " + link + ", " + (sn.total - sn.used) + " from the archive node.";
+        : "Commitments: " + sn.used + " of " + sn.total + " scored runs " + (sn.used === 1 ? "was" : "were") + " read through a " + link + ", " + (sn.total - sn.used) + " from the archive node.";
     }
     $("hero-sn19").innerHTML = t;
   }
@@ -439,7 +439,7 @@
     var sn = snapshotRuns(), due = firstDue();
     var commit = sn.used === 0
       ? "Commitments: all " + sn.total + " scored runs were read from the archive node; none was read through a subnet 19 snapshot yet (the first run a snapshot covers is expected from about " + due + ")."
-      : "Commitments: " + sn.used + " of " + sn.total + " scored runs were read through a subnet 19 snapshot, " + (sn.total - sn.used) + " from the archive node.";
+      : "Commitments: " + sn.used + " of " + sn.total + " scored runs " + (sn.used === 1 ? "was" : "were") + " read through a subnet 19 snapshot, " + (sn.total - sn.used) + " from the archive node.";
     $("status").textContent = plural(sn.total, "run", "runs") + " scored in two sets on " + utc(D.sets.recent.summary.generated_at_utc) + ". ERA5 observations in the files end " + utc(eraEnd()) + ". " + commit + " Data are published about a week after each run.";
     $("place-count").textContent = D.places.length + " preset places";
   }
@@ -927,7 +927,7 @@
     var due = firstDue(), sr = snapshotRuns();
     var h = "<p>Miners on subnet 18 commit a hash of their prediction for each run, and the chain keeps only the latest commitment per miner. The public RPC of subnet 19 serves state for roughly the last 100 blocks, so an older commitment cannot be read back through it. A scheduled job therefore records the commitments as they stand and keeps them in the repository.</p>" +
       "<p>" + plural(sn.length, "snapshot", "snapshots") + " so far, blocks " + first.block + " to " + last.block + ", chain time " + utc(first.time) + " to " + utc(last.time) + ", " + Math.min.apply(null, ent) + " to " + Math.max.apply(null, ent) + " commitments in each. Cross-check against the archive node: " +
-      Object.keys(cc).map(function (k) { return cc[k] + " " + k; }).join(", ") + ". " + (sr.used === 0 ? "None of the " + sr.total + " scored runs uses a snapshot yet: all were read from the archive node, because the snapshots started after those runs. The first run a snapshot covers should be published around " + due + " (expected, not yet done)." : plural(sr.used, "scored run uses a snapshot", "scored runs use a snapshot") + " as its source; the others were read from the archive node, because the snapshots started after those runs.") + "</p>" +
+      Object.keys(cc).map(function (k) { return cc[k] + " " + k; }).join(", ") + ". " + (sr.used === 0 ? "None of the " + sr.total + " scored runs uses a snapshot yet: all were read from the archive node, because the snapshots started after those runs. The first run a snapshot covers should be published around " + due + " (expected, not yet done)." : plural(sr.used, "scored run uses a snapshot", "scored runs use a snapshot") + " as its source; the others were read from the archive node, because no snapshot holds their commitment: they ran before the snapshots started, or their commitment cycle fell between two samples.") + "</p>" +
       "<p>Each snapshot holds the block number and hash, the chain time, and for every commitment the storage key, the account, the raw value and the decoded fields. A snapshot is not backfilled: the job samples when it runs, which is not every hour, and a commitment cycle that falls between samples is lost because the endpoint no longer has the state; runs from such cycles fall back to the archive node. The witness shows what the chain held at the sampled blocks. It does not show forecast quality, and a commitment set and overwritten between two samples is not seen.</p>";
     h += '<div class="scroll" role="region" tabindex="0" aria-label="Commitment snapshots, scrollable table"><table><caption>Snapshots in the repository, newest first.</caption><thead><tr><th class="l" scope="col">Chain time</th><th scope="col">Cross-check</th><th scope="col">Block</th><th scope="col">Commitments</th><th scope="col">File</th></tr></thead><tbody>';
     sn.slice().reverse().forEach(function (x) {

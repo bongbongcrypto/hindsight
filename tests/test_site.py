@@ -326,6 +326,10 @@ class CopyFixTests(unittest.TestCase):
         self.assertNotIn('itself rough with " + sd1.dates', js)
         self.assertIn('a sensitivity check over " + sd1.dates + " start dates; with few dates it is itself rough.', js)
 
+    def test_archive_reads_are_not_all_blamed_on_the_start_date(self):
+        # Cycles missed after the snapshots started also fall back to the archive node.
+        self.assertIn("or their commitment cycle fell between two samples", self.js)
+
 
 if __name__ == "__main__":
     unittest.main()
