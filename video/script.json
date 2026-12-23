@@ -30,7 +30,7 @@
     "places": { "file": "data/places.json", "path": "places", "op": "len", "format": "int", "note": "number of preset places" },
     "d1_deb": { "file": "data/overview.json", "path": "sets.recent.verdict.day1.deb_gap", "format": "abs2", "sign": "positive", "unit": "°C", "note": "recent set, lead day 1, all places, gap with each model's hour-of-day offset removed; positive means Zeus closer" },
     "l0_deb": { "file": "data/overview.json", "path": "sets.recent.verdict.lead_hour_0.deb_gap", "format": "signed2", "unit": "°C", "note": "recent set, lead hour 0, same offset removed" },
-    "lon_d1_deb": { "file": "data/overview.json", "path": "sets.recent.places.london.days.1.deb_gap", "format": "abs2", "sign": "negative", "unit": "°C", "note": "London, recent set, lead day 1, offset-removed gap; negative means IFS closer" },
+    "mum_d1_deb": { "file": "data/overview.json", "path": "sets.recent.places.mumbai.days.1.deb_gap", "format": "abs2", "sign": "negative", "unit": "°C", "note": "Mumbai, recent set, lead day 1, offset-removed gap; negative means IFS closer" },
     "seasonal_runs": { "file": "data/overview.json", "path": "sets.seasonal.run_ids", "op": "len", "format": "int", "note": "runs in the seasonal set" },
     "seasonal_maxday": { "file": "data/overview.json", "path": "sets.seasonal.lead_days", "op": "max", "format": "int", "note": "longest lead day of the seasonal set" },
     "chain_read": { "file": "data/overview.json", "path": "reproduction", "op": "count", "field": "header_equals_chain", "is": "notnull", "format": "int", "note": "checked runs whose commitment was read from the chain (the page counts the same rows)" },
@@ -46,7 +46,7 @@
     { "a": "ph:d1_deb", "op": "le", "b": "ph:l0_deb", "why": "S02 says the gap is already there at lead hour 0" },
     { "a": "data/overview.json#sets.recent.verdict.lead_hour_0.deb_ci.0", "op": "gt", "b": 0, "why": "S02 says 'already' for lead hour 0: its interval must exclude 0 on the Zeus side, as the page verdict line requires" },
     { "a": "data/overview.json#sets.recent.verdict.places", "op": "eq", "b": "ph:places", "why": "S02 says the headline covers every place" },
-    { "a": "data/overview.json#sets.recent.places.london.days.1.class", "op": "eq", "b": "ifs", "why": "S03 says IFS was closer in London at lead day 1 (interval excludes 0)" },
+    { "a": "data/overview.json#sets.recent.places.mumbai.days.1.class", "op": "eq", "b": "ifs", "why": "S03 says IFS was closer in Mumbai at lead day 1 (interval excludes 0)" },
     { "a": "ph:chain_equal", "op": "eq", "b": "ph:chain_read", "why": "S06 says the file hash equals the commitment for all runs read against the chain" },
     { "a": "data/overview.json#ledger.recent.minutes_after_model_start_min", "op": "ge", "b": 20, "why": "S06 says about half an hour after the model start" },
     { "a": "data/overview.json#ledger.seasonal.minutes_after_model_start_min", "op": "ge", "b": 20, "why": "S06 says about half an hour after the model start" },
@@ -54,8 +54,7 @@
     { "a": "data/overview.json#ledger.seasonal.minutes_after_model_start_max", "op": "le", "b": 45, "why": "S06 says about half an hour after the model start" },
     { "a": "ph:reproduced", "op": "lt", "b": "ph:checked", "why": "S07 says some runs do not reproduce" },
     { "a": "data/overview.json#reproduction_summary.date_separates", "op": "eq", "b": false, "why": "S07 says that from the first failure some keys still reproduce" },
-    { "a": "ph:first_fail", "op": "lt", "b": "ph:last_ok", "why": "S07 says some keys still reproduce after the first failure, up to the last run that reproduces" },
-    { "a": "ph:last_ok", "op": "lt", "b": "ph:last_checked", "why": "S07 says no checked run after the last run that reproduces does: there are checked runs after it" }
+    { "a": "ph:first_fail", "op": "lt", "b": "ph:last_ok", "why": "S07 says some keys still reproduce after the first failure, up to the last run that reproduces" }
   ],
   "card": {
     "title": "Hindsight",
@@ -73,9 +72,9 @@
     {
       "id": "S01",
       "type": "still",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "fresh": true,
-      "wait": { "pageReady": true, "textAll": ["London, United Kingdom"], "notText": ["Could not load the data files"] },
+      "wait": { "pageReady": true, "textAll": ["Mumbai, India"], "notText": ["Could not load the data files"] },
       "waitSeconds": 90,
       "timeout": 150,
       "scrollTop": true,
@@ -90,7 +89,7 @@
     {
       "id": "S02",
       "type": "zoom",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "target": { "selector": "#hero-verdict" },
       "through": ".figs-note",
       "fit": "tight",
@@ -106,22 +105,22 @@
     {
       "id": "S03",
       "type": "scroll",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "scrollTop": true,
       "to": { "selector": "#place-panel h3", "text": "Error by lead day", "align": "top", "offset": 72 },
       "holdBefore": 2.5,
       "scrollSeconds": 2,
       "seconds": 11,
-      "label": "Live page · one place: London",
+      "label": "Live page · one place: Mumbai",
       "lines": [
-        "In London, IFS was closer at lead day 1, by {lon_d1_deb} with offsets removed.",
+        "In Mumbai, IFS was closer at lead day 1, by {mum_d1_deb} with offsets removed.",
         "The table starts at lead hour 0, then lists each lead day."
       ]
     },
     {
       "id": "S04",
       "type": "still",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "target": { "selector": "#place-panel h3", "text": "Hourly values for one run", "align": "top", "offset": 72 },
       "seconds": 7,
       "label": "Live page · hourly chart of one run",
@@ -132,7 +131,7 @@
     {
       "id": "S05",
       "type": "realtime",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "scrollTop": true,
       "timed": [{ "at": 1.5, "click": ".sampler button[data-sample=\"seasonal\"]" }],
       "untilJs": "document.querySelector('.sampler button[data-sample=\"seasonal\"]').getAttribute('aria-pressed') === 'true' && /Seasonal set/.test(document.getElementById('hero-cap').textContent) && /^Seasonal set/.test(document.getElementById('hero-scope').textContent) && !/Loading the/.test(document.getElementById('place-panel').textContent)",
@@ -147,7 +146,7 @@
     {
       "id": "S06",
       "type": "still",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "target": { "selector": "#h-check", "align": "top", "offset": 72 },
       "seconds": 9,
       "label": "Live page · Can anyone check these files?",
@@ -159,7 +158,7 @@
     {
       "id": "S07",
       "type": "zoom",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "target": { "selector": "#repro-chart" },
       "through": "#repro-legend",
       "fit": "tight",
@@ -169,14 +168,13 @@
       "lines": [
         "Rebuilt with the Zeus team's own recipe, the hash matches in {reproduced} of {checked} checked runs.",
         "From {first_fail}, some keys reproduce and others do not.",
-        "No checked run after {last_ok} reproduces.",
         "Key and date are confounded, and the cause is not established."
       ]
     },
     {
       "id": "S08",
       "type": "still",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "target": { "selector": "#h-wit", "align": "top", "offset": 72 },
       "seconds": 10,
       "label": "Live page · SN18 commitments recorded through SN19",
@@ -219,9 +217,9 @@
     {
       "id": "S11",
       "type": "still",
-      "url": "{pageUrl}?place=london",
+      "url": "{pageUrl}?place=mumbai",
       "fresh": true,
-      "wait": { "pageReady": true, "textAll": ["London, United Kingdom"], "notText": ["Could not load the data files"] },
+      "wait": { "pageReady": true, "textAll": ["Mumbai, India"], "notText": ["Could not load the data files"] },
       "waitSeconds": 90,
       "timeout": 150,
       "target": { "selector": "#h-place", "align": "top", "offset": 72 },
